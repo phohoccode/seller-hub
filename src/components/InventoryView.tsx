@@ -19,6 +19,7 @@ import {
 import { useMemo, useState } from 'react'
 import { LiveTotpRow } from '@/components/LiveTotpRow'
 import {
+  AppActionMenuTrigger,
   AppButton,
   AppButtonGroup,
   AppButtonGroupItem,
@@ -28,7 +29,10 @@ import {
   AppInput,
   AppMenu,
   AppMenuContent,
+  AppMenuGroup,
+  AppMenuGroupLabel,
   AppMenuItem,
+  AppMenuItemIcon,
   AppMenuSeparator,
   AppMenuTrigger,
   AppPopover,
@@ -236,26 +240,33 @@ export function InventoryView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <AppButtonGroup aria-label="Tác vụ kho hàng">
-            <AppButtonGroupItem
-              onClick={() => {
-                exportInventoryCSV(filteredItems, categories)
-                toast.success('Đã xuất file CSV kho hàng.')
-              }}
-              className="gap-1.5 px-3.5"
-            >
-              <Download />
-              <span>CSV</span>
-            </AppButtonGroupItem>
-            <AppButtonGroupSeparator />
-            <AppButtonGroupItem
-              onClick={() => onOpenBulk(categoryFilter !== 'all' ? categoryFilter : undefined)}
-              className="gap-1.5 px-3.5"
-            >
-              <Layers />
-              <span>Nhập lô</span>
-            </AppButtonGroupItem>
-          </AppButtonGroup>
+          <AppMenu>
+            <AppActionMenuTrigger label="Thao tác" />
+            <AppMenuContent align="end">
+              <AppMenuGroup>
+                <AppMenuGroupLabel>Kho & Dữ liệu</AppMenuGroupLabel>
+                <AppMenuItem
+                  onSelect={() => onOpenBulk(categoryFilter !== 'all' ? categoryFilter : undefined)}
+                >
+                  <AppMenuItemIcon>
+                    <Layers />
+                  </AppMenuItemIcon>
+                  <span>Nhập lô hàng loạt</span>
+                </AppMenuItem>
+                <AppMenuItem
+                  onSelect={() => {
+                    exportInventoryCSV(filteredItems, categories)
+                    toast.success('Đã xuất file CSV kho hàng.')
+                  }}
+                >
+                  <AppMenuItemIcon>
+                    <Download />
+                  </AppMenuItemIcon>
+                  <span>Xuất CSV Kho hàng</span>
+                </AppMenuItem>
+              </AppMenuGroup>
+            </AppMenuContent>
+          </AppMenu>
 
           <AppButton
             size="md"

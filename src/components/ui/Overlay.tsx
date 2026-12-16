@@ -1,8 +1,12 @@
 import {
   Menu,
   MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
   MenuItem,
+  MenuItemIcon,
   MenuSeparator,
+  MenuShortcut,
   MenuTrigger,
 } from '@ui-sdk/react/menu'
 import {
@@ -13,7 +17,9 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@ui-sdk/react/popover'
+import { ChevronDown } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
+import { AppButton } from './Button'
 
 export function AppPopover({
   open,
@@ -135,11 +141,103 @@ export function AppMenuContent({
   return (
     <MenuContent
       sideOffset={sideOffset}
-      className={`z-50 min-w-48 origin-(--transform-origin) rounded-2xl border border-black/[0.1] bg-white/95 p-1.5 text-sm text-neutral-900 shadow-lg backdrop-blur-xl outline-none transition-[opacity,scale] duration-150 ease-out data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 dark:border-white/[0.12] dark:bg-neutral-900/95 dark:text-white ${className}`}
+      className={`z-50 min-w-52 origin-(--transform-origin) rounded-2xl border border-black/[0.1] bg-white/95 p-1.5 text-sm text-neutral-900 shadow-lg backdrop-blur-xl outline-none transition-[opacity,scale] duration-150 ease-out data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 dark:border-white/[0.12] dark:bg-neutral-900/95 dark:text-white ${className}`}
       {...rest}
     >
       {children}
     </MenuContent>
+  )
+}
+
+export function AppMenuGroup({
+  children,
+  className = '',
+  ...rest
+}: {
+  children: ReactNode
+  className?: string
+} & Omit<ComponentProps<typeof MenuGroup>, 'children' | 'className'>) {
+  return (
+    <MenuGroup className={`flex flex-col gap-0.5 ${className}`} {...rest}>
+      {children}
+    </MenuGroup>
+  )
+}
+
+export function AppMenuGroupLabel({
+  children,
+  className = '',
+  ...rest
+}: {
+  children: ReactNode
+  className?: string
+} & Omit<ComponentProps<typeof MenuGroupLabel>, 'children' | 'className'>) {
+  return (
+    <MenuGroupLabel
+      className={`px-3 pt-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-400 select-none dark:text-neutral-500 ${className}`}
+      {...rest}
+    >
+      {children}
+    </MenuGroupLabel>
+  )
+}
+
+export function AppMenuItemIcon({
+  children,
+  className = '',
+  ...rest
+}: {
+  children: ReactNode
+  className?: string
+} & Omit<ComponentProps<typeof MenuItemIcon>, 'children' | 'className'>) {
+  return (
+    <MenuItemIcon
+      className={`inline-flex size-4 shrink-0 items-center justify-center opacity-80 [&_svg]:size-4 ${className}`}
+      {...rest}
+    >
+      {children}
+    </MenuItemIcon>
+  )
+}
+
+export function AppMenuShortcut({
+  children,
+  className = '',
+  ...rest
+}: {
+  children: ReactNode
+  className?: string
+} & Omit<ComponentProps<typeof MenuShortcut>, 'children' | 'className'>) {
+  return (
+    <MenuShortcut
+      className={`ml-auto pl-3 font-mono text-[11px] opacity-55 ${className}`}
+      {...rest}
+    >
+      {children}
+    </MenuShortcut>
+  )
+}
+
+export function AppActionMenuTrigger({
+  label = 'Thao tác',
+  className = '',
+}: {
+  label?: string
+  className?: string
+}) {
+  return (
+    <MenuTrigger
+      render={
+        <AppButton
+          size="md"
+          variant="secondary"
+          className={`group gap-1.5 px-3.5 ${className}`}
+        >
+          <span>{label}</span>
+          <ChevronDown className="size-4 opacity-65 transition-transform duration-150 group-data-[open]:rotate-180" />
+        </AppButton>
+      }
+    />
   )
 }
 
@@ -156,7 +254,7 @@ export function AppMenuItem({
   return (
     <MenuItem
       destructive={destructive}
-      className={`flex h-9 w-full cursor-pointer items-center gap-2 rounded-xl px-3 text-left text-[13px] font-medium outline-none select-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 ${
+      className={`flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 text-left text-[13px] font-medium outline-none select-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 [&_svg]:size-4 [&_svg]:shrink-0 ${
         destructive
           ? 'text-rose-600 data-[highlighted]:bg-rose-600 data-[highlighted]:text-white dark:text-rose-400'
           : 'text-neutral-800 data-[highlighted]:bg-[#007aff] data-[highlighted]:text-white dark:text-neutral-200'

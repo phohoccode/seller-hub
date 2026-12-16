@@ -13,12 +13,20 @@ import {
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
+  AppActionMenuTrigger,
   AppButton,
   AppButtonGroup,
   AppButtonGroupItem,
   AppButtonGroupSeparator,
   AppCard,
   AppDatePicker,
+  AppMenu,
+  AppMenuContent,
+  AppMenuGroup,
+  AppMenuGroupLabel,
+  AppMenuItem,
+  AppMenuItemIcon,
+  AppMenuSeparator,
   AppTabs,
   RollingCounter,
   toast,
@@ -474,20 +482,42 @@ export function DashboardView({
             label="Chọn ngày xem báo cáo"
           />
 
-          <AppButtonGroup aria-label="Thao tác nhanh">
-            <AppButtonGroupItem onClick={() => onOpenBulkImport()} className="gap-1.5 px-3.5">
-              <Layers />
-              <span>Nhập lô</span>
-            </AppButtonGroupItem>
-            <AppButtonGroupSeparator />
-            <AppButtonGroupItem onClick={() => onOpenManualTx('income', selectedDate)} className="px-3.5">
-              + Thu
-            </AppButtonGroupItem>
-            <AppButtonGroupSeparator />
-            <AppButtonGroupItem onClick={() => onOpenManualTx('expense', selectedDate)} className="px-3.5">
-              + Chi
-            </AppButtonGroupItem>
-          </AppButtonGroup>
+          <AppMenu>
+            <AppActionMenuTrigger label="Thao tác" />
+            <AppMenuContent align="end">
+              <AppMenuGroup>
+                <AppMenuGroupLabel>Sổ Thu & Chi</AppMenuGroupLabel>
+                <AppMenuItem onSelect={() => onOpenManualTx('income', selectedDate)}>
+                  <AppMenuItemIcon>
+                    <TrendingUp />
+                  </AppMenuItemIcon>
+                  <span>Ghi Khoản Thu (+)</span>
+                </AppMenuItem>
+                <AppMenuItem onSelect={() => onOpenManualTx('expense', selectedDate)}>
+                  <AppMenuItemIcon>
+                    <TrendingDown />
+                  </AppMenuItemIcon>
+                  <span>Ghi Khoản Chi (−)</span>
+                </AppMenuItem>
+              </AppMenuGroup>
+              <AppMenuSeparator />
+              <AppMenuGroup>
+                <AppMenuGroupLabel>Kho hàng</AppMenuGroupLabel>
+                <AppMenuItem onSelect={() => onOpenBulkImport()}>
+                  <AppMenuItemIcon>
+                    <Layers />
+                  </AppMenuItemIcon>
+                  <span>Nhập lô hàng loạt</span>
+                </AppMenuItem>
+                <AppMenuItem onSelect={() => onOpenAddItem()}>
+                  <AppMenuItemIcon>
+                    <Plus />
+                  </AppMenuItemIcon>
+                  <span>Thêm Acc / Key mới</span>
+                </AppMenuItem>
+              </AppMenuGroup>
+            </AppMenuContent>
+          </AppMenu>
         </div>
       </div>
 

@@ -4,18 +4,23 @@ import {
   Plus,
   Search,
   Trash2,
+  TrendingDown,
+  TrendingUp,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
-  AppButtonGroup,
-  AppButtonGroupItem,
-  AppButtonGroupSeparator,
+  AppActionMenuTrigger,
+  AppButton,
   AppCard,
   AppDatePicker,
   AppInput,
   AppMenu,
   AppMenuContent,
+  AppMenuGroup,
+  AppMenuGroupLabel,
   AppMenuItem,
+  AppMenuItemIcon,
+  AppMenuSeparator,
   AppMenuTrigger,
   AppSelect,
   AppTabs,
@@ -132,34 +137,53 @@ export function FinanceView({
           </p>
         </div>
 
-        <AppButtonGroup aria-label="Thao tác sổ Thu Chi">
-          <AppButtonGroupItem
-            onClick={() => {
-              exportTransactionsCSV(visibleTxs)
-              toast.success('Đã xuất file CSV sổ Thu & Chi.')
-            }}
-            className="gap-1.5 px-3.5"
-          >
-            <Download />
-            <span>CSV</span>
-          </AppButtonGroupItem>
-          <AppButtonGroupSeparator />
-          <AppButtonGroupItem
+        <div className="flex flex-wrap items-center gap-2.5">
+          <AppMenu>
+            <AppActionMenuTrigger label="Thao tác" />
+            <AppMenuContent align="end">
+              <AppMenuGroup>
+                <AppMenuGroupLabel>Ghi nhận nhanh</AppMenuGroupLabel>
+                <AppMenuItem onSelect={() => onOpenManualTx('income', pickedDate)}>
+                  <AppMenuItemIcon>
+                    <TrendingUp />
+                  </AppMenuItemIcon>
+                  <span>Ghi Khoản Thu (+)</span>
+                </AppMenuItem>
+                <AppMenuItem onSelect={() => onOpenManualTx('expense', pickedDate)}>
+                  <AppMenuItemIcon>
+                    <TrendingDown />
+                  </AppMenuItemIcon>
+                  <span>Ghi Khoản Chi (−)</span>
+                </AppMenuItem>
+              </AppMenuGroup>
+              <AppMenuSeparator />
+              <AppMenuGroup>
+                <AppMenuGroupLabel>Dữ liệu</AppMenuGroupLabel>
+                <AppMenuItem
+                  onSelect={() => {
+                    exportTransactionsCSV(visibleTxs)
+                    toast.success('Đã xuất file CSV sổ Thu & Chi.')
+                  }}
+                >
+                  <AppMenuItemIcon>
+                    <Download />
+                  </AppMenuItemIcon>
+                  <span>Xuất CSV Sổ Thu & Chi</span>
+                </AppMenuItem>
+              </AppMenuGroup>
+            </AppMenuContent>
+          </AppMenu>
+
+          <AppButton
+            size="md"
+            variant="primary"
             onClick={() => onOpenManualTx('income', pickedDate)}
-            className="gap-1 px-3.5"
+            icon={<Plus />}
+            iconPosition="start"
           >
-            <Plus />
-            <span>Thu</span>
-          </AppButtonGroupItem>
-          <AppButtonGroupSeparator />
-          <AppButtonGroupItem
-            onClick={() => onOpenManualTx('expense', pickedDate)}
-            className="gap-1 px-3.5"
-          >
-            <Plus />
-            <span>Chi</span>
-          </AppButtonGroupItem>
-        </AppButtonGroup>
+            Ghi Thu / Chi
+          </AppButton>
+        </div>
       </div>
 
       {/* Period Controls — exact 40px height match */}

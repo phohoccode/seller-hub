@@ -21,6 +21,7 @@ import {
 import { useMemo, useState } from 'react'
 import { LiveTotpRow } from '@/components/LiveTotpRow'
 import {
+  AppActionMenuTrigger,
   AppButton,
   AppButtonGroup,
   AppButtonGroupItem,
@@ -30,7 +31,10 @@ import {
   AppInput,
   AppMenu,
   AppMenuContent,
+  AppMenuGroup,
+  AppMenuGroupLabel,
   AppMenuItem,
+  AppMenuItemIcon,
   AppMenuSeparator,
   AppMenuTrigger,
   AppPopover,
@@ -308,54 +312,52 @@ export function MailView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <AppButtonGroup aria-label="Tác vụ Kho Mail" className="max-w-full">
-            <AppButtonGroupItem
-              compactMobile
-              aria-label="Xuất CSV Kho Mail"
-              title="Xuất CSV Kho Mail"
-              onClick={() => {
-                exportMailsCSV(
-                  filtered.map((f) => f.mail),
-                  items,
-                  categories,
-                )
-                toast.success('Đã xuất CSV Kho Mail.')
-              }}
-              className="gap-1.5 sm:px-3"
-            >
-              <Download />
-              <span className="hidden sm:inline">CSV</span>
-            </AppButtonGroupItem>
-            <AppButtonGroupSeparator />
-            <AppButtonGroupItem
-              compactMobile
-              onClick={onOpenCheck}
-              className="gap-1.5 text-xs sm:px-3.5 sm:text-sm"
-            >
-              <SearchCheck />
-              <span>Check nhanh</span>
-            </AppButtonGroupItem>
-            <AppButtonGroupSeparator />
-            <AppButtonGroupItem
-              compactMobile
-              onClick={onOpenBulk}
-              className="gap-1.5 text-xs sm:px-3.5 sm:text-sm"
-            >
-              <Layers />
-              <span>Nhập lô</span>
-            </AppButtonGroupItem>
-          </AppButtonGroup>
-
-          <AppButton
-            size="md"
-            onClick={() => onOpenGet2FA()}
-            icon={<KeyRound />}
-            iconPosition="start"
-            className="text-[#007aff]"
-          >
-            Get 2FA
-          </AppButton>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <AppMenu>
+            <AppActionMenuTrigger label="Thao tác" />
+            <AppMenuContent align="end">
+              <AppMenuGroup>
+                <AppMenuGroupLabel>Công cụ</AppMenuGroupLabel>
+                <AppMenuItem onSelect={() => onOpenGet2FA()}>
+                  <AppMenuItemIcon>
+                    <KeyRound />
+                  </AppMenuItemIcon>
+                  <span>Get 2FA (TOTP 6 số)</span>
+                </AppMenuItem>
+                <AppMenuItem onSelect={onOpenCheck}>
+                  <AppMenuItemIcon>
+                    <SearchCheck />
+                  </AppMenuItemIcon>
+                  <span>Check nhanh danh sách Mail</span>
+                </AppMenuItem>
+              </AppMenuGroup>
+              <AppMenuSeparator />
+              <AppMenuGroup>
+                <AppMenuGroupLabel>Kho & Dữ liệu</AppMenuGroupLabel>
+                <AppMenuItem onSelect={onOpenBulk}>
+                  <AppMenuItemIcon>
+                    <Layers />
+                  </AppMenuItemIcon>
+                  <span>Nhập lô Mail hàng loạt</span>
+                </AppMenuItem>
+                <AppMenuItem
+                  onSelect={() => {
+                    exportMailsCSV(
+                      filtered.map((f) => f.mail),
+                      items,
+                      categories,
+                    )
+                    toast.success('Đã xuất CSV Kho Mail.')
+                  }}
+                >
+                  <AppMenuItemIcon>
+                    <Download />
+                  </AppMenuItemIcon>
+                  <span>Xuất CSV Kho Mail</span>
+                </AppMenuItem>
+              </AppMenuGroup>
+            </AppMenuContent>
+          </AppMenu>
 
           <AppButton
             size="md"
