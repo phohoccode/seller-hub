@@ -43,7 +43,7 @@ Add these two secrets in GitHub **Settings → Secrets and variables → Actions
 - `CLOUDFLARE_API_TOKEN` (API token with **Cloudflare Pages: Edit** permission)
 - `CLOUDFLARE_ACCOUNT_ID` (your Cloudflare account ID)
 
-Every push to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml) and publishes `./dist` to project `seller-hub` on Cloudflare Pages.
+Every push to `main` runs [.github/workflows/deploy.yml](.github/workflows/deploy.yml) and publishes `./dist` to project `sellerhub` on Cloudflare Pages.
 
 ### Option B — Cloudflare Dashboard Git Integration
 Connect `phohoccode/seller-hub` in **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git**:
