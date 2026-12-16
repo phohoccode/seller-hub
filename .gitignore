@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+# Cloudflare Wrangler cache
+.wrangler/
+
 # Build output
 dist/
 dist-ssr/

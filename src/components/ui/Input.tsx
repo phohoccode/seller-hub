@@ -36,7 +36,7 @@ export function AppInput({
     >
       {start && <span className="flex shrink-0 items-center text-neutral-400">{start}</span>}
       <Input
-        className={`h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-500 ${inputClassName}`}
+        className={`h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-neutral-400 md:text-sm dark:placeholder:text-neutral-500 ${inputClassName}`}
         {...rest}
       />
       {end && <span className="flex shrink-0 items-center text-neutral-400">{end}</span>}
@@ -89,7 +89,7 @@ export function AppPasswordInput({
     >
       <PasswordInputControl
         placeholder={placeholder}
-        className={`h-full min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:font-sans placeholder:text-neutral-400 dark:placeholder:text-neutral-500 ${inputClassName}`}
+        className={`h-full min-w-0 flex-1 bg-transparent font-mono text-base outline-none placeholder:font-sans placeholder:text-neutral-400 md:text-sm dark:placeholder:text-neutral-500 ${inputClassName}`}
       />
       <PasswordInputToggle
         aria-label="Hiện hoặc ẩn mật khẩu"

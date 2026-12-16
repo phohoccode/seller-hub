@@ -58,7 +58,7 @@ export function DeliveryCopyModal({
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={7}
-            className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.03] p-3.5 font-mono text-xs leading-relaxed outline-none focus:border-[#007aff] dark:border-white/12 dark:bg-white/[0.04]"
+            className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.03] p-3.5 font-mono text-base leading-relaxed outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2">

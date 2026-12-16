@@ -190,7 +190,7 @@ export function BulkImportModal({
                   ? 'acc1@mail.com|Pass123!|2FASECRET1|rec1@mail.com\nacc2@mail.com|Pass456!|2FASECRET2'
                   : 'GEMPRO-2026-AAAA-1111|Gemini Pro 12 tháng\nGEMPRO-2026-BBBB-2222|Gemini Pro 12 tháng'
               }
-              className="w-full resize-y rounded-2xl border border-black/10 bg-black/[0.03] p-3 font-mono text-xs leading-relaxed outline-none focus:border-[#007aff] dark:border-white/12 dark:bg-white/[0.04]"
+              className="w-full resize-y rounded-2xl border border-black/10 bg-black/[0.03] p-3 font-mono text-base leading-relaxed outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
             />
           </div>
 

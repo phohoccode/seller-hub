@@ -16,7 +16,14 @@ import {
   toast,
 } from '@/components/ui'
 import type { InventoryItem, ProductCategory, SlotAssignment } from '@/types/seller'
-import { formatDateVN, formatVND, getActiveAssignments, getItemPrimaryLabel, getRemainingSlots } from '@/utils/format'
+import {
+  formatDateVN,
+  formatVND,
+  getActiveAssignments,
+  getItemPrimaryLabel,
+  getRemainingSlots,
+  isAssignmentUnpaid,
+} from '@/utils/format'
 
 type WarrantyMode = 'replace' | 'refund' | 'faulty'
 
@@ -105,6 +112,7 @@ export function WarrantyModal({
   if (!item) return null
 
   const targetAsg = activeAssignments.find((a) => a.id === selectedAsgId) ?? assignment ?? null
+  const isTargetUnpaid = Boolean(targetAsg && isAssignmentUnpaid(targetAsg))
   const parsedRefund = Math.max(0, Number(refundAmount.replace(/[^\d]/g, '')) || 0)
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -210,6 +218,12 @@ export function WarrantyModal({
                 label="Đánh dấu sản phẩm cũ là Lỗi / Die"
                 color="bg-rose-600 border-rose-600"
               />
+              {isTargetUnpaid && (
+                <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+                  Khách đang kiểm tra chưa thanh toán — acc mới cấp đổi vẫn tiếp tục giữ trạng thái Chờ TT (
+                  {formatVND(targetAsg?.soldPrice ?? 0)}).
+                </p>
+              )}
             </div>
           )}
 
@@ -217,6 +231,10 @@ export function WarrantyModal({
             <div className="flex flex-col gap-3">
               {!targetAsg ? (
                 <p className="text-xs opacity-65">Sản phẩm này chưa có khách hàng đang sử dụng.</p>
+              ) : isTargetUnpaid ? (
+                <p className="rounded-xl bg-amber-500/12 px-3.5 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                  Đơn này đang ở trạng thái Chờ thanh toán (khách chưa chuyển tiền) nên không thể hoàn tiền. Nếu khách không lấy, hãy bấm Thu hồi về kho ở Đơn & BH.
+                </p>
               ) : (
                 <>
                   <div className="flex flex-col gap-1.5">
@@ -264,7 +282,7 @@ export function WarrantyModal({
               disabled={
                 busy ||
                 (mode === 'replace' && replacementCandidates.length === 0) ||
-                (mode === 'refund' && !targetAsg)
+                (mode === 'refund' && (!targetAsg || isTargetUnpaid))
               }
               className="px-5"
             >

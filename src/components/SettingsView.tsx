@@ -1,10 +1,12 @@
 import {
+  CheckCircle2,
   Download,
   Edit3,
   FileSpreadsheet,
   Plus,
   RotateCcw,
   Save,
+  Smartphone,
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -82,6 +84,7 @@ export function SettingsView({
   onImportBackup,
   onResetClean,
   onResetDemo,
+  pwa,
 }: {
   categories: ProductCategory[]
   items: InventoryItem[]
@@ -96,6 +99,12 @@ export function SettingsView({
   onImportBackup: (payload: BackupPayload, mode: 'replace' | 'merge') => Promise<void>
   onResetClean: () => Promise<void>
   onResetDemo: () => Promise<void>
+  pwa: {
+    canInstall: boolean
+    isInstalled: boolean
+    isIosSafari: boolean
+    promptInstall: () => Promise<boolean>
+  }
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace')
@@ -347,7 +356,7 @@ export function SettingsView({
                       rows={4}
                       value={catForm.deliveryTemplate}
                       onChange={(e) => setCatForm((p) => ({ ...p, deliveryTemplate: e.target.value }))}
-                      className="w-full rounded-2xl border border-black/10 bg-black/[0.03] p-3 font-mono text-xs outline-none focus:border-[#007aff] dark:border-white/12 dark:bg-white/[0.04]"
+                      className="w-full rounded-2xl border border-black/10 bg-black/[0.03] p-3 font-mono text-base outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
                     />
                   </div>
 
@@ -426,6 +435,43 @@ export function SettingsView({
                     unit=" ngày"
                   />
                 </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
+                <div className="flex items-start gap-2.5 text-xs">
+                  <Smartphone className="mt-0.5 size-4 shrink-0 text-[#007aff]" />
+                  <div>
+                    <div className="font-semibold text-neutral-900 dark:text-white">
+                      Ứng dụng PWA & Hoạt động Offline
+                    </div>
+                    <p className="mt-0.5 text-neutral-500 dark:text-neutral-400">
+                      {pwa.isInstalled
+                        ? 'Đang chạy ở chế độ ứng dụng độc lập (PWA) và lưu toàn bộ dữ liệu offline.'
+                        : pwa.isIosSafari
+                          ? 'Trên iPhone/iPad: bấm Chia sẻ (Share) → Thêm vào Màn hình chính (Add to Home Screen).'
+                          : 'Hỗ trợ cài đặt trực tiếp thành ứng dụng trên điện thoại/máy tính và chạy không cần Internet.'}
+                    </p>
+                  </div>
+                </div>
+                {pwa.isInstalled ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <CheckCircle2 className="size-3.5" />
+                    Đã cài đặt PWA
+                  </span>
+                ) : pwa.canInstall ? (
+                  <AppButton
+                    size="md"
+                    variant="primary"
+                    onClick={async () => {
+                      const accepted = await pwa.promptInstall()
+                      if (accepted) toast.success('Đã cài SellerHub thành công!')
+                    }}
+                    icon={<Download />}
+                    iconPosition="start"
+                  >
+                    Cài đặt ứng dụng
+                  </AppButton>
+                ) : null}
               </div>
             </div>
           </AppAccordionContent>

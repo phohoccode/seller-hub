@@ -101,6 +101,16 @@ export function getActiveAssignments(item: InventoryItem): SlotAssignment[] {
   return item.assignments.filter((a) => a.status === 'active')
 }
 
+export function isAssignmentUnpaid(
+  asg: Pick<SlotAssignment, 'status' | 'paymentStatus'>,
+): boolean {
+  return asg.status === 'active' && asg.paymentStatus === 'unpaid'
+}
+
+export function getUnpaidAssignments(item: InventoryItem): SlotAssignment[] {
+  return item.assignments.filter(isAssignmentUnpaid)
+}
+
 export function getRemainingSlots(item: InventoryItem): number {
   if (item.status === 'faulty') return 0
   return Math.max(0, item.totalSlots - getActiveAssignments(item).length)

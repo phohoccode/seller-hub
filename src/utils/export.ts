@@ -5,6 +5,7 @@ import {
   formatDateVN,
   getActiveAssignments,
   getItemPrimaryLabel,
+  isAssignmentUnpaid,
   todayDateStr,
 } from './format'
 
@@ -57,7 +58,10 @@ export function exportInventoryCSV(items: InventoryItem[], categories: ProductCa
   const rows = items.map((item) => {
     const active = getActiveAssignments(item)
     const customers = active
-      .map((a) => `${a.customerName}${a.customerExpiry ? ` (hạn ${formatDateVN(a.customerExpiry)})` : ''}`)
+      .map(
+        (a) =>
+          `${a.customerName}${isAssignmentUnpaid(a) ? ' [Chờ TT]' : ''}${a.customerExpiry ? ` (hạn ${formatDateVN(a.customerExpiry)})` : ''}`,
+      )
       .join('; ')
     return [
       item.id,

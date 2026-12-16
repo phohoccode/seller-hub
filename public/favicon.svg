@@ -1,0 +1,38 @@
+<svg viewBox="0 0 512 512" width="512" height="512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sh_bg" x1="64" y1="24" x2="448" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#222226" />
+      <stop offset="100%" stop-color="#09090b" />
+    </linearGradient>
+    <linearGradient id="sh_rim" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.05" />
+    </linearGradient>
+    <linearGradient id="sh_s" x1="168" y1="140" x2="344" y2="372" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#d4d4d8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Apple Squircle Container -->
+  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#sh_bg)" />
+  <rect x="26" y="26" width="460" height="460" rx="110" stroke="url(#sh_rim)" stroke-width="4" />
+
+  <!-- Subtle Vault Corner Brackets -->
+  <path
+    d="M114 150V124C114 115.16 121.16 108 130 108H156M356 108H382C390.84 108 398 115.16 398 124V150M398 362V388C398 396.84 390.84 404 382 404H356M156 404H130C121.16 404 114 396.84 114 388V362"
+    stroke="#ffffff"
+    stroke-opacity="0.22"
+    stroke-width="10"
+    stroke-linecap="round"
+  />
+
+  <!-- Seamless Apple 'S' Vault Monogram -->
+  <path
+    d="M322 148H222C186.65 148 158 176.65 158 212C158 232 169 246 196 250L316 262C343 266 354 280 354 300C354 335.35 325.35 364 290 364H190"
+    stroke="url(#sh_s)"
+    stroke-width="46"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

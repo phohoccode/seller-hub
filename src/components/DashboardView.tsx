@@ -1,10 +1,13 @@
 import {
   ArrowRight,
+  Check,
   CircleDollarSign,
+  Clock,
   Layers,
   Package,
   Plus,
   Receipt,
+  RotateCcw,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react'
@@ -18,6 +21,7 @@ import {
   AppDatePicker,
   AppTabs,
   RollingCounter,
+  toast,
 } from '@/components/ui'
 import type {
   ActiveTab,
@@ -25,6 +29,7 @@ import type {
   CashTransaction,
   InventoryItem,
   ProductCategory,
+  SlotAssignment,
 } from '@/types/seller'
 import {
   TX_CATEGORY_LABELS,
@@ -38,6 +43,7 @@ import {
   getExpiryState,
   getItemPrimaryLabel,
   getRemainingSlots,
+  isAssignmentUnpaid,
   todayDateStr,
 } from '@/utils/format'
 
@@ -154,6 +160,8 @@ export function DashboardView({
   onOpenAddItem,
   onOpenBulkImport,
   onOpenManualTx,
+  onConfirmPayment,
+  onCancelUnpaid,
 }: {
   categories: ProductCategory[]
   items: InventoryItem[]
@@ -164,6 +172,8 @@ export function DashboardView({
   onOpenAddItem: (categoryId?: string) => void
   onOpenBulkImport: (categoryId?: string) => void
   onOpenManualTx: (type: 'income' | 'expense', date: string) => void
+  onConfirmPayment: (itemId: string, assignmentId: string) => Promise<unknown>
+  onCancelUnpaid: (itemId: string, assignmentId: string) => Promise<void>
 }) {
   const [selectedDate, setSelectedDate] = useState(todayDateStr())
   const [chartRange, setChartRange] = useState<ChartRange>('7')
@@ -357,6 +367,26 @@ export function DashboardView({
 
   const totalAlerts = expiryRadar.originAlerts.length + expiryRadar.customerAlerts.length
 
+  const unpaidSummary = useMemo(() => {
+    const list: Array<{
+      item: InventoryItem
+      category: ProductCategory | undefined
+      assignment: SlotAssignment
+    }> = []
+    let totalAmount = 0
+    for (const item of items) {
+      const cat = catMap.get(item.categoryId)
+      for (const asg of item.assignments) {
+        if (isAssignmentUnpaid(asg)) {
+          list.push({ item, category: cat, assignment: asg })
+          totalAmount += asg.soldPrice
+        }
+      }
+    }
+    list.sort((a, b) => b.assignment.soldAt.localeCompare(a.assignment.soldAt))
+    return { list, totalAmount }
+  }, [items, catMap])
+
   const visibleAlerts = useMemo(() => {
     if (alertFilter === 'customer') return expiryRadar.customerAlerts
     if (alertFilter === 'origin') return expiryRadar.originAlerts
@@ -417,10 +447,19 @@ export function DashboardView({
             <span className="text-emerald-600 dark:text-emerald-400">+</span>
             <RollingCounter value={dailyStats.totalIncome} locales="vi-VN" /> ₫
           </div>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${incomeDelta.badgeClass}`}>
               {incomeDelta.text}
             </span>
+            {unpaidSummary.list.length > 0 && (
+              <button
+                type="button"
+                onClick={() => onNavigate('sales')}
+                className={`inline-flex cursor-pointer items-center gap-1 rounded-full bg-amber-500/12 px-2 py-0.5 text-[11px] font-medium text-amber-700 transition hover:bg-amber-500/20 dark:text-amber-400 ${blurClass}`}
+              >
+                Chờ TT {formatVND(unpaidSummary.totalAmount)}
+              </button>
+            )}
           </div>
         </AppCard>
 
@@ -506,6 +545,93 @@ export function DashboardView({
           </div>
         </AppCard>
       </div>
+
+      {/* Pending Payments Strip (shown only when customers are checking unpaid accounts) */}
+      {unpaidSummary.list.length > 0 && (
+        <AppCard className="p-5 sm:px-6 sm:py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-7 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                <Clock className="size-3.5" />
+              </span>
+              <div>
+                <h2 className="text-[14px] font-semibold tracking-tight text-neutral-900 dark:text-white">
+                  Chờ thanh toán · Khách đang check acc ({unpaidSummary.list.length})
+                </h2>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Tổng chờ thu:{' '}
+                  <strong className={`font-mono text-amber-700 dark:text-amber-400 ${blurClass}`}>
+                    {formatVND(unpaidSummary.totalAmount)}
+                  </strong>
+                  {' · '}Chưa cộng vào Tổng Thu cho tới khi xác nhận.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('sales')}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#007aff] transition hover:opacity-75"
+            >
+              Xem trong Đơn & BH <ArrowRight className="size-3.5" />
+            </button>
+          </div>
+
+          <div className="mt-3 divide-y divide-black/[0.06] border-t border-black/[0.06] dark:divide-white/[0.08] dark:border-white/[0.08]">
+            {unpaidSummary.list.slice(0, 4).map(({ item, category, assignment }) => (
+              <div
+                key={assignment.id}
+                className="flex flex-col gap-2 py-2.5 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                    <span className="font-semibold text-neutral-900 dark:text-white">
+                      {assignment.customerName}
+                    </span>
+                    {assignment.customerContact && (
+                      <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                        · {assignment.customerContact}
+                      </span>
+                    )}
+                    <span className={`font-mono text-xs font-semibold text-amber-700 dark:text-amber-400 ${blurClass}`}>
+                      · {formatVND(assignment.soldPrice)}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                    <span className={`truncate font-mono ${blurClass}`}>{getItemPrimaryLabel(item)}</span>
+                    {category && <span>· {category.name}</span>}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center justify-end gap-2">
+                  <AppButton
+                    size="sm"
+                    onClick={async () => {
+                      await onCancelUnpaid(item.id, assignment.id)
+                      toast.success('Đã thu hồi acc về Sẵn sàng.')
+                    }}
+                    icon={<RotateCcw />}
+                    iconPosition="start"
+                  >
+                    Thu hồi
+                  </AppButton>
+                  <AppButton
+                    size="sm"
+                    variant="primary"
+                    onClick={async () => {
+                      await onConfirmPayment(item.id, assignment.id)
+                      toast.success(`Đã thu ${formatVND(assignment.soldPrice)} vào Tổng Thu.`)
+                    }}
+                    icon={<Check />}
+                    iconPosition="start"
+                  >
+                    Đã TT
+                  </AppButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        </AppCard>
+      )}
 
       {/* Row 2 (7 / 5 Split): Interactive Cashflow Chart + Quick Stock Inventory */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">

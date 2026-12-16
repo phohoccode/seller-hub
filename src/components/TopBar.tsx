@@ -2,6 +2,7 @@ import {
   ArrowRight,
   CloudAlert,
   Database,
+  Download,
   Eye,
   EyeOff,
   LayoutDashboard,
@@ -12,6 +13,7 @@ import {
   Sun,
   Wallet,
 } from 'lucide-react'
+import { BrandLogo } from '@/components/BrandLogo'
 import {
   AppButton,
   AppButtonGroup,
@@ -45,12 +47,16 @@ export function SidebarNav({
   settings,
   onOpenBackup,
   alertCount,
+  canInstallPwa,
+  onInstallPwa,
 }: {
   activeTab: ActiveTab
   onTabChange: (tab: ActiveTab) => void
   settings: AppSettings
   onOpenBackup: () => void
   alertCount: number
+  canInstallPwa?: boolean
+  onInstallPwa?: () => void
 }) {
   const backupOverdue = (() => {
     if (!settings.lastBackupAt) return true
@@ -70,9 +76,7 @@ export function SidebarNav({
             className="flex cursor-pointer items-center justify-between gap-2 px-1.5 text-left transition-opacity hover:opacity-80"
           >
             <div className="flex items-center gap-2.5">
-              <span className="flex size-8 items-center justify-center rounded-xl bg-neutral-900 text-xs font-bold text-white dark:bg-white dark:text-neutral-900">
-                S
-              </span>
+              <BrandLogo size={32} />
               <span className="truncate text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white">
                 {settings.shopName || 'SellerHub'}
               </span>
@@ -100,8 +104,18 @@ export function SidebarNav({
           />
         </div>
 
-        {/* Bottom Status & Backup Shortcut */}
+        {/* Bottom Status, PWA Install & Backup Shortcut */}
         <div className="flex flex-col gap-2 border-t border-black/[0.07] pt-3.5 dark:border-white/[0.08]">
+          {canInstallPwa && onInstallPwa && (
+            <button
+              type="button"
+              onClick={onInstallPwa}
+              className="flex cursor-pointer items-center gap-2 rounded-xl bg-[#007aff]/10 px-2.5 py-2 text-left text-xs font-semibold text-[#007aff] transition hover:bg-[#007aff]/15"
+            >
+              <Download className="size-4 shrink-0" />
+              <span>Cài ứng dụng (PWA)</span>
+            </button>
+          )}
           {backupOverdue && (
             <button
               type="button"
@@ -122,7 +136,7 @@ export function SidebarNav({
       {/* Mobile Floating Bottom Bar */}
       <nav
         aria-label="Điều hướng di động"
-        className="fixed inset-x-3 bottom-3 z-40 flex justify-center lg:hidden"
+        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 flex justify-center lg:hidden"
       >
         <div className="flex w-full max-w-md items-center justify-between gap-1 rounded-full border border-black/10 bg-white/90 p-1.5 backdrop-blur-2xl dark:border-white/12 dark:bg-neutral-900/95">
           {NAV_OPTIONS.map((opt) => {
@@ -157,6 +171,8 @@ export function TopBar({
   onTogglePrivacy,
   onQuickSell,
   alertCount,
+  canInstallPwa,
+  onInstallPwa,
 }: {
   activeTab: ActiveTab
   onTabChange: (tab: ActiveTab) => void
@@ -165,9 +181,11 @@ export function TopBar({
   onTogglePrivacy: () => void
   onQuickSell: () => void
   alertCount: number
+  canInstallPwa?: boolean
+  onInstallPwa?: () => void
 }) {
   return (
-    <header className="z-30 shrink-0 border-b border-black/[0.06] bg-[#f5f5f7] dark:border-white/[0.08] dark:bg-[#09090b]">
+    <header className="z-30 shrink-0 border-b border-black/[0.06] bg-[#f5f5f7] pt-[env(safe-area-inset-top)] dark:border-white/[0.08] dark:bg-[#09090b]">
       <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
         {/* Left: Brand on mobile, crisp section title on desktop */}
         <div className="flex min-w-0 items-center gap-2">
@@ -176,9 +194,7 @@ export function TopBar({
             onClick={() => onTabChange('dashboard')}
             className="flex min-w-0 items-center gap-2 lg:hidden"
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-neutral-900 text-xs font-bold text-white dark:bg-white dark:text-neutral-900">
-              S
-            </span>
+            <BrandLogo size={32} />
             <span className="truncate text-[14px] font-semibold text-neutral-900 sm:text-[15px] dark:text-white">
               {settings.shopName || 'SellerHub'}
             </span>
@@ -193,8 +209,20 @@ export function TopBar({
           </span>
         </div>
 
-        {/* Right: Only minimal core actions (Bán nhanh + Privacy + Theme) */}
+        {/* Right: Only minimal core actions (Install PWA if available + Bán nhanh + Privacy + Theme) */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+          {canInstallPwa && onInstallPwa && (
+            <AppButton
+              size="md"
+              onClick={onInstallPwa}
+              icon={<Download />}
+              iconPosition="start"
+              aria-label="Cài đặt ứng dụng PWA"
+              className="lg:hidden px-2.5 text-xs sm:px-3"
+            >
+              <span className="hidden sm:inline">Cài app</span>
+            </AppButton>
+          )}
           <AppButton
             size="md"
             variant="primary"

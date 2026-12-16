@@ -13,10 +13,11 @@ import {
   AppDialogTitle,
   AppInput,
   AppSelect,
+  AppTabs,
   toast,
 } from '@/components/ui'
 import type { SellSlotInput } from '@/hooks/useSellerStore'
-import type { InventoryItem, ProductCategory } from '@/types/seller'
+import type { InventoryItem, PaymentStatus, ProductCategory } from '@/types/seller'
 import {
   addDaysToDate,
   formatDateVN,
@@ -80,8 +81,13 @@ export function QuickSellModal({
   const [customerContact, setCustomerContact] = useState('')
   const [customerExpiry, setCustomerExpiry] = useState('')
   const [note, setNote] = useState('')
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('paid')
   const [submitting, setSubmitting] = useState(false)
   const [deliveryMsg, setDeliveryMsg] = useState<string | null>(null)
+  const [submittedResult, setSubmittedResult] = useState<{
+    paymentStatus: PaymentStatus
+    price: number
+  } | null>(null)
   const [copied, setCopied] = useState(false)
 
   const activeItem =
@@ -101,7 +107,9 @@ export function QuickSellModal({
     setCustomerContact('')
     setCustomerExpiry(addDaysToDate(todayDateStr(), cat?.defaultWarrantyDays ?? 30))
     setNote('')
+    setPaymentStatus('paid')
     setDeliveryMsg(null)
+    setSubmittedResult(null)
     setCopied(false)
   }, [open, preselectedItem]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -109,12 +117,16 @@ export function QuickSellModal({
     if (!nextId) return
     setSelectedItemId(nextId)
     const target = sellableItems.find((i) => i.id === nextId)
+    if (target?.kind === 'key') setPaymentStatus('paid')
     const cat = target ? catMap.get(target.categoryId) : undefined
     if (cat) {
       setSoldPrice(String(cat.defaultPrice))
       setCustomerExpiry(addDaysToDate(todayDateStr(), cat.defaultWarrantyDays))
     }
   }
+
+  const isKeyItem = activeItem?.kind === 'key'
+  const effectivePaymentStatus: PaymentStatus = isKeyItem ? 'paid' : paymentStatus
 
   const parsedPrice = Math.max(0, Number(soldPrice.replace(/[^\d]/g, '')) || 0)
   const unitCost = activeItem ? Math.round(activeItem.costPrice / Math.max(1, activeItem.totalSlots)) : 0
@@ -134,9 +146,15 @@ export function QuickSellModal({
         soldPrice: parsedPrice,
         customerExpiry: customerExpiry || undefined,
         note: note.trim() || undefined,
+        paymentStatus: effectivePaymentStatus,
       })
+      setSubmittedResult({ paymentStatus: effectivePaymentStatus, price: parsedPrice })
       setDeliveryMsg(res.deliveryMessage)
-      toast.success(`Đã chốt đơn · +${formatVND(parsedPrice)}`)
+      toast.success(
+        effectivePaymentStatus === 'unpaid'
+          ? `Đã giữ chỗ cho khách check · Chờ TT ${formatVND(parsedPrice)}`
+          : `Đã chốt đơn · +${formatVND(parsedPrice)}`,
+      )
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Lỗi khi chốt đơn.')
     } finally {
@@ -160,16 +178,22 @@ export function QuickSellModal({
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      snapPoints={activeItem ? [0.68, 0.94] : ['content']}
-      defaultSnapPoint={activeItem ? 0.68 : 'content'}
+      snapPoints={deliveryMsg !== null || !activeItem ? ['content'] : [0.68, 0.94]}
+      defaultSnapPoint={deliveryMsg !== null || !activeItem ? 'content' : 0.68}
     >
       <AppDialogContent className="md:max-w-xl">
         {deliveryMsg !== null ? (
           <>
             <AppDialogHeader>
-              <AppDialogTitle>Chốt đơn thành công</AppDialogTitle>
+              <AppDialogTitle>
+                {submittedResult?.paymentStatus === 'unpaid'
+                  ? 'Đã giao acc cho khách check'
+                  : 'Chốt đơn thành công'}
+              </AppDialogTitle>
               <AppDialogDescription>
-                Đã cập nhật tồn kho & cộng {formatVND(parsedPrice)} vào Tổng Thu hôm nay.
+                {submittedResult?.paymentStatus === 'unpaid'
+                  ? `Đã giữ chỗ trong kho & chưa ghi Tổng Thu (Chờ khách chuyển ${formatVND(submittedResult.price)}).`
+                  : `Đã cập nhật tồn kho & cộng ${formatVND(submittedResult?.price ?? parsedPrice)} vào Tổng Thu hôm nay.`}
               </AppDialogDescription>
             </AppDialogHeader>
 
@@ -178,7 +202,7 @@ export function QuickSellModal({
                 value={deliveryMsg}
                 onChange={(e) => setDeliveryMsg(e.target.value)}
                 rows={7}
-                className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.03] p-3.5 font-mono text-xs leading-relaxed outline-none focus:border-[#007aff] dark:border-white/12 dark:bg-white/[0.04]"
+                className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.03] p-3.5 font-mono text-base leading-relaxed outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
@@ -294,15 +318,15 @@ export function QuickSellModal({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
                     <span className="font-medium opacity-70">Hạn gói / Bảo hành khách</span>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1">
                       {EXPIRY_PRESETS.map((p) => (
                         <button
                           key={p.days}
                           type="button"
                           onClick={() => setCustomerExpiry(addDaysToDate(todayDateStr(), p.days))}
-                          className="cursor-pointer rounded-full px-2 py-0.5 text-[11px] font-medium text-[#007aff] transition hover:bg-[#007aff]/10"
+                          className="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium text-[#007aff] transition hover:bg-[#007aff]/10"
                         >
                           {p.label}
                         </button>
@@ -316,6 +340,34 @@ export function QuickSellModal({
                     label="Chọn hạn bảo hành khách"
                     className="w-full justify-start"
                   />
+                </div>
+
+                <div className="flex flex-col gap-1.5 pb-2">
+                  <span className="text-xs font-medium opacity-70">Trạng thái thanh toán</span>
+                  <AppTabs
+                    aria-label="Trạng thái thanh toán"
+                    value={effectivePaymentStatus}
+                    onValueChange={setPaymentStatus}
+                    size="md"
+                    stretch
+                    options={[
+                      { value: 'paid', label: 'Đã thanh toán' },
+                      {
+                        value: 'unpaid',
+                        label: 'Chờ TT (Khách check)',
+                        disabled: isKeyItem,
+                      },
+                    ]}
+                  />
+                  {isKeyItem ? (
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Key nâng không hỗ trợ check trước — bắt buộc thanh toán ngay khi giao.
+                    </p>
+                  ) : effectivePaymentStatus === 'unpaid' ? (
+                    <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                      Acc sẽ giữ chỗ để khách kiểm tra và CHƯA ghi vào Tổng Thu cho tới khi bấm Đã thanh toán.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="flex flex-col gap-1.5 pb-2">
@@ -333,7 +385,11 @@ export function QuickSellModal({
                 <AppDialogFooter>
                   <AppDialogClose variant="quiet">Hủy</AppDialogClose>
                   <AppButton variant="primary" type="submit" disabled={submitting} className="px-5">
-                    {submitting ? 'Đang chốt...' : `Chốt bán · ${formatVND(parsedPrice)}`}
+                    {submitting
+                      ? 'Đang lưu...'
+                      : effectivePaymentStatus === 'unpaid'
+                        ? `Giao check · Chờ TT ${formatVND(parsedPrice)}`
+                        : `Chốt bán · ${formatVND(parsedPrice)}`}
                   </AppButton>
                 </AppDialogFooter>
               </form>

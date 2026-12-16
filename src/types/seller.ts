@@ -16,7 +16,9 @@ export interface ProductCategory {
   createdAt: string
 }
 
-export type AssignmentStatus = 'active' | 'expired' | 'replaced' | 'refunded'
+export type AssignmentStatus = 'active' | 'expired' | 'replaced' | 'refunded' | 'cancelled'
+
+export type PaymentStatus = 'paid' | 'unpaid'
 
 export interface SlotAssignment {
   id: string
@@ -27,6 +29,8 @@ export interface SlotAssignment {
   customerExpiry?: string // YYYY-MM-DD
   note?: string
   status: AssignmentStatus
+  paymentStatus?: PaymentStatus
+  paidAt?: string // ISO datetime when payment was confirmed
   replacedByItemId?: string
   transactionId?: string
 }

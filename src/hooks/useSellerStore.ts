@@ -13,6 +13,7 @@ import type {
   BackupPayload,
   CashTransaction,
   InventoryItem,
+  PaymentStatus,
   ProductCategory,
   SlotAssignment,
   TransactionCategory,
@@ -48,6 +49,7 @@ export interface SellSlotInput {
   customerExpiry?: string
   note?: string
   saleDate?: string
+  paymentStatus?: PaymentStatus
 }
 
 export interface ManualTxInput {
@@ -68,6 +70,16 @@ function applyHtmlTheme(theme: 'dark' | 'light') {
   } else {
     root.classList.remove('dark')
     root.setAttribute('data-theme', 'light')
+  }
+
+  const themeMeta = document.querySelector('meta[name="theme-color"]')
+  if (themeMeta) {
+    themeMeta.setAttribute('content', theme === 'dark' ? '#09090b' : '#f5f5f7')
+  }
+
+  const statusMeta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+  if (statusMeta) {
+    statusMeta.setAttribute('content', theme === 'dark' ? 'black-translucent' : 'default')
   }
 }
 
@@ -318,10 +330,15 @@ export function useSellerStore() {
         throw new Error('Sản phẩm này đã được bán.')
       }
 
+      const isUnpaid = input.paymentStatus === 'unpaid'
+      if (isUnpaid && item.kind === 'key') {
+        throw new Error('Key nâng không hỗ trợ check trước — cần thanh toán ngay.')
+      }
+
       const cat = categories.find((c) => c.id === item.categoryId)
       const now = new Date().toISOString()
       const saleDate = input.saleDate || todayDateStr()
-      const txId = createId('tx')
+      const txId = isUnpaid ? undefined : createId('tx')
       const assignmentId = createId('asg')
       const soldPrice = Math.max(0, Math.round(input.soldPrice))
       const proportionalCogs = Math.round(item.costPrice / Math.max(1, item.totalSlots))
@@ -335,6 +352,8 @@ export function useSellerStore() {
         customerExpiry: input.customerExpiry || undefined,
         note: input.note?.trim() || undefined,
         status: 'active',
+        paymentStatus: isUnpaid ? 'unpaid' : 'paid',
+        paidAt: isUnpaid ? undefined : now,
         transactionId: txId,
       }
 
@@ -345,24 +364,25 @@ export function useSellerStore() {
       }
       nextItem.status = computeItemStatus(nextItem)
 
-      const tx: CashTransaction = {
-        id: txId,
-        type: 'income',
-        category: 'sale',
-        amount: soldPrice,
-        cogs: proportionalCogs,
-        date: saleDate,
-        timestamp: now,
-        title: `Bán ${cat?.name ?? 'Sản phẩm'} — ${getItemPrimaryLabel(item)}`,
-        customerName: assignment.customerName,
-        note: assignment.customerContact || assignment.note,
-        relatedItemId: item.id,
-        relatedAssignmentId: assignment.id,
-      }
-
       await db.transaction('rw', db.items, db.transactions, async () => {
         await db.items.put(nextItem)
-        await db.transactions.put(tx)
+        if (!isUnpaid && txId) {
+          const tx: CashTransaction = {
+            id: txId,
+            type: 'income',
+            category: 'sale',
+            amount: soldPrice,
+            cogs: proportionalCogs,
+            date: saleDate,
+            timestamp: now,
+            title: `Bán ${cat?.name ?? 'Sản phẩm'} — ${getItemPrimaryLabel(item)}`,
+            customerName: assignment.customerName,
+            note: assignment.customerContact || assignment.note,
+            relatedItemId: item.id,
+            relatedAssignmentId: assignment.id,
+          }
+          await db.transactions.put(tx)
+        }
       })
 
       await refresh()
@@ -374,6 +394,114 @@ export function useSellerStore() {
       return { item: nextItem, assignment, deliveryMessage }
     },
     [categories, refresh],
+  )
+
+  const confirmAssignmentPayment = useCallback(
+    async (itemId: string, assignmentId: string, customAmount?: number) => {
+      const item = await db.items.get(itemId)
+      if (!item) throw new Error('Không tìm thấy sản phẩm trong kho.')
+      const asg = item.assignments.find((a) => a.id === assignmentId)
+      if (!asg || asg.status !== 'active') throw new Error('Không tìm thấy đơn hàng đang hoạt động.')
+      if (asg.paymentStatus !== 'unpaid') return null
+
+      const cat = categories.find((c) => c.id === item.categoryId)
+      const now = new Date().toISOString()
+      const paidDate = todayDateStr()
+      const finalAmount =
+        customAmount !== undefined ? Math.max(0, Math.round(customAmount)) : asg.soldPrice
+      const proportionalCogs = Math.round(item.costPrice / Math.max(1, item.totalSlots))
+      const txId = createId('tx')
+
+      const nextAssignments = item.assignments.map((a) =>
+        a.id === assignmentId
+          ? {
+              ...a,
+              soldPrice: finalAmount,
+              paymentStatus: 'paid' as const,
+              paidAt: now,
+              transactionId: txId,
+            }
+          : a,
+      )
+      const nextItem: InventoryItem = {
+        ...item,
+        assignments: nextAssignments,
+        updatedAt: now,
+      }
+      nextItem.status = computeItemStatus(nextItem)
+
+      const tx: CashTransaction = {
+        id: txId,
+        type: 'income',
+        category: 'sale',
+        amount: finalAmount,
+        cogs: proportionalCogs,
+        date: paidDate,
+        timestamp: now,
+        title: `Thu tiền ${cat?.name ?? 'Sản phẩm'} — ${getItemPrimaryLabel(item)}`,
+        customerName: asg.customerName,
+        note: asg.customerContact || asg.note,
+        relatedItemId: item.id,
+        relatedAssignmentId: asg.id,
+      }
+
+      await db.transaction('rw', db.items, db.transactions, async () => {
+        await db.items.put(nextItem)
+        await db.transactions.put(tx)
+      })
+
+      await refresh()
+      return tx
+    },
+    [categories, refresh],
+  )
+
+  const cancelUnpaidAssignment = useCallback(
+    async (
+      itemId: string,
+      assignmentId: string,
+      options?: { markFaulty?: boolean; reason?: string },
+    ) => {
+      const item = await db.items.get(itemId)
+      if (!item) throw new Error('Không tìm thấy sản phẩm trong kho.')
+      const asg = item.assignments.find((a) => a.id === assignmentId)
+      if (!asg || asg.status !== 'active') throw new Error('Không tìm thấy đơn chờ thanh toán.')
+      if (asg.paymentStatus !== 'unpaid') {
+        throw new Error('Đơn đã thanh toán — hãy xử lý ở mục Bảo hành / Hoàn tiền.')
+      }
+
+      const now = new Date().toISOString()
+      const reason = options?.reason?.trim()
+      const nextAssignments = item.assignments.map((a) =>
+        a.id === assignmentId
+          ? {
+              ...a,
+              status: 'cancelled' as const,
+              note: reason
+                ? reason
+                : a.note
+                  ? `${a.note} · Khách không lấy (đã thu hồi)`
+                  : 'Khách không lấy — thu hồi về kho',
+            }
+          : a,
+      )
+      const nextItem: InventoryItem = {
+        ...item,
+        assignments: nextAssignments,
+        status: options?.markFaulty ? 'faulty' : 'available',
+        faultReason: options?.markFaulty
+          ? reason || 'Acc lỗi khi khách kiểm tra'
+          : item.faultReason,
+        updatedAt: now,
+      }
+      if (!options?.markFaulty) {
+        nextItem.status = computeItemStatus(nextItem)
+      }
+
+      await db.items.put(nextItem)
+      await refresh()
+    },
+    [refresh],
   )
 
   const updateAssignment = useCallback(
@@ -446,15 +574,17 @@ export function useSellerStore() {
         ? sourceItem.assignments.find((a) => a.id === assignmentId)
         : sourceItem.assignments.find((a) => a.status === 'active')
 
+      const wasUnpaid = origAsg?.paymentStatus === 'unpaid'
       const newAsg: SlotAssignment = {
         id: createId('asg'),
         customerName: origAsg?.customerName || 'Khách bảo hành',
         customerContact: origAsg?.customerContact,
-        soldPrice: 0,
+        soldPrice: wasUnpaid ? origAsg.soldPrice : 0,
         soldAt: now,
         customerExpiry: origAsg?.customerExpiry,
         note: `Đổi bảo hành từ ${getItemPrimaryLabel(sourceItem)}${reason ? ` (${reason})` : ''}`,
         status: 'active',
+        paymentStatus: wasUnpaid ? 'unpaid' : 'paid',
       }
 
       const nextSourceAssignments = sourceItem.assignments.map((a) =>
@@ -508,6 +638,9 @@ export function useSellerStore() {
       if (!item) throw new Error('Không tìm thấy sản phẩm.')
       const asg = item.assignments.find((a) => a.id === assignmentId)
       if (!asg) throw new Error('Không tìm thấy thông tin khách hàng.')
+      if (asg.paymentStatus === 'unpaid') {
+        throw new Error('Đơn chưa thanh toán — hãy dùng Thu hồi về kho thay vì Hoàn tiền.')
+      }
 
       const now = new Date().toISOString()
       const nextAssignments = item.assignments.map((a) =>
@@ -643,6 +776,8 @@ export function useSellerStore() {
     bulkDeleteItems,
     bulkMarkFaulty,
     sellItemSlot,
+    confirmAssignmentPayment,
+    cancelUnpaidAssignment,
     updateAssignment,
     markItemFaulty,
     restoreItemFromFaulty,

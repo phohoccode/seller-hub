@@ -9,6 +9,7 @@ export type AppTabOption<T extends string> = {
   value: T
   label: ReactNode
   icon?: ReactNode
+  disabled?: boolean
   'aria-label'?: string
 }
 
@@ -74,8 +75,11 @@ export function AppTabs<T extends string>({
           <SegmentedControlItem
             key={opt.value}
             value={opt.value}
+            disabled={opt.disabled}
             aria-label={opt['aria-label']}
-            className={`relative z-10 inline-flex cursor-pointer items-center ${
+            className={`relative z-10 inline-flex items-center ${
+              opt.disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'
+            } ${
               vertical ? 'justify-start px-3' : 'justify-center'
             } ${stretch && !vertical ? 'flex-1' : ''} gap-2 ${itemRadius} ${itemHeight} font-medium whitespace-nowrap outline-none select-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#007aff] [&_svg]:size-4 [&_svg]:shrink-0 ${
               selected

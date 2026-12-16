@@ -1,6 +1,8 @@
 import {
   CalendarPlus,
+  Check,
   MoreHorizontal,
+  RotateCcw,
   Search,
   Send,
   ShieldAlert,
@@ -41,11 +43,12 @@ import {
   formatVND,
   getExpiryState,
   getItemPrimaryLabel,
+  isAssignmentUnpaid,
   renderDeliveryMessage,
   todayDateStr,
 } from '@/utils/format'
 
-type SalesFilter = 'active' | 'expiring' | 'expired' | 'history'
+type SalesFilter = 'active' | 'unpaid' | 'expiring' | 'expired' | 'history'
 
 interface FlattenedSale {
   item: InventoryItem
@@ -131,6 +134,8 @@ export function SalesView({
   items,
   settings,
   onUpdateAssignment,
+  onConfirmPayment,
+  onCancelUnpaid,
   onAddManualTx,
   onOpenWarranty,
   onShowDelivery,
@@ -143,6 +148,8 @@ export function SalesView({
     assignmentId: string,
     patch: Partial<SlotAssignment>,
   ) => Promise<void>
+  onConfirmPayment: (itemId: string, assignmentId: string) => Promise<unknown>
+  onCancelUnpaid: (itemId: string, assignmentId: string) => Promise<void>
   onAddManualTx: (input: ManualTxInput) => Promise<unknown>
   onOpenWarranty: (item: InventoryItem, assignment: SlotAssignment) => void
   onShowDelivery: (message: string, title: string, subtitle?: string) => void
@@ -166,12 +173,18 @@ export function SalesView({
 
   const counts = useMemo(() => {
     let active = 0
+    let unpaid = 0
+    let unpaidAmount = 0
     let expiring = 0
     let expired = 0
     let history = 0
     for (const s of allSales) {
       if (s.assignment.status === 'active') {
         active++
+        if (isAssignmentUnpaid(s.assignment)) {
+          unpaid++
+          unpaidAmount += s.assignment.soldPrice
+        }
         const st = getExpiryState(s.assignment.customerExpiry, settings.expiryWarningDays)
         if (st === 'soon') expiring++
         if (st === 'expired') expired++
@@ -179,13 +192,14 @@ export function SalesView({
         history++
       }
     }
-    return { active, expiring, expired, history }
+    return { active, unpaid, unpaidAmount, expiring, expired, history }
   }, [allSales, settings.expiryWarningDays])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return allSales.filter(({ item, category, assignment }) => {
       if (filter === 'active' && assignment.status !== 'active') return false
+      if (filter === 'unpaid' && !isAssignmentUnpaid(assignment)) return false
       if (filter === 'history' && assignment.status === 'active') return false
       if (filter === 'expiring') {
         if (assignment.status !== 'active') return false
@@ -239,8 +253,18 @@ export function SalesView({
   }
 
   const reclaimSlot = async (sale: FlattenedSale) => {
+    if (isAssignmentUnpaid(sale.assignment)) {
+      await onCancelUnpaid(sale.item.id, sale.assignment.id)
+      toast.success('Đã thu hồi — acc trở về Sẵn sàng trong kho.')
+      return
+    }
     await onUpdateAssignment(sale.item.id, sale.assignment.id, { status: 'expired' })
     toast.success('Đã thu hồi — sản phẩm sẵn sàng bán lại cho khách mới.')
+  }
+
+  const handleConfirmPaid = async (sale: FlattenedSale) => {
+    await onConfirmPayment(sale.item.id, sale.assignment.id)
+    toast.success(`Đã xác nhận thanh toán · +${formatVND(sale.assignment.soldPrice)}`)
   }
 
   const handleCopyDelivery = (sale: FlattenedSale) => {
@@ -282,12 +306,34 @@ export function SalesView({
           mobileGrid
           options={[
             { value: 'active', label: `Đang dùng (${counts.active})` },
+            { value: 'unpaid', label: `Chờ TT (${counts.unpaid})` },
             { value: 'expiring', label: `Sắp hết (${counts.expiring})` },
             { value: 'expired', label: `Quá hạn (${counts.expired})` },
             { value: 'history', label: `Lịch sử (${counts.history})` },
           ]}
         />
       </div>
+
+      {counts.unpaid > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-amber-500/[0.07] px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-amber-800 dark:text-amber-300">
+            <span className="size-2 rounded-full bg-amber-500" />
+            <span>
+              Đang có <b>{counts.unpaid}</b> tài khoản khách kiểm tra chưa thanh toán · Chờ thu{' '}
+              <strong className={`font-mono ${blurClass}`}>{formatVND(counts.unpaidAmount)}</strong>
+            </span>
+          </div>
+          {filter !== 'unpaid' && (
+            <button
+              type="button"
+              onClick={() => setFilter('unpaid')}
+              className="cursor-pointer font-semibold text-amber-700 hover:underline dark:text-amber-300"
+            >
+              Lọc Chờ TT ({counts.unpaid})
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Flat Sales Table — fits cleanly without horizontal scroll */}
       {filtered.length === 0 ? (
@@ -310,6 +356,7 @@ export function SalesView({
               {filtered.map((sale) => {
                 const { item, category, assignment } = sale
                 const expiryState = getExpiryState(assignment.customerExpiry, settings.expiryWarningDays)
+                const unpaid = isAssignmentUnpaid(assignment)
 
                 return (
                   <tr
@@ -329,8 +376,13 @@ export function SalesView({
                       <div className={`max-w-[230px] truncate font-mono text-[13px] font-medium text-neutral-900 dark:text-white ${blurClass}`}>
                         {getItemPrimaryLabel(item)}
                       </div>
-                      <div className="mt-0.5 flex items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
                         <span>{category?.name ?? 'Sản phẩm'}</span>
+                        {unpaid && (
+                          <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                            Chờ TT · Đang check
+                          </span>
+                        )}
                         {assignment.status !== 'active' && (
                           <span className="font-medium text-neutral-600 dark:text-neutral-300">
                             ·{' '}
@@ -338,7 +390,9 @@ export function SalesView({
                               ? 'Đã đổi BH'
                               : assignment.status === 'refunded'
                                 ? 'Đã hoàn tiền'
-                                : 'Đã thu hồi'}
+                                : assignment.status === 'cancelled'
+                                  ? 'Đã thu hồi (Chưa TT)'
+                                  : 'Đã thu hồi'}
                           </span>
                         )}
                       </div>
@@ -375,10 +429,22 @@ export function SalesView({
                       <div className="inline-flex items-center justify-end gap-2">
                         {assignment.status === 'active' ? (
                           <>
-                            <RenewPopover
-                              sale={sale}
-                              onConfirm={(d, p) => handleRenew(sale, d, p)}
-                            />
+                            {unpaid ? (
+                              <AppButton
+                                size="md"
+                                variant="primary"
+                                onClick={() => handleConfirmPaid(sale)}
+                                icon={<Check />}
+                                iconPosition="start"
+                              >
+                                Đã TT
+                              </AppButton>
+                            ) : (
+                              <RenewPopover
+                                sale={sale}
+                                onConfirm={(d, p) => handleRenew(sale, d, p)}
+                              />
+                            )}
                             <AppMenu>
                               <AppButtonGroup aria-label="Thao tác đơn hàng">
                                 <AppButtonGroupItem
@@ -398,15 +464,32 @@ export function SalesView({
                                 />
                               </AppButtonGroup>
                               <AppMenuContent align="end">
+                                {unpaid && (
+                                  <>
+                                    <AppMenuItem onSelect={() => handleConfirmPaid(sale)}>
+                                      <Check />
+                                      Xác nhận Đã thanh toán ({formatVND(assignment.soldPrice)})
+                                    </AppMenuItem>
+                                    <AppMenuItem onSelect={() => reclaimSlot(sale)}>
+                                      <RotateCcw />
+                                      Thu hồi về kho (Khách không lấy)
+                                    </AppMenuItem>
+                                    <AppMenuSeparator />
+                                  </>
+                                )}
                                 <AppMenuItem onSelect={() => onOpenWarranty(item, assignment)}>
                                   <ShieldAlert />
-                                  Đổi bảo hành / Hoàn tiền
+                                  {unpaid ? 'Báo lỗi / Đổi acc khác' : 'Đổi bảo hành / Hoàn tiền'}
                                 </AppMenuItem>
-                                <AppMenuSeparator />
-                                <AppMenuItem onSelect={() => reclaimSlot(sale)}>
-                                  <UserMinus />
-                                  Thu hồi / Hết hạn
-                                </AppMenuItem>
+                                {!unpaid && (
+                                  <>
+                                    <AppMenuSeparator />
+                                    <AppMenuItem onSelect={() => reclaimSlot(sale)}>
+                                      <UserMinus />
+                                      Thu hồi / Hết hạn
+                                    </AppMenuItem>
+                                  </>
+                                )}
                               </AppMenuContent>
                             </AppMenu>
                           </>

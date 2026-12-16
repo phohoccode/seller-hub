@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   Plus,
   Receipt,
+  RotateCcw,
   Search,
   Send,
   ShieldAlert,
@@ -47,16 +48,19 @@ import {
   getExpiryState,
   getItemPrimaryLabel,
   getRemainingSlots,
+  getUnpaidAssignments,
+  isAssignmentUnpaid,
   maskSecret,
   renderDeliveryMessage,
 } from '@/utils/format'
 
-type StatusFilter = 'all' | 'ready' | 'sold' | 'expiring' | 'faulty'
+type StatusFilter = 'all' | 'ready' | 'sold' | 'unpaid' | 'expiring' | 'faulty'
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'Mọi trạng thái' },
   { value: 'ready', label: 'Còn hàng' },
   { value: 'sold', label: 'Đã bán / Đang dùng' },
+  { value: 'unpaid', label: 'Chờ thanh toán' },
   { value: 'expiring', label: 'Sắp hết hạn' },
   { value: 'faulty', label: 'Lỗi / Die' },
 ]
@@ -73,6 +77,8 @@ export function InventoryView({
   onDeleteItem,
   onBulkDelete,
   onBulkMarkFaulty,
+  onConfirmPayment,
+  onCancelUnpaid,
   onShowDelivery,
 }: {
   categories: ProductCategory[]
@@ -86,6 +92,8 @@ export function InventoryView({
   onDeleteItem: (item: InventoryItem) => Promise<void>
   onBulkDelete: (ids: string[]) => Promise<void>
   onBulkMarkFaulty: (ids: string[], reason: string) => Promise<void>
+  onConfirmPayment: (itemId: string, assignmentId: string) => Promise<unknown>
+  onCancelUnpaid: (itemId: string, assignmentId: string) => Promise<void>
   onShowDelivery: (message: string, title: string, subtitle?: string) => void
 }) {
   const [search, setSearch] = useState('')
@@ -114,6 +122,7 @@ export function InventoryView({
       if (categoryFilter !== 'all' && item.categoryId !== categoryFilter) return false
       if (statusFilter === 'ready' && getRemainingSlots(item) <= 0) return false
       if (statusFilter === 'sold' && item.status !== 'sold' && item.status !== 'partial') return false
+      if (statusFilter === 'unpaid' && getUnpaidAssignments(item).length === 0) return false
       if (statusFilter === 'faulty' && item.status !== 'faulty') return false
       if (statusFilter === 'expiring') {
         const origState = getExpiryState(item.originExpiry, settings.expiryWarningDays)
@@ -144,8 +153,9 @@ export function InventoryView({
   const stats = useMemo(() => {
     const readySlots = items.reduce((s, it) => s + getRemainingSlots(it), 0)
     const soldSlots = items.reduce((s, it) => s + getActiveAssignments(it).length, 0)
+    const unpaidSlots = items.reduce((s, it) => s + getUnpaidAssignments(it).length, 0)
     const faulty = items.filter((it) => it.status === 'faulty').length
-    return { total: items.length, readySlots, soldSlots, faulty }
+    return { total: items.length, readySlots, soldSlots, unpaidSlots, faulty }
   }, [items])
 
   const allFilteredSelected =
@@ -215,6 +225,9 @@ export function InventoryView({
           <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
             {stats.total} mục · <span className="font-medium text-neutral-900 dark:text-white">{stats.readySlots} sẵn sàng</span> ·{' '}
             {stats.soldSlots} đang dùng
+            {stats.unpaidSlots > 0 ? (
+              <span className="font-medium text-amber-600 dark:text-amber-400"> · {stats.unpaidSlots} chờ TT</span>
+            ) : null}
             {stats.faulty > 0 ? ` · ${stats.faulty} lỗi` : ''}
           </p>
         </div>
@@ -378,6 +391,8 @@ export function InventoryView({
                 const cat = catMap.get(item.categoryId)
                 const statusMeta = ITEM_STATUS_META[item.status]
                 const activeAssignments = getActiveAssignments(item)
+                const unpaidAssignments = activeAssignments.filter(isAssignmentUnpaid)
+                const hasUnpaid = unpaidAssignments.length > 0
                 const remaining = getRemainingSlots(item)
                 const originState = getExpiryState(item.originExpiry, settings.expiryWarningDays)
                 const isSelected = selectedIds.has(item.id)
@@ -510,49 +525,94 @@ export function InventoryView({
 
                     <td className="py-3 pr-2.5 align-middle whitespace-nowrap xl:pr-4">
                       <div className="flex items-center gap-1.5 xl:gap-2">
-                        <span className={`size-2 shrink-0 rounded-full ${statusMeta.dotClass}`} />
+                        <span
+                          className={`size-2 shrink-0 rounded-full ${hasUnpaid ? 'bg-amber-500' : statusMeta.dotClass}`}
+                        />
                         {activeAssignments.length > 0 ? (
-                          <AppPopover>
-                            <AppPopoverTrigger className="inline-flex h-8 max-w-[100px] cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-2.5 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] xl:max-w-none xl:px-3 dark:border-white/[0.12] dark:bg-zinc-900 dark:text-neutral-200 dark:hover:bg-zinc-800">
-                              {activeAssignments.length > 1 ? (
-                                <>
-                                  <Users className="size-3.5 shrink-0" />
-                                  <span className="truncate">{activeAssignments.length} khách</span>
-                                </>
-                              ) : (
-                                <span className="truncate">{activeAssignments[0].customerName}</span>
-                              )}
-                            </AppPopoverTrigger>
-                            <AppPopoverContent
-                              side="bottom"
-                              align="start"
-                              sideOffset={6}
-                              className="w-80 space-y-2.5"
-                            >
-                              <AppPopoverTitle>
-                                Khách đang sử dụng ({activeAssignments.length})
-                              </AppPopoverTitle>
-                              <div className="divide-y divide-black/8 text-xs dark:divide-white/10">
-                                {activeAssignments.map((asg, idx) => (
-                                  <div key={asg.id} className="flex items-center justify-between gap-2 py-2">
-                                    <div className="min-w-0">
-                                      <div className="truncate font-semibold">
-                                        {item.totalSlots > 1 ? `#${idx + 1} ` : ''}
-                                        {asg.customerName}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <AppPopover>
+                              <AppPopoverTrigger className="inline-flex h-8 max-w-[110px] cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-2.5 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] xl:max-w-none xl:px-3 dark:border-white/[0.12] dark:bg-zinc-900 dark:text-neutral-200 dark:hover:bg-zinc-800">
+                                {activeAssignments.length > 1 ? (
+                                  <>
+                                    <Users className="size-3.5 shrink-0" />
+                                    <span className="truncate">{activeAssignments.length} khách</span>
+                                  </>
+                                ) : (
+                                  <span className="truncate">{activeAssignments[0].customerName}</span>
+                                )}
+                              </AppPopoverTrigger>
+                              <AppPopoverContent
+                                side="bottom"
+                                align="start"
+                                sideOffset={6}
+                                className="w-80 space-y-2.5"
+                              >
+                                <AppPopoverTitle>
+                                  Khách đang sử dụng ({activeAssignments.length})
+                                </AppPopoverTitle>
+                                <div className="divide-y divide-black/8 text-xs dark:divide-white/10">
+                                  {activeAssignments.map((asg, idx) => {
+                                    const unpaid = isAssignmentUnpaid(asg)
+                                    return (
+                                      <div key={asg.id} className="space-y-2 py-2">
+                                        <div className="flex items-center justify-between gap-2">
+                                          <div className="min-w-0">
+                                            <div className="flex items-center gap-1.5">
+                                              <span className="truncate font-semibold">
+                                                {item.totalSlots > 1 ? `#${idx + 1} ` : ''}
+                                                {asg.customerName}
+                                              </span>
+                                              {unpaid && (
+                                                <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                                  Chờ TT
+                                                </span>
+                                              )}
+                                            </div>
+                                            {asg.customerContact && (
+                                              <div className="truncate opacity-65">{asg.customerContact}</div>
+                                            )}
+                                          </div>
+                                          <div className="shrink-0 text-right opacity-80">
+                                            <div>{asg.customerExpiry ? formatDateVN(asg.customerExpiry) : 'Không hạn'}</div>
+                                            <div className="text-[11px] opacity-70">{formatExpiryLabel(asg.customerExpiry)}</div>
+                                          </div>
+                                        </div>
+                                        {unpaid && (
+                                          <div className="flex items-center justify-end gap-1.5">
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                await onCancelUnpaid(item.id, asg.id)
+                                                toast.success('Đã thu hồi acc về trạng thái Sẵn sàng.')
+                                              }}
+                                              className="cursor-pointer rounded-full border border-black/10 px-2.5 py-1 text-[11px] font-medium text-neutral-600 transition hover:bg-black/[0.05] dark:border-white/15 dark:text-neutral-300 dark:hover:bg-white/[0.08]"
+                                            >
+                                              Thu hồi về kho
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={async () => {
+                                                await onConfirmPayment(item.id, asg.id)
+                                                toast.success(`Đã thu ${formatVND(asg.soldPrice)} vào Tổng Thu hôm nay.`)
+                                              }}
+                                              className="cursor-pointer rounded-full bg-[#007aff] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#0071eb]"
+                                            >
+                                              Đã TT ({formatVND(asg.soldPrice)})
+                                            </button>
+                                          </div>
+                                        )}
                                       </div>
-                                      {asg.customerContact && (
-                                        <div className="truncate opacity-65">{asg.customerContact}</div>
-                                      )}
-                                    </div>
-                                    <div className="shrink-0 text-right opacity-80">
-                                      <div>{asg.customerExpiry ? formatDateVN(asg.customerExpiry) : 'Không hạn'}</div>
-                                      <div className="text-[11px] opacity-70">{formatExpiryLabel(asg.customerExpiry)}</div>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </AppPopoverContent>
-                          </AppPopover>
+                                    )
+                                  })}
+                                </div>
+                              </AppPopoverContent>
+                            </AppPopover>
+                            {hasUnpaid && (
+                              <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                                Chờ TT
+                              </span>
+                            )}
+                          </div>
                         ) : (
                           <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
                             {statusMeta.label}
@@ -620,6 +680,31 @@ export function InventoryView({
                           </AppButtonGroup>
 
                           <AppMenuContent align="end">
+                            {unpaidAssignments.length > 0 && (
+                              <>
+                                <AppMenuItem
+                                  onSelect={async () => {
+                                    const target = unpaidAssignments[0]
+                                    await onConfirmPayment(item.id, target.id)
+                                    toast.success(`Đã xác nhận thanh toán · +${formatVND(target.soldPrice)}`)
+                                  }}
+                                >
+                                  <Check />
+                                  Xác nhận Đã TT ({formatVND(unpaidAssignments[0].soldPrice)})
+                                </AppMenuItem>
+                                <AppMenuItem
+                                  onSelect={async () => {
+                                    const target = unpaidAssignments[0]
+                                    await onCancelUnpaid(item.id, target.id)
+                                    toast.success('Đã thu hồi acc về trạng thái Sẵn sàng.')
+                                  }}
+                                >
+                                  <RotateCcw />
+                                  Thu hồi acc về kho
+                                </AppMenuItem>
+                                <AppMenuSeparator />
+                              </>
+                            )}
                             <AppMenuItem onSelect={() => handleOpenDelivery(item)}>
                               <Send />
                               Copy tin nhắn giao khách

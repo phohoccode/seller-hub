@@ -12,6 +12,7 @@ import { WarrantyModal } from '@/components/modals/WarrantyModal'
 import { SalesView } from '@/components/SalesView'
 import { SettingsView } from '@/components/SettingsView'
 import { SidebarNav, TopBar } from '@/components/TopBar'
+import { usePwaInstall } from '@/hooks/usePwaInstall'
 import { useSellerStore } from '@/hooks/useSellerStore'
 import type {
   ActiveTab,
@@ -28,6 +29,7 @@ import {
 
 export function App() {
   const store = useSellerStore()
+  const pwa = usePwaInstall()
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard')
   const mainRef = useRef<HTMLElement>(null)
 
@@ -131,6 +133,10 @@ export function App() {
         settings={store.settings}
         onOpenBackup={() => setActiveTab('settings')}
         alertCount={alertCount}
+        canInstallPwa={pwa.canInstall}
+        onInstallPwa={() => {
+          void pwa.promptInstall()
+        }}
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -150,9 +156,13 @@ export function App() {
           }
           onQuickSell={() => openQuickSell()}
           alertCount={alertCount}
+          canInstallPwa={pwa.canInstall}
+          onInstallPwa={() => {
+            void pwa.promptInstall()
+          }}
         />
 
-        <main ref={mainRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pt-6 pb-24 sm:px-6 sm:pt-7 lg:px-8 lg:pb-12">
+        <main ref={mainRef} className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-7 lg:px-8 lg:pb-12">
         {activeTab === 'dashboard' && (
           <DashboardView
             categories={store.categories}
@@ -164,6 +174,8 @@ export function App() {
             onOpenAddItem={openAddItem}
             onOpenBulkImport={openBulkImport}
             onOpenManualTx={openManualTx}
+            onConfirmPayment={store.confirmAssignmentPayment}
+            onCancelUnpaid={store.cancelUnpaidAssignment}
           />
         )}
 
@@ -180,6 +192,8 @@ export function App() {
             onDeleteItem={(it) => store.deleteItem(it.id)}
             onBulkDelete={store.bulkDeleteItems}
             onBulkMarkFaulty={store.bulkMarkFaulty}
+            onConfirmPayment={store.confirmAssignmentPayment}
+            onCancelUnpaid={store.cancelUnpaidAssignment}
             onShowDelivery={openDelivery}
           />
         )}
@@ -190,6 +204,8 @@ export function App() {
             items={store.items}
             settings={store.settings}
             onUpdateAssignment={store.updateAssignment}
+            onConfirmPayment={store.confirmAssignmentPayment}
+            onCancelUnpaid={store.cancelUnpaidAssignment}
             onAddManualTx={store.addManualTransaction}
             onOpenWarranty={openWarranty}
             onShowDelivery={openDelivery}
@@ -218,6 +234,7 @@ export function App() {
             onImportBackup={store.importBackup}
             onResetClean={store.resetClean}
             onResetDemo={store.resetDemo}
+            pwa={pwa}
           />
         )}
         </main>
