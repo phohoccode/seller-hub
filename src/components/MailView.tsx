@@ -1,0 +1,813 @@
+import {
+  ArrowUpRight,
+  Check,
+  Copy,
+  Download,
+  Edit3,
+  Eye,
+  Layers,
+  MoreHorizontal,
+  Plus,
+  Receipt,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  SearchCheck,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import {
+  AppButton,
+  AppButtonGroup,
+  AppButtonGroupItem,
+  AppButtonGroupSeparator,
+  AppCard,
+  AppCheckbox,
+  AppInput,
+  AppMenu,
+  AppMenuContent,
+  AppMenuItem,
+  AppMenuSeparator,
+  AppMenuTrigger,
+  AppPopover,
+  AppPopoverContent,
+  AppPopoverTitle,
+  AppPopoverTrigger,
+  AppSelect,
+  AppTabs,
+  toast,
+} from '@/components/ui'
+import type {
+  AppSettings,
+  InventoryItem,
+  MailEntry,
+  ProductCategory,
+} from '@/types/seller'
+import { exportMailsCSV } from '@/utils/export'
+import {
+  MAIL_PROVIDER_LABELS,
+  type ResolvedMailInfo,
+  formatDateVN,
+  formatVND,
+  resolveMailViewState,
+} from '@/utils/format'
+
+type MailStatusFilter = 'all' | 'unused' | 'upgraded_ready' | 'sold' | 'faulty'
+
+interface EnrichedMail {
+  mail: MailEntry
+  info: ResolvedMailInfo
+}
+
+export function MailView({
+  mails,
+  items,
+  categories,
+  settings,
+  onOpenAdd,
+  onOpenBulk,
+  onOpenCheck,
+  onEditMail,
+  onOpenUpgrade,
+  onOpenSellDirect,
+  onSellLinkedItem,
+  onConfirmLinkedPayment,
+  onCancelUnpaidLinked,
+  onConfirmDirectPayment,
+  onCancelUnpaidDirect,
+  onMarkFaultyBulk,
+  onRestoreUnused,
+  onDeleteMail,
+  onBulkDeleteMails,
+  onSyncFromInventory,
+}: {
+  mails: MailEntry[]
+  items: InventoryItem[]
+  categories: ProductCategory[]
+  settings: AppSettings
+  onOpenAdd: () => void
+  onOpenBulk: () => void
+  onOpenCheck: () => void
+  onEditMail: (mail: MailEntry) => void
+  onOpenUpgrade: (targetMails: MailEntry[]) => void
+  onOpenSellDirect: (mail: MailEntry) => void
+  onSellLinkedItem: (item: InventoryItem) => void
+  onConfirmLinkedPayment: (itemId: string, assignmentId: string) => Promise<unknown>
+  onCancelUnpaidLinked: (itemId: string, assignmentId: string) => Promise<void>
+  onConfirmDirectPayment: (mailId: string) => Promise<unknown>
+  onCancelUnpaidDirect: (mailId: string) => Promise<void>
+  onMarkFaultyBulk: (ids: string[], reason: string) => Promise<void>
+  onRestoreUnused: (id: string) => Promise<void>
+  onDeleteMail: (id: string) => Promise<void>
+  onBulkDeleteMails: (ids: string[]) => Promise<void>
+  onSyncFromInventory: () => Promise<number>
+}) {
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<MailStatusFilter>('all')
+  const [planFilter, setPlanFilter] = useState<string>('all')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const [syncing, setSyncing] = useState(false)
+
+  const blurClass = settings.privacyMode ? 'privacy-blur' : ''
+
+  const itemsById = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
+  const itemsByEmail = useMemo(
+    () =>
+      new Map(
+        items
+          .filter((i) => i.kind === 'account' && i.email)
+          .map((i) => [i.email!.trim().toLowerCase(), i]),
+      ),
+    [items],
+  )
+  const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+  const accountCategories = useMemo(
+    () => categories.filter((c) => c.kind === 'account'),
+    [categories],
+  )
+
+  const enriched = useMemo<EnrichedMail[]>(
+    () =>
+      mails.map((mail) => ({
+        mail,
+        info: resolveMailViewState(mail, itemsById, itemsByEmail, catMap),
+      })),
+    [mails, itemsById, itemsByEmail, catMap],
+  )
+
+  const unsyncedAccountCount = useMemo(() => {
+    const mailEmails = new Set(mails.map((m) => m.email.trim().toLowerCase()))
+    const seenAcc = new Set<string>()
+    let count = 0
+    for (const it of items) {
+      if (it.kind !== 'account' || !it.email) continue
+      const norm = it.email.trim().toLowerCase()
+      if (seenAcc.has(norm)) continue
+      seenAcc.add(norm)
+      if (!mailEmails.has(norm)) count++
+    }
+    return count
+  }, [mails, items])
+
+  const counts = useMemo(() => {
+    let unused = 0
+    let upgradedReady = 0
+    let sold = 0
+    let unpaid = 0
+    let faulty = 0
+    for (const { info } of enriched) {
+      if (info.state === 'unused') unused++
+      else if (info.state === 'upgraded_ready') upgradedReady++
+      else if (info.state === 'faulty') faulty++
+      else if (info.isSold) {
+        sold++
+        if (info.isUnpaid) unpaid++
+      }
+    }
+    return { all: enriched.length, unused, upgradedReady, sold, unpaid, faulty }
+  }, [enriched])
+
+  const planOptions = useMemo(
+    () => [
+      { value: 'all', label: 'Tất cả phân loại gói' },
+      { value: 'unused', label: 'Mail trắng (Chưa lên gói)' },
+      { value: 'upgraded_any', label: 'Tất cả Mail đã lên Acc Pro/Plus' },
+      ...accountCategories.map((c) => ({
+        value: c.id,
+        label: `Theo gói: ${c.name}`,
+      })),
+      { value: 'direct_sold', label: 'Mail bán lẻ (không lên gói)' },
+    ],
+    [accountCategories],
+  )
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return enriched.filter(({ mail, info }) => {
+      if (statusFilter === 'unused' && info.state !== 'unused') return false
+      if (statusFilter === 'upgraded_ready' && info.state !== 'upgraded_ready') return false
+      if (statusFilter === 'sold' && !info.isSold) return false
+      if (statusFilter === 'faulty' && info.state !== 'faulty') return false
+
+      if (planFilter === 'unused' && info.state !== 'unused') return false
+      else if (planFilter === 'upgraded_any' && !info.isUpgraded) return false
+      else if (planFilter === 'direct_sold' && info.state !== 'sold_direct' && info.state !== 'unpaid_direct') {
+        return false
+      } else if (
+        planFilter !== 'all' &&
+        planFilter !== 'unused' &&
+        planFilter !== 'upgraded_any' &&
+        planFilter !== 'direct_sold' &&
+        info.linkedCategory?.id !== planFilter
+      ) {
+        return false
+      }
+
+      if (!q) return true
+      const hay = [
+        mail.email,
+        mail.recoveryEmail,
+        mail.source,
+        mail.note,
+        mail.faultReason,
+        MAIL_PROVIDER_LABELS[mail.provider],
+        info.linkedCategory?.name,
+        info.customerName,
+        info.customerContact,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      return hay.includes(q)
+    })
+  }, [enriched, statusFilter, planFilter, search])
+
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every(({ mail }) => selectedIds.has(mail.id))
+
+  const toggleSelectAll = (checked: boolean) => {
+    if (checked) {
+      setSelectedIds(new Set(filtered.map(({ mail }) => mail.id)))
+    } else {
+      setSelectedIds(new Set())
+    }
+  }
+
+  const toggleRow = (id: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+
+  const selectedEntries = useMemo(
+    () => enriched.filter(({ mail }) => selectedIds.has(mail.id)),
+    [enriched, selectedIds],
+  )
+  const selectedUnusedMails = useMemo(
+    () => selectedEntries.filter(({ info }) => info.state === 'unused').map(({ mail }) => mail),
+    [selectedEntries],
+  )
+
+  const copyText = async (key: string, value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopiedKey(key)
+      toast.success(`Đã copy ${label}.`)
+      setTimeout(() => setCopiedKey(null), 1500)
+    } catch {
+      toast.error('Không thể tự động copy.')
+    }
+  }
+
+  const handleSyncInventory = async () => {
+    setSyncing(true)
+    try {
+      const synced = await onSyncFromInventory()
+      toast.success(
+        synced > 0
+          ? `Đã đồng bộ ${synced} tài khoản từ Kho hàng sang Kho Mail.`
+          : 'Tất cả tài khoản trong Kho hàng đã được đồng bộ.',
+      )
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-[28px] dark:text-white">
+            Kho Mail
+          </h1>
+          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+            {counts.all} mail ·{' '}
+            <span className="font-medium text-emerald-600 dark:text-emerald-400">
+              {counts.unused} chưa sử dụng
+            </span>{' '}
+            · <span className="font-medium text-[#007aff]">{counts.upgradedReady} đã lên Pro (còn kho)</span> ·{' '}
+            {counts.sold} đã bán
+            {counts.unpaid > 0 ? (
+              <span className="font-medium text-amber-600 dark:text-amber-400">
+                {' '}
+                (có {counts.unpaid} chờ TT)
+              </span>
+            ) : null}
+            {counts.faulty > 0 ? ` · ${counts.faulty} lỗi` : ''}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <AppButtonGroup aria-label="Tác vụ Kho Mail">
+            <AppButtonGroupItem
+              onClick={() => {
+                exportMailsCSV(
+                  filtered.map((f) => f.mail),
+                  items,
+                  categories,
+                )
+                toast.success('Đã xuất CSV Kho Mail.')
+              }}
+              className="gap-1.5 px-3"
+            >
+              <Download />
+              <span className="hidden sm:inline">CSV</span>
+            </AppButtonGroupItem>
+            <AppButtonGroupSeparator />
+            <AppButtonGroupItem onClick={onOpenCheck} className="gap-1.5 px-3.5">
+              <SearchCheck />
+              <span>Check nhanh</span>
+            </AppButtonGroupItem>
+            <AppButtonGroupSeparator />
+            <AppButtonGroupItem onClick={onOpenBulk} className="gap-1.5 px-3.5">
+              <Layers />
+              <span>Nhập lô</span>
+            </AppButtonGroupItem>
+          </AppButtonGroup>
+
+          <AppButton
+            size="md"
+            variant="primary"
+            onClick={onOpenAdd}
+            icon={<Plus />}
+            iconPosition="start"
+          >
+            Thêm Mail
+          </AppButton>
+        </div>
+      </div>
+
+      {/* Sync reminder if existing Kho hàng accounts are not yet tracked in Kho Mail */}
+      {unsyncedAccountCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#007aff]/25 bg-[#007aff]/[0.06] px-4 py-2.5 text-xs">
+          <span className="text-neutral-700 dark:text-neutral-200">
+            Phát hiện <b>{unsyncedAccountCount}</b> tài khoản bên Kho hàng chưa có bản ghi đối chiếu trong Kho Mail.
+          </span>
+          <AppButton
+            size="sm"
+            variant="primary"
+            disabled={syncing}
+            onClick={handleSyncInventory}
+            icon={<RefreshCw />}
+            iconPosition="start"
+          >
+            {syncing ? 'Đang đồng bộ...' : `Đồng bộ (${unsyncedAccountCount})`}
+          </AppButton>
+        </div>
+      )}
+
+      {/* Search & Filters */}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <AppInput
+            surface="page"
+            value={search}
+            onValueChange={setSearch}
+            placeholder="Tìm email, mail khôi phục, khách hàng, nguồn nhập..."
+            clearLabel="Xóa"
+            start={<Search />}
+            className="w-full lg:w-88"
+          />
+
+          <div className="w-full sm:w-72">
+            <AppSelect
+              surface="page"
+              options={planOptions}
+              value={planFilter}
+              onValueChange={(v) => v && setPlanFilter(v)}
+            />
+          </div>
+        </div>
+
+        <div>
+          <AppTabs
+            aria-label="Lọc trạng thái Kho Mail"
+            value={statusFilter}
+            onValueChange={setStatusFilter}
+            size="md"
+            mobileGrid
+            options={[
+              { value: 'all', label: `Tất cả (${counts.all})` },
+              { value: 'unused', label: `Chưa dùng (${counts.unused})` },
+              { value: 'upgraded_ready', label: `Lên Pro (${counts.upgradedReady})` },
+              { value: 'sold', label: `Đã bán (${counts.sold})` },
+              { value: 'faulty', label: `Lỗi (${counts.faulty})` },
+            ]}
+          />
+        </div>
+      </div>
+
+      {/* Batch Toolbar */}
+      {selectedEntries.length > 0 && (
+        <AppCard className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <span className="text-sm font-medium">
+            Đã chọn <span className="font-semibold text-[#007aff]">{selectedEntries.length}</span> mail
+            {selectedUnusedMails.length > 0
+              ? ` (${selectedUnusedMails.length} chưa dùng)`
+              : ''}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedUnusedMails.length > 0 && (
+              <AppButton
+                size="md"
+                variant="primary"
+                onClick={() => {
+                  onOpenUpgrade(selectedUnusedMails)
+                  setSelectedIds(new Set())
+                }}
+                icon={<Sparkles />}
+                iconPosition="start"
+              >
+                Lên Acc Pro ({selectedUnusedMails.length})
+              </AppButton>
+            )}
+            <AppButton
+              size="md"
+              onClick={() => {
+                exportMailsCSV(
+                  selectedEntries.map((s) => s.mail),
+                  items,
+                  categories,
+                )
+                toast.success(`Đã xuất CSV ${selectedEntries.length} mail.`)
+              }}
+              icon={<Download />}
+              iconPosition="start"
+            >
+              Xuất CSV
+            </AppButton>
+            <AppButton
+              size="md"
+              onClick={async () => {
+                await onMarkFaultyBulk(
+                  selectedEntries.map((s) => s.mail.id),
+                  'Đánh dấu lỗi hàng loạt',
+                )
+                setSelectedIds(new Set())
+                toast.success(`Đã báo lỗi ${selectedEntries.length} mail.`)
+              }}
+              icon={<ShieldAlert />}
+              iconPosition="start"
+            >
+              Báo lỗi
+            </AppButton>
+            <AppButton
+              size="md"
+              variant="danger"
+              onClick={async () => {
+                const n = selectedEntries.length
+                await onBulkDeleteMails(selectedEntries.map((s) => s.mail.id))
+                setSelectedIds(new Set())
+                toast.success(`Đã xóa ${n} mail.`)
+              }}
+              icon={<Trash2 />}
+              iconPosition="start"
+            >
+              Xóa ({selectedEntries.length})
+            </AppButton>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="h-10 cursor-pointer px-3 text-sm opacity-65 hover:opacity-100"
+            >
+              Bỏ chọn
+            </button>
+          </div>
+        </AppCard>
+      )}
+
+      {/* Table */}
+      {filtered.length === 0 ? (
+        <div className="border-y border-black/[0.07] py-14 text-center dark:border-white/[0.08]">
+          <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">
+            Không có mail nào khớp bộ lọc.
+          </p>
+          <p className="mt-1 text-xs text-neutral-500">
+            Thử đổi bộ lọc hoặc bấm Thêm Mail / Nhập lô để lưu mail gốc.
+          </p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto border-y border-black/[0.07] dark:border-white/[0.08]">
+          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-black/[0.06] text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
+                <th className="w-8 py-3 pl-1 pr-1.5">
+                  <AppCheckbox checked={allFilteredSelected} onChange={toggleSelectAll} />
+                </th>
+                <th className="py-3 pr-3">Địa chỉ Mail</th>
+                <th className="py-3 pr-3">Trạng thái & Gói Pro</th>
+                <th className="py-3 pr-3 text-right">Vốn Mail</th>
+                <th className="py-3 text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+              {filtered.map(({ mail, info }) => {
+                const isSelected = selectedIds.has(mail.id)
+
+                return (
+                  <tr
+                    key={mail.id}
+                    className={`transition-colors ${
+                      isSelected
+                        ? 'bg-[#e8f1ff] dark:bg-[#0e1b2e]'
+                        : 'hover:bg-[#eceef2] dark:hover:bg-[#141418]'
+                    }`}
+                  >
+                    <td className="py-3 pl-1 pr-1.5 align-middle">
+                      <AppCheckbox
+                        checked={isSelected}
+                        onChange={(checked) => toggleRow(mail.id, checked)}
+                      />
+                    </td>
+
+                    <td className="py-3 pr-3 align-middle">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`max-w-[165px] truncate font-mono text-[13px] font-medium text-neutral-900 xl:max-w-[270px] dark:text-white ${blurClass}`}
+                        >
+                          {mail.email}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => copyText(`${mail.id}-em`, mail.email, 'Email')}
+                          title="Copy email"
+                          className="cursor-pointer rounded p-1 text-neutral-400 transition hover:text-neutral-900 dark:hover:text-white"
+                        >
+                          {copiedKey === `${mail.id}-em` ? (
+                            <Check className="size-3.5 text-emerald-500" />
+                          ) : (
+                            <Copy className="size-3.5" />
+                          )}
+                        </button>
+
+                        <AppPopover>
+                          <AppPopoverTrigger className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-black/[0.08] bg-white px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] dark:border-white/[0.12] dark:bg-zinc-900 dark:text-neutral-200 dark:hover:bg-zinc-800">
+                            <Eye className="size-3.5" />
+                            <span>Xem</span>
+                          </AppPopoverTrigger>
+                          <AppPopoverContent side="bottom" align="start" sideOffset={6} className="w-80 space-y-2.5">
+                            <AppPopoverTitle>Chi tiết Mail gốc</AppPopoverTitle>
+                            <div className="space-y-2 text-xs">
+                              <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                <span className="opacity-65">Email</span>
+                                <button
+                                  type="button"
+                                  onClick={() => copyText(`${mail.id}-pe`, mail.email, 'Email')}
+                                  className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                >
+                                  {mail.email}
+                                </button>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                <span className="opacity-65">Pass</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    mail.password && copyText(`${mail.id}-pp`, mail.password, 'Mật khẩu')
+                                  }
+                                  className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                >
+                                  {mail.password || '—'}
+                                </button>
+                              </div>
+                              {mail.twoFactor && (
+                                <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                  <span className="opacity-65">2FA</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => copyText(`${mail.id}-2fa`, mail.twoFactor!, '2FA')}
+                                    className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                  >
+                                    {mail.twoFactor}
+                                  </button>
+                                </div>
+                              )}
+                              {mail.recoveryEmail && (
+                                <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                  <span className="opacity-65">Khôi phục</span>
+                                  <span className="truncate font-mono">{mail.recoveryEmail}</span>
+                                </div>
+                              )}
+                              {mail.note && <p className="pt-1 opacity-70">Ghi chú: {mail.note}</p>}
+                            </div>
+                          </AppPopoverContent>
+                        </AppPopover>
+                      </div>
+
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                        <span>{MAIL_PROVIDER_LABELS[mail.provider]}</span>
+                        {mail.source && <span>· {mail.source}</span>}
+                        {mail.upgradedAt && <span>· Lên gói {formatDateVN(mail.upgradedAt)}</span>}
+                        {mail.faultReason && (
+                          <span className="font-medium text-rose-500">· {mail.faultReason}</span>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="py-3 pr-3 align-middle whitespace-nowrap">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`size-2 shrink-0 rounded-full ${info.dotClass}`} />
+                        <span
+                          className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${info.badgeClass}`}
+                        >
+                          {info.statusLabel}
+                        </span>
+                        {info.linkedCategory && (
+                          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-black/[0.06] px-2 py-0.5 text-[11px] font-medium text-neutral-800 dark:bg-white/[0.1] dark:text-neutral-200">
+                            {info.linkedCategory.name}
+                          </span>
+                        )}
+                      </div>
+                      {info.customerName && (
+                        <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                          Khách: <span className="font-medium text-neutral-800 dark:text-neutral-200">{info.customerName}</span>
+                          {info.soldPrice !== undefined && (
+                            <span className={`font-mono ${blurClass}`}> · {formatVND(info.soldPrice)}</span>
+                          )}
+                        </div>
+                      )}
+                    </td>
+
+                    <td className={`py-3 pr-3 text-right align-middle font-mono text-xs whitespace-nowrap ${blurClass}`}>
+                      <div className="font-medium text-neutral-900 dark:text-white">
+                        {formatVND(mail.costPrice)}
+                      </div>
+                      {mail.upgradeCost !== undefined && mail.upgradeCost > 0 && (
+                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                          +{formatVND(mail.upgradeCost)} nâng
+                        </div>
+                      )}
+                    </td>
+
+                    <td className="py-3 text-right align-middle whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <AppMenu>
+                          <AppButtonGroup aria-label="Thao tác Mail">
+                            {info.state === 'unused' && (
+                              <AppButtonGroupItem
+                                onClick={() => onOpenUpgrade([mail])}
+                                className="gap-1.5 px-3 text-[#007aff]"
+                              >
+                                <Sparkles />
+                                <span>Lên Pro</span>
+                              </AppButtonGroupItem>
+                            )}
+                            {info.state === 'upgraded_ready' && info.linkedItem && (
+                              <AppButtonGroupItem
+                                onClick={() => onSellLinkedItem(info.linkedItem!)}
+                                className="gap-1.5 px-3 text-[#007aff]"
+                              >
+                                <Receipt />
+                                <span>Bán Acc</span>
+                              </AppButtonGroupItem>
+                            )}
+                            {info.state === 'unpaid_upgraded' && info.linkedItem && info.activeAssignment && (
+                              <AppButtonGroupItem
+                                onClick={async () => {
+                                  await onConfirmLinkedPayment(
+                                    info.linkedItem!.id,
+                                    info.activeAssignment!.id,
+                                  )
+                                  toast.success(
+                                    `Đã xác nhận Đã TT · +${formatVND(info.activeAssignment!.soldPrice)}`,
+                                  )
+                                }}
+                                className="gap-1.5 px-3 text-emerald-600 dark:text-emerald-400"
+                              >
+                                <Check />
+                                <span>Đã TT</span>
+                              </AppButtonGroupItem>
+                            )}
+                            {info.state === 'unpaid_direct' && (
+                              <AppButtonGroupItem
+                                onClick={async () => {
+                                  await onConfirmDirectPayment(mail.id)
+                                  toast.success(
+                                    `Đã thu ${formatVND(mail.directSoldPrice ?? 0)} vào Tổng Thu.`,
+                                  )
+                                }}
+                                className="gap-1.5 px-3 text-emerald-600 dark:text-emerald-400"
+                              >
+                                <Check />
+                                <span>Đã TT</span>
+                              </AppButtonGroupItem>
+                            )}
+                            {(info.state === 'sold_upgraded' || info.state === 'sold_direct') && (
+                              <AppButtonGroupItem
+                                onClick={() => onEditMail(mail)}
+                                className="gap-1.5 px-3"
+                              >
+                                <Edit3 />
+                                <span>Sửa</span>
+                              </AppButtonGroupItem>
+                            )}
+                            {info.state === 'faulty' && (
+                              <AppButtonGroupItem
+                                onClick={async () => {
+                                  await onRestoreUnused(mail.id)
+                                  toast.success('Đã khôi phục mail.')
+                                }}
+                                className="gap-1.5 px-3"
+                              >
+                                <RotateCcw />
+                                <span>Khôi phục</span>
+                              </AppButtonGroupItem>
+                            )}
+                            <AppButtonGroupSeparator />
+                            <AppMenuTrigger
+                              render={
+                                <AppButtonGroupItem aria-label="Thêm thao tác mail">
+                                  <MoreHorizontal />
+                                </AppButtonGroupItem>
+                              }
+                            />
+                          </AppButtonGroup>
+
+                          <AppMenuContent align="end">
+                            {info.state === 'unused' && (
+                              <>
+                                <AppMenuItem onSelect={() => onOpenSellDirect(mail)}>
+                                  <ArrowUpRight />
+                                  Bán mail lẻ (chưa lên gói)
+                                </AppMenuItem>
+                                <AppMenuSeparator />
+                              </>
+                            )}
+                            {info.state === 'unpaid_upgraded' && info.linkedItem && info.activeAssignment && (
+                              <>
+                                <AppMenuItem
+                                  onSelect={async () => {
+                                    await onCancelUnpaidLinked(
+                                      info.linkedItem!.id,
+                                      info.activeAssignment!.id,
+                                    )
+                                    toast.success('Đã thu hồi Acc về trạng thái Sẵn sàng.')
+                                  }}
+                                >
+                                  <RotateCcw />
+                                  Thu hồi Acc về kho
+                                </AppMenuItem>
+                                <AppMenuSeparator />
+                              </>
+                            )}
+                            {info.state === 'unpaid_direct' && (
+                              <>
+                                <AppMenuItem
+                                  onSelect={async () => {
+                                    await onCancelUnpaidDirect(mail.id)
+                                    toast.success('Đã thu hồi mail về Chưa sử dụng.')
+                                  }}
+                                >
+                                  <RotateCcw />
+                                  Thu hồi về Chưa sử dụng
+                                </AppMenuItem>
+                                <AppMenuSeparator />
+                              </>
+                            )}
+                            <AppMenuItem onSelect={() => onEditMail(mail)}>
+                              <Edit3 />
+                              Chỉnh sửa thông tin
+                            </AppMenuItem>
+                            {info.state !== 'faulty' && (
+                              <AppMenuItem
+                                onSelect={async () => {
+                                  await onMarkFaultyBulk([mail.id], 'Mail lỗi / bị khóa')
+                                  toast.success('Đã đánh dấu mail lỗi.')
+                                }}
+                              >
+                                <ShieldAlert />
+                                Báo lỗi / Khóa
+                              </AppMenuItem>
+                            )}
+                            <AppMenuSeparator />
+                            <AppMenuItem
+                              destructive
+                              onSelect={async () => {
+                                await onDeleteMail(mail.id)
+                                toast.success('Đã xóa mail khỏi Kho Mail.')
+                              }}
+                            >
+                              <Trash2 />
+                              Xóa khỏi Kho Mail
+                            </AppMenuItem>
+                          </AppMenuContent>
+                        </AppMenu>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}

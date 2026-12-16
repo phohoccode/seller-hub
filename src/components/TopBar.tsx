@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   LayoutDashboard,
+  Mail,
   Moon,
   Package,
   Settings,
@@ -28,14 +29,20 @@ import { daysUntil } from '@/utils/format'
 const NAV_OPTIONS: AppTabOption<ActiveTab>[] = [
   { value: 'dashboard', label: 'Tổng quan', icon: <LayoutDashboard /> },
   { value: 'inventory', label: 'Kho hàng', icon: <Package /> },
+  { value: 'mails', label: 'Kho Mail', icon: <Mail /> },
   { value: 'sales', label: 'Đơn & BH', icon: <ShieldCheck /> },
   { value: 'finance', label: 'Thu & Chi', icon: <Wallet /> },
   { value: 'settings', label: 'Cài đặt', icon: <Settings /> },
 ]
 
+const MOBILE_NAV_OPTIONS: AppTabOption<ActiveTab>[] = NAV_OPTIONS.filter(
+  (opt) => opt.value !== 'settings',
+)
+
 const TAB_TITLES: Record<ActiveTab, string> = {
   dashboard: 'Tổng quan',
   inventory: 'Kho hàng',
+  mails: 'Kho Mail',
   sales: 'Đơn hàng & Bảo hành',
   finance: 'Sổ Thu & Chi',
   settings: 'Cài đặt',
@@ -133,13 +140,13 @@ export function SidebarNav({
         </div>
       </aside>
 
-      {/* Mobile Floating Bottom Bar */}
+      {/* Mobile Floating Bottom Bar (5 core items; Settings lives in mobile header) */}
       <nav
         aria-label="Điều hướng di động"
         className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 flex justify-center lg:hidden"
       >
         <div className="flex w-full max-w-md items-center justify-between gap-1 rounded-full border border-black/10 bg-white/90 p-1.5 backdrop-blur-2xl dark:border-white/12 dark:bg-neutral-900/95">
-          {NAV_OPTIONS.map((opt) => {
+          {MOBILE_NAV_OPTIONS.map((opt) => {
             const active = opt.value === activeTab
             return (
               <button
@@ -186,15 +193,15 @@ export function TopBar({
 }) {
   return (
     <header className="z-30 shrink-0 border-b border-black/[0.06] bg-[#f5f5f7] pt-[env(safe-area-inset-top)] dark:border-white/[0.08] dark:bg-[#09090b]">
-      <div className="flex h-16 w-full items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
+      <div className="flex h-16 w-full items-center justify-between gap-1.5 px-3 sm:gap-3 sm:px-6 lg:px-8">
         {/* Left: Brand on mobile, crisp section title on desktop */}
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => onTabChange('dashboard')}
-            className="flex min-w-0 items-center gap-2 lg:hidden"
+            className="flex min-w-0 items-center gap-1.5 sm:gap-2 lg:hidden"
           >
-            <BrandLogo size={32} />
+            <BrandLogo size={28} />
             <span className="truncate text-[14px] font-semibold text-neutral-900 sm:text-[15px] dark:text-white">
               {settings.shopName || 'SellerHub'}
             </span>
@@ -225,18 +232,19 @@ export function TopBar({
           )}
           <AppButton
             size="md"
+            compactMobile
             variant="primary"
             aria-label="Bán nhanh"
             onClick={() => onQuickSell()}
-            icon={<ArrowRight />}
+            icon={<ArrowRight className="hidden sm:inline-flex" />}
             iconPosition="end"
-            className="px-3 text-[13px] sm:px-4 sm:text-sm [&_svg]:hidden sm:[&_svg]:inline-flex"
           >
             Bán nhanh
           </AppButton>
 
           <AppButtonGroup aria-label="Tùy chỉnh hiển thị">
             <AppButtonGroupItem
+              compactMobile
               onClick={onTogglePrivacy}
               aria-label={settings.privacyMode ? 'Tắt chế độ riêng tư' : 'Bật chế độ riêng tư'}
               title={settings.privacyMode ? 'Đang bật chế độ riêng tư' : 'Làm mờ số tiền & mật khẩu'}
@@ -246,11 +254,22 @@ export function TopBar({
             </AppButtonGroupItem>
             <AppButtonGroupSeparator />
             <AppButtonGroupItem
+              compactMobile
               onClick={onToggleTheme}
               aria-label={settings.theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
               title={settings.theme === 'dark' ? 'Chuyển sang Light' : 'Chuyển sang Dark'}
             >
               {settings.theme === 'dark' ? <Sun /> : <Moon />}
+            </AppButtonGroupItem>
+            <AppButtonGroupSeparator className="lg:hidden" />
+            <AppButtonGroupItem
+              compactMobile
+              onClick={() => onTabChange('settings')}
+              aria-label="Cài đặt"
+              title="Cài đặt"
+              className={`lg:hidden ${activeTab === 'settings' ? 'text-[#007aff]' : ''}`}
+            >
+              <Settings />
             </AppButtonGroupItem>
           </AppButtonGroup>
         </div>

@@ -3,11 +3,17 @@ import { DashboardView } from '@/components/DashboardView'
 import { FinanceView } from '@/components/FinanceView'
 import { AppToaster } from '@/components/ui'
 import { InventoryView } from '@/components/InventoryView'
+import { MailView } from '@/components/MailView'
 import { AddEditItemModal } from '@/components/modals/AddEditItemModal'
+import { AddEditMailModal } from '@/components/modals/AddEditMailModal'
 import { BulkImportModal } from '@/components/modals/BulkImportModal'
+import { BulkMailModal } from '@/components/modals/BulkMailModal'
 import { DeliveryCopyModal } from '@/components/modals/DeliveryCopyModal'
+import { MailCheckModal } from '@/components/modals/MailCheckModal'
 import { ManualTxModal } from '@/components/modals/ManualTxModal'
 import { QuickSellModal } from '@/components/modals/QuickSellModal'
+import { SellMailModal } from '@/components/modals/SellMailModal'
+import { UpgradeMailModal } from '@/components/modals/UpgradeMailModal'
 import { WarrantyModal } from '@/components/modals/WarrantyModal'
 import { SalesView } from '@/components/SalesView'
 import { SettingsView } from '@/components/SettingsView'
@@ -17,6 +23,7 @@ import { useSellerStore } from '@/hooks/useSellerStore'
 import type {
   ActiveTab,
   InventoryItem,
+  MailEntry,
   SlotAssignment,
   TransactionType,
 } from '@/types/seller'
@@ -55,6 +62,15 @@ export function App() {
   const [manualTxOpen, setManualTxOpen] = useState(false)
   const [manualTxType, setManualTxType] = useState<TransactionType>('expense')
   const [manualTxDate, setManualTxDate] = useState(todayDateStr())
+
+  const [mailModalOpen, setMailModalOpen] = useState(false)
+  const [editingMail, setEditingMail] = useState<MailEntry | null>(null)
+  const [bulkMailOpen, setBulkMailOpen] = useState(false)
+  const [checkMailOpen, setCheckMailOpen] = useState(false)
+  const [upgradeMailOpen, setUpgradeMailOpen] = useState(false)
+  const [upgradeTargets, setUpgradeTargets] = useState<MailEntry[]>([])
+  const [sellMailOpen, setSellMailOpen] = useState(false)
+  const [sellMailTarget, setSellMailTarget] = useState<MailEntry | null>(null)
 
   const [deliveryModal, setDeliveryModal] = useState<{
     open: boolean
@@ -117,6 +133,26 @@ export function App() {
     setDeliveryModal({ open: true, title, subtitle, message })
   }
 
+  const openAddMail = () => {
+    setEditingMail(null)
+    setMailModalOpen(true)
+  }
+
+  const openEditMail = (mail: MailEntry) => {
+    setEditingMail(mail)
+    setMailModalOpen(true)
+  }
+
+  const openUpgradeMails = (targets: MailEntry[]) => {
+    setUpgradeTargets(targets)
+    setUpgradeMailOpen(true)
+  }
+
+  const openSellMailDirect = (mail: MailEntry) => {
+    setSellMailTarget(mail)
+    setSellMailOpen(true)
+  }
+
   if (store.loading) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[#f5f5f7] text-neutral-900 dark:bg-[#09090b] dark:text-white">
@@ -168,6 +204,7 @@ export function App() {
             categories={store.categories}
             items={store.items}
             transactions={store.transactions}
+            mails={store.mails}
             settings={store.settings}
             onNavigate={setActiveTab}
             onQuickSellItem={openQuickSell}
@@ -176,6 +213,8 @@ export function App() {
             onOpenManualTx={openManualTx}
             onConfirmPayment={store.confirmAssignmentPayment}
             onCancelUnpaid={store.cancelUnpaidAssignment}
+            onConfirmDirectMailPayment={store.confirmDirectMailPayment}
+            onCancelUnpaidDirectMail={store.cancelUnpaidDirectMail}
           />
         )}
 
@@ -195,6 +234,31 @@ export function App() {
             onConfirmPayment={store.confirmAssignmentPayment}
             onCancelUnpaid={store.cancelUnpaidAssignment}
             onShowDelivery={openDelivery}
+          />
+        )}
+
+        {activeTab === 'mails' && (
+          <MailView
+            mails={store.mails}
+            items={store.items}
+            categories={store.categories}
+            settings={store.settings}
+            onOpenAdd={openAddMail}
+            onOpenBulk={() => setBulkMailOpen(true)}
+            onOpenCheck={() => setCheckMailOpen(true)}
+            onEditMail={openEditMail}
+            onOpenUpgrade={openUpgradeMails}
+            onOpenSellDirect={openSellMailDirect}
+            onSellLinkedItem={(it) => openQuickSell(it)}
+            onConfirmLinkedPayment={store.confirmAssignmentPayment}
+            onCancelUnpaidLinked={store.cancelUnpaidAssignment}
+            onConfirmDirectPayment={store.confirmDirectMailPayment}
+            onCancelUnpaidDirect={store.cancelUnpaidDirectMail}
+            onMarkFaultyBulk={store.markMailsFaulty}
+            onRestoreUnused={store.restoreMailUnused}
+            onDeleteMail={store.deleteMail}
+            onBulkDeleteMails={store.bulkDeleteMails}
+            onSyncFromInventory={store.syncEmailsFromInventory}
           />
         )}
 
@@ -226,6 +290,7 @@ export function App() {
             categories={store.categories}
             items={store.items}
             transactions={store.transactions}
+            mails={store.mails}
             settings={store.settings}
             onUpdateSettings={store.updateSettings}
             onSaveCategory={store.saveCategory}
@@ -297,6 +362,44 @@ export function App() {
         title={deliveryModal.title}
         subtitle={deliveryModal.subtitle}
         message={deliveryModal.message}
+      />
+
+      <AddEditMailModal
+        open={mailModalOpen}
+        onOpenChange={setMailModalOpen}
+        editingMail={editingMail}
+        onCreate={store.addSingleMail}
+        onUpdate={store.updateMail}
+      />
+
+      <BulkMailModal
+        open={bulkMailOpen}
+        onOpenChange={setBulkMailOpen}
+        existingMails={store.mails}
+        onImport={store.bulkImportMails}
+      />
+
+      <UpgradeMailModal
+        open={upgradeMailOpen}
+        onOpenChange={setUpgradeMailOpen}
+        targetMails={upgradeTargets}
+        categories={store.categories}
+        onUpgrade={store.upgradeMailsToPro}
+      />
+
+      <SellMailModal
+        open={sellMailOpen}
+        onOpenChange={setSellMailOpen}
+        mail={sellMailTarget}
+        onSell={store.sellDirectMail}
+      />
+
+      <MailCheckModal
+        open={checkMailOpen}
+        onOpenChange={setCheckMailOpen}
+        mails={store.mails}
+        items={store.items}
+        categories={store.categories}
       />
 
       <AppToaster />

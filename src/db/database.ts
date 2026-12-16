@@ -4,6 +4,7 @@ import type {
   BackupPayload,
   CashTransaction,
   InventoryItem,
+  MailEntry,
   ProductCategory,
 } from '@/types/seller'
 import { addDaysToDate, todayDateStr } from '@/utils/format'
@@ -13,6 +14,7 @@ class SellerHubDB extends Dexie {
   items!: Table<InventoryItem, string>
   transactions!: Table<CashTransaction, string>
   settings!: Table<AppSettings, string>
+  mails!: Table<MailEntry, string>
 
   constructor() {
     super('SellerHubLocalDB')
@@ -21,6 +23,13 @@ class SellerHubDB extends Dexie {
       items: 'id, categoryId, kind, status, originExpiry, createdAt',
       transactions: 'id, type, category, date, timestamp',
       settings: 'id',
+    })
+    this.version(2).stores({
+      categories: 'id, kind, name',
+      items: 'id, categoryId, kind, status, originExpiry, createdAt',
+      transactions: 'id, type, category, date, timestamp',
+      settings: 'id',
+      mails: 'id, email, provider, status, linkedItemId, linkedCategoryId, createdAt',
     })
   }
 }
@@ -103,6 +112,7 @@ export function buildDemoSeedData(): {
   categories: ProductCategory[]
   items: InventoryItem[]
   transactions: CashTransaction[]
+  mails: MailEntry[]
 } {
   const today = todayDateStr()
   const yesterday = addDaysToDate(today, -1)
@@ -425,7 +435,119 @@ export function buildDemoSeedData(): {
     },
   ]
 
-  return { categories, items, transactions }
+  const mails: MailEntry[] = [
+    {
+      id: 'mail_demo_01',
+      email: 'fresh.gem01@gmail.com',
+      password: 'Gmail@Fresh2026!',
+      recoveryEmail: 'rec.fresh01@outlook.com',
+      twoFactor: 'JBSWY3DPEHPK3PXP',
+      provider: 'gmail',
+      source: 'Kho Mail Cổ HN',
+      costPrice: 12000,
+      status: 'unused',
+      note: 'Gmail cổ 2022, sạch chưa đăng ký dịch vụ AI',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'mail_demo_02',
+      email: 'fresh.gem02@gmail.com',
+      password: 'Gmail@Fresh2026#',
+      recoveryEmail: 'rec.fresh02@outlook.com',
+      provider: 'gmail',
+      source: 'Kho Mail Cổ HN',
+      costPrice: 12000,
+      status: 'unused',
+      note: 'Sẵn sàng nâng Gemini Pro hoặc bán mail lẻ',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'mail_demo_03',
+      email: 'student.vip03@edu.vn',
+      password: 'EduPass#9988',
+      provider: 'edu',
+      source: 'Nguồn Mail Edu',
+      costPrice: 25000,
+      status: 'unused',
+      note: 'Mail Edu ưu tiên verify gói sinh viên',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'mail_demo_04',
+      email: 'gemini.pro01@workspace.ai',
+      password: 'GemPro@2026!A',
+      recoveryEmail: 'rec.gem01@backup.vn',
+      twoFactor: 'NBSWY3DPEB3W64TM',
+      provider: 'domain',
+      source: 'Kho Tổng SG',
+      costPrice: 15000,
+      status: 'upgraded',
+      linkedItemId: 'item_gem_pro_01',
+      linkedCategoryId: 'cat_gemini_pro_acc',
+      upgradeCost: 95000,
+      upgradedAt: nowIso,
+      note: 'Đã nâng Gemini Pro 1-1, đang chờ bán trong Kho hàng',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'mail_demo_05',
+      email: 'gemini.pro02@workspace.ai',
+      password: 'GemPro@2026!B',
+      twoFactor: 'KRSXG5CTMVRXEZLU',
+      provider: 'domain',
+      source: 'Kho Tổng SG',
+      costPrice: 15000,
+      status: 'upgraded',
+      linkedItemId: 'item_gem_pro_02',
+      linkedCategoryId: 'cat_gemini_pro_acc',
+      upgradeCost: 95000,
+      upgradedAt: new Date(Date.now() - 86400000).toISOString(),
+      note: 'Đã lên Gemini Pro và bán cho khách Lê Hoàng Nam',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'mail_demo_06',
+      email: 'plus.vip01@gptmail.pro',
+      password: 'Gpt#9921!Alpha',
+      recoveryEmail: 'rec01@backup.vn',
+      twoFactor: 'JBSWY3DPEHPK3PXP',
+      provider: 'domain',
+      source: 'Kho Tổng SG',
+      costPrice: 10000,
+      status: 'upgraded',
+      linkedItemId: 'item_gpt_01',
+      linkedCategoryId: 'cat_chatgpt_private',
+      upgradeCost: 130000,
+      upgradedAt: nowIso,
+      note: 'Đã lên ChatGPT Plus 1-1',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'mail_demo_07',
+      email: 'clean.direct07@gmail.com',
+      password: 'CleanMail!771',
+      provider: 'gmail',
+      source: 'Kho Mail Cổ HN',
+      costPrice: 12000,
+      status: 'sold',
+      directCustomerName: 'Bùi Văn Thành',
+      directCustomerContact: 'Zalo 0911223344',
+      directSoldPrice: 35000,
+      directSoldAt: yesterday,
+      directPaymentStatus: 'paid',
+      note: 'Bán mail trắng chưa lên gói',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ]
+
+  return { categories, items, transactions, mails }
 }
 
 export async function ensureInitialized(): Promise<AppSettings> {
@@ -437,13 +559,15 @@ export async function ensureInitialized(): Promise<AppSettings> {
 
     if (existingSettings.isDemoSeeded && hasOldSlotCat) {
       const seed = buildDemoSeedData()
-      await db.transaction('rw', db.categories, db.items, db.transactions, async () => {
+      await db.transaction('rw', db.categories, db.items, db.transactions, db.mails, async () => {
         await db.categories.clear()
         await db.items.clear()
         await db.transactions.clear()
+        await db.mails.clear()
         await db.categories.bulkPut(seed.categories)
         await db.items.bulkPut(seed.items)
         await db.transactions.bulkPut(seed.transactions)
+        await db.mails.bulkPut(seed.mails)
       })
     } else if (hasOldSlotCat || !hasGeminiProAcc || !hasGeminiUltraAcc) {
       const defaults = buildDefaultCategories()
@@ -464,14 +588,19 @@ export async function ensureInitialized(): Promise<AppSettings> {
         }
       })
     }
+    if (existingSettings.isDemoSeeded && (await db.mails.count()) === 0) {
+      const seed = buildDemoSeedData()
+      await db.mails.bulkPut(seed.mails)
+    }
     return existingSettings
   }
 
   const seed = buildDemoSeedData()
-  await db.transaction('rw', db.categories, db.items, db.transactions, db.settings, async () => {
+  await db.transaction('rw', db.categories, db.items, db.transactions, db.mails, db.settings, async () => {
     await db.categories.bulkPut(seed.categories)
     await db.items.bulkPut(seed.items)
     await db.transactions.bulkPut(seed.transactions)
+    await db.mails.bulkPut(seed.mails)
     await db.settings.put(DEFAULT_SETTINGS)
   })
   return DEFAULT_SETTINGS
@@ -480,9 +609,10 @@ export async function ensureInitialized(): Promise<AppSettings> {
 export async function clearAllAndStartFresh(): Promise<void> {
   const defaultCats = buildDefaultCategories()
   const currentSettings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
-  await db.transaction('rw', db.categories, db.items, db.transactions, db.settings, async () => {
+  await db.transaction('rw', db.categories, db.items, db.transactions, db.mails, db.settings, async () => {
     await db.items.clear()
     await db.transactions.clear()
+    await db.mails.clear()
     await db.categories.clear()
     await db.categories.bulkPut(defaultCats)
     await db.settings.put({ ...currentSettings, isDemoSeeded: false })
@@ -492,48 +622,54 @@ export async function clearAllAndStartFresh(): Promise<void> {
 export async function loadDemoData(): Promise<void> {
   const seed = buildDemoSeedData()
   const currentSettings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
-  await db.transaction('rw', db.categories, db.items, db.transactions, db.settings, async () => {
+  await db.transaction('rw', db.categories, db.items, db.transactions, db.mails, db.settings, async () => {
     await db.categories.clear()
     await db.items.clear()
     await db.transactions.clear()
+    await db.mails.clear()
     await db.categories.bulkPut(seed.categories)
     await db.items.bulkPut(seed.items)
     await db.transactions.bulkPut(seed.transactions)
+    await db.mails.bulkPut(seed.mails)
     await db.settings.put({ ...currentSettings, isDemoSeeded: true })
   })
 }
 
 export async function exportFullBackup(): Promise<BackupPayload> {
-  const [categories, items, transactions, settings] = await Promise.all([
+  const [categories, items, transactions, mails, settings] = await Promise.all([
     db.categories.toArray(),
     db.items.toArray(),
     db.transactions.toArray(),
+    db.mails.toArray(),
     db.settings.get('main'),
   ])
   const now = new Date().toISOString()
   const nextSettings: AppSettings = { ...(settings ?? DEFAULT_SETTINGS), lastBackupAt: now }
   await db.settings.put(nextSettings)
   return {
-    version: 1,
+    version: 2,
     exportedAt: now,
     app: 'SellerHub',
     categories,
     items,
     transactions,
+    mails,
     settings: nextSettings,
   }
 }
 
 export async function restoreFullBackup(payload: BackupPayload, mode: 'replace' | 'merge'): Promise<void> {
-  await db.transaction('rw', db.categories, db.items, db.transactions, db.settings, async () => {
+  await db.transaction('rw', db.categories, db.items, db.transactions, db.mails, db.settings, async () => {
     if (mode === 'replace') {
       await db.categories.clear()
       await db.items.clear()
       await db.transactions.clear()
+      await db.mails.clear()
     }
     if (payload.categories.length) await db.categories.bulkPut(payload.categories)
     if (payload.items.length) await db.items.bulkPut(payload.items)
     if (payload.transactions.length) await db.transactions.bulkPut(payload.transactions)
+    if (payload.mails?.length) await db.mails.bulkPut(payload.mails)
     if (payload.settings) {
       await db.settings.put({ ...DEFAULT_SETTINGS, ...payload.settings, id: 'main', isDemoSeeded: false })
     }

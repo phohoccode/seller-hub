@@ -101,14 +101,47 @@ export interface AppSettings {
   isDemoSeeded?: boolean
 }
 
+export type MailStatus = 'unused' | 'upgraded' | 'sold' | 'faulty'
+
+export type MailProvider = 'gmail' | 'outlook' | 'edu' | 'domain' | 'other'
+
+export interface MailEntry {
+  id: string
+  email: string
+  password?: string
+  recoveryEmail?: string
+  twoFactor?: string
+  provider: MailProvider
+  source?: string
+  costPrice: number
+  status: MailStatus
+  faultReason?: string
+  // Two-way link when promoted into an InventoryItem (Gemini Pro / ChatGPT Plus / Ultra)
+  linkedItemId?: string
+  linkedCategoryId?: string
+  upgradeCost?: number
+  upgradedAt?: string
+  // Direct sale fields when sold as raw mail without upgrading
+  directCustomerName?: string
+  directCustomerContact?: string
+  directSoldPrice?: number
+  directSoldAt?: string
+  directPaymentStatus?: PaymentStatus
+  directTransactionId?: string
+  note?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface BackupPayload {
-  version: 1
+  version: 1 | 2
   exportedAt: string
   app: 'SellerHub'
   categories: ProductCategory[]
   items: InventoryItem[]
   transactions: CashTransaction[]
+  mails?: MailEntry[]
   settings: AppSettings
 }
 
-export type ActiveTab = 'dashboard' | 'inventory' | 'sales' | 'finance' | 'settings'
+export type ActiveTab = 'dashboard' | 'inventory' | 'mails' | 'sales' | 'finance' | 'settings'

@@ -28,6 +28,7 @@ import type {
   AppSettings,
   CashTransaction,
   InventoryItem,
+  MailEntry,
   ProductCategory,
   SlotAssignment,
 } from '@/types/seller'
@@ -154,6 +155,7 @@ export function DashboardView({
   categories,
   items,
   transactions,
+  mails,
   settings,
   onNavigate,
   onQuickSellItem,
@@ -162,10 +164,13 @@ export function DashboardView({
   onOpenManualTx,
   onConfirmPayment,
   onCancelUnpaid,
+  onConfirmDirectMailPayment,
+  onCancelUnpaidDirectMail,
 }: {
   categories: ProductCategory[]
   items: InventoryItem[]
   transactions: CashTransaction[]
+  mails: MailEntry[]
   settings: AppSettings
   onNavigate: (tab: ActiveTab) => void
   onQuickSellItem: (item?: InventoryItem) => void
@@ -174,6 +179,8 @@ export function DashboardView({
   onOpenManualTx: (type: 'income' | 'expense', date: string) => void
   onConfirmPayment: (itemId: string, assignmentId: string) => Promise<unknown>
   onCancelUnpaid: (itemId: string, assignmentId: string) => Promise<void>
+  onConfirmDirectMailPayment: (mailId: string) => Promise<unknown>
+  onCancelUnpaidDirectMail: (mailId: string) => Promise<void>
 }) {
   const [selectedDate, setSelectedDate] = useState(todayDateStr())
   const [chartRange, setChartRange] = useState<ChartRange>('7')
@@ -368,24 +375,77 @@ export function DashboardView({
   const totalAlerts = expiryRadar.originAlerts.length + expiryRadar.customerAlerts.length
 
   const unpaidSummary = useMemo(() => {
-    const list: Array<{
-      item: InventoryItem
-      category: ProductCategory | undefined
-      assignment: SlotAssignment
-    }> = []
+    const list: Array<
+      | {
+          kind: 'account'
+          id: string
+          customerName: string
+          customerContact?: string
+          soldPrice: number
+          soldAt: string
+          primaryLabel: string
+          subLabel?: string
+          item: InventoryItem
+          assignment: SlotAssignment
+        }
+      | {
+          kind: 'mail'
+          id: string
+          customerName: string
+          customerContact?: string
+          soldPrice: number
+          soldAt: string
+          primaryLabel: string
+          subLabel: string
+          mail: MailEntry
+        }
+    > = []
     let totalAmount = 0
     for (const item of items) {
       const cat = catMap.get(item.categoryId)
       for (const asg of item.assignments) {
         if (isAssignmentUnpaid(asg)) {
-          list.push({ item, category: cat, assignment: asg })
+          list.push({
+            kind: 'account',
+            id: asg.id,
+            customerName: asg.customerName,
+            customerContact: asg.customerContact,
+            soldPrice: asg.soldPrice,
+            soldAt: asg.soldAt,
+            primaryLabel: getItemPrimaryLabel(item),
+            subLabel: cat?.name,
+            item,
+            assignment: asg,
+          })
           totalAmount += asg.soldPrice
         }
       }
     }
-    list.sort((a, b) => b.assignment.soldAt.localeCompare(a.assignment.soldAt))
+    for (const mail of mails) {
+      if (mail.status === 'sold' && mail.directPaymentStatus === 'unpaid' && !mail.linkedItemId) {
+        const price = mail.directSoldPrice ?? 0
+        list.push({
+          kind: 'mail',
+          id: mail.id,
+          customerName: mail.directCustomerName || 'Khách lẻ',
+          customerContact: mail.directCustomerContact,
+          soldPrice: price,
+          soldAt: mail.directSoldAt ?? mail.updatedAt,
+          primaryLabel: mail.email,
+          subLabel: 'Bán mail lẻ',
+          mail,
+        })
+        totalAmount += price
+      }
+    }
+    list.sort((a, b) => b.soldAt.localeCompare(a.soldAt))
     return { list, totalAmount }
-  }, [items, catMap])
+  }, [items, mails, catMap])
+
+  const unusedMailCount = useMemo(
+    () => mails.filter((m) => m.status === 'unused' && !m.linkedItemId).length,
+    [mails],
+  )
 
   const visibleAlerts = useMemo(() => {
     if (alertFilter === 'customer') return expiryRadar.customerAlerts
@@ -524,10 +584,19 @@ export function DashboardView({
               acc / key sẵn
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            <span className="text-neutral-500 dark:text-neutral-400">
-              {stockSummary.soldSlots} đang dùng
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 text-neutral-500 dark:text-neutral-400">
+              <span>{stockSummary.soldSlots} đang dùng</span>
+              {unusedMailCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('mails')}
+                  className="cursor-pointer font-medium text-[#007aff] hover:underline"
+                >
+                  · {unusedMailCount} mail sạch
+                </button>
+              )}
+            </div>
             {stockSummary.lowStockCount > 0 ? (
               <button
                 type="button"
@@ -577,28 +646,28 @@ export function DashboardView({
           </div>
 
           <div className="mt-3 divide-y divide-black/[0.06] border-t border-black/[0.06] dark:divide-white/[0.08] dark:border-white/[0.08]">
-            {unpaidSummary.list.slice(0, 4).map(({ item, category, assignment }) => (
+            {unpaidSummary.list.slice(0, 4).map((entry) => (
               <div
-                key={assignment.id}
+                key={entry.id}
                 className="flex flex-col gap-2 py-2.5 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-[13px]">
                     <span className="font-semibold text-neutral-900 dark:text-white">
-                      {assignment.customerName}
+                      {entry.customerName}
                     </span>
-                    {assignment.customerContact && (
+                    {entry.customerContact && (
                       <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                        · {assignment.customerContact}
+                        · {entry.customerContact}
                       </span>
                     )}
                     <span className={`font-mono text-xs font-semibold text-amber-700 dark:text-amber-400 ${blurClass}`}>
-                      · {formatVND(assignment.soldPrice)}
+                      · {formatVND(entry.soldPrice)}
                     </span>
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-                    <span className={`truncate font-mono ${blurClass}`}>{getItemPrimaryLabel(item)}</span>
-                    {category && <span>· {category.name}</span>}
+                    <span className={`truncate font-mono ${blurClass}`}>{entry.primaryLabel}</span>
+                    {entry.subLabel && <span>· {entry.subLabel}</span>}
                   </div>
                 </div>
 
@@ -606,8 +675,13 @@ export function DashboardView({
                   <AppButton
                     size="sm"
                     onClick={async () => {
-                      await onCancelUnpaid(item.id, assignment.id)
-                      toast.success('Đã thu hồi acc về Sẵn sàng.')
+                      if (entry.kind === 'account') {
+                        await onCancelUnpaid(entry.item.id, entry.assignment.id)
+                        toast.success('Đã thu hồi acc về Sẵn sàng.')
+                      } else {
+                        await onCancelUnpaidDirectMail(entry.mail.id)
+                        toast.success('Đã thu hồi mail về Chưa sử dụng.')
+                      }
                     }}
                     icon={<RotateCcw />}
                     iconPosition="start"
@@ -618,8 +692,12 @@ export function DashboardView({
                     size="sm"
                     variant="primary"
                     onClick={async () => {
-                      await onConfirmPayment(item.id, assignment.id)
-                      toast.success(`Đã thu ${formatVND(assignment.soldPrice)} vào Tổng Thu.`)
+                      if (entry.kind === 'account') {
+                        await onConfirmPayment(entry.item.id, entry.assignment.id)
+                      } else {
+                        await onConfirmDirectMailPayment(entry.mail.id)
+                      }
+                      toast.success(`Đã thu ${formatVND(entry.soldPrice)} vào Tổng Thu.`)
                     }}
                     icon={<Check />}
                     iconPosition="start"

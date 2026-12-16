@@ -2,6 +2,8 @@ import type {
   AccentColor,
   InventoryItem,
   ItemStatus,
+  MailEntry,
+  MailProvider,
   ProductCategory,
   SlotAssignment,
   TransactionCategory,
@@ -244,4 +246,182 @@ export const ITEM_STATUS_META: Record<
     badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
     dotClass: 'bg-rose-400',
   },
+}
+
+export const MAIL_PROVIDER_LABELS: Record<MailProvider, string> = {
+  gmail: 'Gmail',
+  outlook: 'Outlook / Hotmail',
+  edu: 'Mail Edu',
+  domain: 'Mail Domain riêng',
+  other: 'Khác',
+}
+
+export function inferMailProvider(email: string): MailProvider {
+  const lower = email.trim().toLowerCase()
+  const domain = lower.split('@')[1] ?? ''
+  if (domain === 'gmail.com' || domain === 'googlemail.com') return 'gmail'
+  if (domain.includes('outlook.') || domain.includes('hotmail.') || domain === 'live.com') {
+    return 'outlook'
+  }
+  if (domain.endsWith('.edu') || domain.includes('.edu.')) return 'edu'
+  if (domain) return 'domain'
+  return 'other'
+}
+
+export type ResolvedMailState =
+  | 'unused'
+  | 'upgraded_ready'
+  | 'sold_upgraded'
+  | 'sold_direct'
+  | 'unpaid_upgraded'
+  | 'unpaid_direct'
+  | 'faulty'
+
+export interface ResolvedMailInfo {
+  state: ResolvedMailState
+  linkedItem?: InventoryItem
+  linkedCategory?: ProductCategory
+  activeAssignment?: SlotAssignment
+  customerName?: string
+  customerContact?: string
+  soldPrice?: number
+  statusLabel: string
+  dotClass: string
+  badgeClass: string
+  isUnpaid: boolean
+  isSold: boolean
+  isUpgraded: boolean
+}
+
+export function resolveMailViewState(
+  mail: MailEntry,
+  itemsById: Map<string, InventoryItem>,
+  itemsByEmail: Map<string, InventoryItem>,
+  categoriesById: Map<string, ProductCategory>,
+): ResolvedMailInfo {
+  const linkedItem =
+    (mail.linkedItemId ? itemsById.get(mail.linkedItemId) : undefined) ??
+    itemsByEmail.get(mail.email.trim().toLowerCase())
+  const linkedCategory =
+    (linkedItem ? categoriesById.get(linkedItem.categoryId) : undefined) ??
+    (mail.linkedCategoryId ? categoriesById.get(mail.linkedCategoryId) : undefined)
+
+  if (mail.status === 'faulty' || linkedItem?.status === 'faulty') {
+    return {
+      state: 'faulty',
+      linkedItem,
+      linkedCategory,
+      statusLabel: 'Lỗi / Khóa',
+      dotClass: 'bg-rose-500',
+      badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+      isUnpaid: false,
+      isSold: false,
+      isUpgraded: Boolean(linkedItem || mail.linkedCategoryId),
+    }
+  }
+
+  if (linkedItem) {
+    const activeAssignments = getActiveAssignments(linkedItem)
+    const activeAsg = activeAssignments[0]
+    if (activeAsg) {
+      const unpaid = isAssignmentUnpaid(activeAsg)
+      if (unpaid) {
+        return {
+          state: 'unpaid_upgraded',
+          linkedItem,
+          linkedCategory,
+          activeAssignment: activeAsg,
+          customerName: activeAsg.customerName,
+          customerContact: activeAsg.customerContact,
+          soldPrice: activeAsg.soldPrice,
+          statusLabel: 'Đã lên Pro · Chờ TT',
+          dotClass: 'bg-amber-500',
+          badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+          isUnpaid: true,
+          isSold: true,
+          isUpgraded: true,
+        }
+      }
+      return {
+        state: 'sold_upgraded',
+        linkedItem,
+        linkedCategory,
+        activeAssignment: activeAsg,
+        customerName: activeAsg.customerName,
+        customerContact: activeAsg.customerContact,
+        soldPrice: activeAsg.soldPrice,
+        statusLabel: 'Đã bán (Acc Pro)',
+        dotClass: 'bg-neutral-400',
+        badgeClass: 'bg-neutral-500/15 text-neutral-700 dark:text-neutral-300 border-neutral-500/30',
+        isUnpaid: false,
+        isSold: true,
+        isUpgraded: true,
+      }
+    }
+
+    return {
+      state: 'upgraded_ready',
+      linkedItem,
+      linkedCategory,
+      statusLabel: 'Đã lên Pro · Còn kho',
+      dotClass: 'bg-sky-500',
+      badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+      isUnpaid: false,
+      isSold: false,
+      isUpgraded: true,
+    }
+  }
+
+  if (mail.status === 'sold' || mail.directCustomerName) {
+    const unpaid = mail.directPaymentStatus === 'unpaid'
+    if (unpaid) {
+      return {
+        state: 'unpaid_direct',
+        customerName: mail.directCustomerName,
+        customerContact: mail.directCustomerContact,
+        soldPrice: mail.directSoldPrice,
+        statusLabel: 'Bán lẻ · Chờ TT',
+        dotClass: 'bg-amber-500',
+        badgeClass: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+        isUnpaid: true,
+        isSold: true,
+        isUpgraded: false,
+      }
+    }
+    return {
+      state: 'sold_direct',
+      customerName: mail.directCustomerName,
+      customerContact: mail.directCustomerContact,
+      soldPrice: mail.directSoldPrice,
+      statusLabel: 'Đã bán (Mail lẻ)',
+      dotClass: 'bg-neutral-400',
+      badgeClass: 'bg-neutral-500/15 text-neutral-700 dark:text-neutral-300 border-neutral-500/30',
+      isUnpaid: false,
+      isSold: true,
+      isUpgraded: false,
+    }
+  }
+
+  if (mail.status === 'upgraded' && mail.linkedCategoryId) {
+    return {
+      state: 'upgraded_ready',
+      linkedCategory,
+      statusLabel: 'Đã lên Pro',
+      dotClass: 'bg-sky-500',
+      badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+      isUnpaid: false,
+      isSold: false,
+      isUpgraded: true,
+    }
+  }
+
+  return {
+    state: 'unused',
+    statusLabel: 'Chưa sử dụng',
+    dotClass: 'bg-emerald-500',
+    badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+    isUnpaid: false,
+    isSold: false,
+    isUpgraded: false,
+  }
 }

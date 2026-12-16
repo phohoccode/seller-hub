@@ -13,6 +13,8 @@ import type {
   BackupPayload,
   CashTransaction,
   InventoryItem,
+  MailEntry,
+  MailProvider,
   PaymentStatus,
   ProductCategory,
   SlotAssignment,
@@ -23,6 +25,7 @@ import {
   computeItemStatus,
   createId,
   getItemPrimaryLabel,
+  inferMailProvider,
   renderDeliveryMessage,
   todayDateStr,
 } from '@/utils/format'
@@ -62,6 +65,58 @@ export interface ManualTxInput {
   note?: string
 }
 
+export interface NewMailInput {
+  email: string
+  password?: string
+  recoveryEmail?: string
+  twoFactor?: string
+  provider?: MailProvider
+  source?: string
+  costPrice: number
+  note?: string
+}
+
+export interface SellDirectMailInput {
+  customerName: string
+  customerContact?: string
+  soldPrice: number
+  note?: string
+  paymentStatus?: PaymentStatus
+}
+
+async function unlinkMailsForDeletedItems(itemIds: string[], now: string) {
+  if (itemIds.length === 0) return
+  const idSet = new Set(itemIds)
+  const linked = await db.mails.filter((m) => Boolean(m.linkedItemId && idSet.has(m.linkedItemId))).toArray()
+  if (linked.length === 0) return
+  await db.mails.bulkPut(
+    linked.map((m) => ({
+      ...m,
+      linkedItemId: undefined,
+      linkedCategoryId: undefined,
+      upgradeCost: undefined,
+      upgradedAt: undefined,
+      status: m.status === 'faulty' ? 'faulty' : m.directCustomerName ? 'sold' : 'unused',
+      updatedAt: now,
+    })),
+  )
+}
+
+async function linkMatchingMailToItem(item: InventoryItem, now: string) {
+  if (item.kind !== 'account' || !item.email) return
+  const norm = item.email.trim().toLowerCase()
+  const matched = await db.mails.filter((m) => m.email.trim().toLowerCase() === norm).first()
+  if (!matched || matched.linkedItemId || matched.status === 'faulty') return
+  await db.mails.put({
+    ...matched,
+    status: 'upgraded',
+    linkedItemId: item.id,
+    linkedCategoryId: item.categoryId,
+    upgradedAt: matched.upgradedAt ?? now,
+    updatedAt: now,
+  })
+}
+
 function applyHtmlTheme(theme: 'dark' | 'light') {
   const root = document.documentElement
   if (theme === 'dark') {
@@ -88,18 +143,21 @@ export function useSellerStore() {
   const [categories, setCategories] = useState<ProductCategory[]>([])
   const [items, setItems] = useState<InventoryItem[]>([])
   const [transactions, setTransactions] = useState<CashTransaction[]>([])
+  const [mails, setMails] = useState<MailEntry[]>([])
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
 
   const refresh = useCallback(async () => {
-    const [cats, allItems, allTxs, st] = await Promise.all([
+    const [cats, allItems, allTxs, allMails, st] = await Promise.all([
       db.categories.toArray(),
       db.items.orderBy('createdAt').reverse().toArray(),
       db.transactions.orderBy('timestamp').reverse().toArray(),
+      db.mails.orderBy('createdAt').reverse().toArray(),
       db.settings.get('main'),
     ])
     setCategories(cats)
     setItems(allItems)
     setTransactions(allTxs)
+    setMails(allMails)
     if (st) {
       applyHtmlTheme(st.theme)
       setSettings(st)
@@ -165,8 +223,9 @@ export function useSellerStore() {
         updatedAt: now,
       }
 
-      await db.transaction('rw', db.items, db.transactions, async () => {
+      await db.transaction('rw', db.items, db.transactions, db.mails, async () => {
         await db.items.put(item)
+        await linkMatchingMailToItem(item, now)
         if (recordExpenseToday && item.costPrice > 0) {
           const tx: CashTransaction = {
             id: createId('tx'),
@@ -242,8 +301,12 @@ export function useSellerStore() {
 
       const totalCost = newItems.reduce((sum, it) => sum + it.costPrice, 0)
 
-      await db.transaction('rw', db.items, db.transactions, async () => {
+      await db.transaction('rw', db.items, db.transactions, db.mails, async () => {
         await db.items.bulkPut(newItems)
+        const now = new Date().toISOString()
+        for (const it of newItems) {
+          await linkMatchingMailToItem(it, now)
+        }
         if (recordExpenseToday && totalCost > 0) {
           const tx: CashTransaction = {
             id: createId('tx'),
@@ -283,7 +346,11 @@ export function useSellerStore() {
 
   const deleteItem = useCallback(
     async (id: string) => {
-      await db.items.delete(id)
+      const now = new Date().toISOString()
+      await db.transaction('rw', db.items, db.mails, async () => {
+        await db.items.delete(id)
+        await unlinkMailsForDeletedItems([id], now)
+      })
       await refresh()
     },
     [refresh],
@@ -292,7 +359,11 @@ export function useSellerStore() {
   const bulkDeleteItems = useCallback(
     async (ids: string[]) => {
       if (ids.length === 0) return
-      await db.items.bulkDelete(ids)
+      const now = new Date().toISOString()
+      await db.transaction('rw', db.items, db.mails, async () => {
+        await db.items.bulkDelete(ids)
+        await unlinkMailsForDeletedItems(ids, now)
+      })
       await refresh()
     },
     [refresh],
@@ -751,6 +822,469 @@ export function useSellerStore() {
     [refresh],
   )
 
+  const addSingleMail = useCallback(
+    async (input: NewMailInput, recordExpenseToday: boolean) => {
+      const email = input.email.trim()
+      if (!email) throw new Error('Vui lòng nhập địa chỉ email.')
+      const norm = email.toLowerCase()
+      const duplicate = await db.mails.filter((m) => m.email.trim().toLowerCase() === norm).first()
+      if (duplicate) throw new Error(`Email ${email} đã tồn tại trong Kho Mail.`)
+
+      const now = new Date().toISOString()
+      const existingAccount = await db.items
+        .filter((it) => it.kind === 'account' && it.email?.trim().toLowerCase() === norm)
+        .first()
+
+      const entry: MailEntry = {
+        id: createId('mail'),
+        email,
+        password: input.password?.trim() || undefined,
+        recoveryEmail: input.recoveryEmail?.trim() || undefined,
+        twoFactor: input.twoFactor?.trim() || undefined,
+        provider: input.provider ?? inferMailProvider(email),
+        source: input.source?.trim() || undefined,
+        costPrice: Math.max(0, Math.round(input.costPrice || 0)),
+        status: existingAccount
+          ? existingAccount.status === 'faulty'
+            ? 'faulty'
+            : 'upgraded'
+          : 'unused',
+        linkedItemId: existingAccount?.id,
+        linkedCategoryId: existingAccount?.categoryId,
+        upgradedAt: existingAccount ? existingAccount.createdAt : undefined,
+        note: input.note?.trim() || undefined,
+        createdAt: now,
+        updatedAt: now,
+      }
+
+      await db.transaction('rw', db.mails, db.transactions, async () => {
+        await db.mails.put(entry)
+        if (recordExpenseToday && entry.costPrice > 0) {
+          await db.transactions.put({
+            id: createId('tx'),
+            type: 'expense',
+            category: 'stock_import',
+            amount: entry.costPrice,
+            date: todayDateStr(),
+            timestamp: now,
+            title: `Nhập 1 Mail — ${entry.email}`,
+            note: entry.source ? `Nguồn: ${entry.source}` : undefined,
+          })
+        }
+      })
+
+      await refresh()
+      return entry
+    },
+    [refresh],
+  )
+
+  const bulkImportMails = useCallback(
+    async (
+      rows: Array<{
+        email: string
+        password?: string
+        twoFactor?: string
+        recoveryEmail?: string
+        note?: string
+      }>,
+      common: {
+        provider?: MailProvider
+        costPricePerMail: number
+        source?: string
+        note?: string
+      },
+      recordExpenseToday: boolean,
+    ) => {
+      if (rows.length === 0) return []
+      const baseTime = Date.now()
+      const allAccounts = await db.items.where('kind').equals('account').toArray()
+      const accByEmail = new Map(
+        allAccounts
+          .filter((a) => a.email)
+          .map((a) => [a.email!.trim().toLowerCase(), a]),
+      )
+
+      const newMails: MailEntry[] = rows.map((row, idx) => {
+        const ts = new Date(baseTime + idx).toISOString()
+        const email = row.email.trim()
+        const matched = accByEmail.get(email.toLowerCase())
+        return {
+          id: createId('mail'),
+          email,
+          password: row.password?.trim() || undefined,
+          twoFactor: row.twoFactor?.trim() || undefined,
+          recoveryEmail: row.recoveryEmail?.trim() || undefined,
+          provider: common.provider ?? inferMailProvider(email),
+          source: common.source?.trim() || undefined,
+          costPrice: Math.max(0, Math.round(common.costPricePerMail || 0)),
+          status: matched
+            ? matched.status === 'faulty'
+              ? 'faulty'
+              : 'upgraded'
+            : 'unused',
+          linkedItemId: matched?.id,
+          linkedCategoryId: matched?.categoryId,
+          upgradedAt: matched ? matched.createdAt : undefined,
+          note: row.note?.trim() || common.note?.trim() || undefined,
+          createdAt: ts,
+          updatedAt: ts,
+        }
+      })
+
+      const totalCost = newMails.reduce((sum, m) => sum + m.costPrice, 0)
+      await db.transaction('rw', db.mails, db.transactions, async () => {
+        await db.mails.bulkPut(newMails)
+        if (recordExpenseToday && totalCost > 0) {
+          await db.transactions.put({
+            id: createId('tx'),
+            type: 'expense',
+            category: 'stock_import',
+            amount: totalCost,
+            date: todayDateStr(),
+            timestamp: new Date().toISOString(),
+            title: `Nhập lô ${newMails.length} Mail${common.source ? ` (${common.source})` : ''}`,
+            note: `Đơn giá nhập: ${common.costPricePerMail.toLocaleString('vi-VN')} ₫ × ${newMails.length}`,
+          })
+        }
+      })
+
+      await refresh()
+      return newMails
+    },
+    [refresh],
+  )
+
+  const updateMail = useCallback(
+    async (id: string, patch: Partial<MailEntry>) => {
+      const existing = await db.mails.get(id)
+      if (!existing) return
+      const now = new Date().toISOString()
+      const merged: MailEntry = {
+        ...existing,
+        ...patch,
+        updatedAt: now,
+      }
+      await db.mails.put(merged)
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const deleteMail = useCallback(
+    async (id: string) => {
+      await db.mails.delete(id)
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const bulkDeleteMails = useCallback(
+    async (ids: string[]) => {
+      if (ids.length === 0) return
+      await db.mails.bulkDelete(ids)
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const markMailsFaulty = useCallback(
+    async (ids: string[], reason: string) => {
+      if (ids.length === 0) return
+      const now = new Date().toISOString()
+      const cleanReason = reason.trim() || 'Mail lỗi / bị khóa'
+      await db.transaction('rw', db.mails, db.items, async () => {
+        for (const id of ids) {
+          const mail = await db.mails.get(id)
+          if (!mail) continue
+          await db.mails.put({
+            ...mail,
+            status: 'faulty',
+            faultReason: cleanReason,
+            updatedAt: now,
+          })
+          if (mail.linkedItemId) {
+            const linked = await db.items.get(mail.linkedItemId)
+            if (linked && linked.status === 'available') {
+              await db.items.put({
+                ...linked,
+                status: 'faulty',
+                faultReason: cleanReason,
+                updatedAt: now,
+              })
+            }
+          }
+        }
+      })
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const restoreMailUnused = useCallback(
+    async (id: string) => {
+      const mail = await db.mails.get(id)
+      if (!mail) return
+      await db.mails.put({
+        ...mail,
+        status: mail.linkedItemId ? 'upgraded' : 'unused',
+        faultReason: undefined,
+        updatedAt: new Date().toISOString(),
+      })
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const upgradeMailsToPro = useCallback(
+    async (
+      mailIds: string[],
+      options: {
+        categoryId: string
+        upgradeCostPerMail: number
+        originExpiry?: string
+        source?: string
+        note?: string
+      },
+      recordUpgradeExpenseToday: boolean,
+    ) => {
+      const cat = categories.find((c) => c.id === options.categoryId)
+      if (!cat || cat.kind !== 'account') {
+        throw new Error('Vui lòng chọn danh mục Tài khoản (Pro/Plus/Ultra) hợp lệ.')
+      }
+      const upgradeFee = Math.max(0, Math.round(options.upgradeCostPerMail || 0))
+      const createdItems: InventoryItem[] = []
+      const baseTime = Date.now()
+
+      await db.transaction('rw', db.mails, db.items, db.transactions, async () => {
+        const mailsToUpgrade: MailEntry[] = []
+        for (const id of mailIds) {
+          const mail = await db.mails.get(id)
+          if (!mail || mail.status !== 'unused' || mail.linkedItemId) continue
+          mailsToUpgrade.push(mail)
+        }
+        if (mailsToUpgrade.length === 0) {
+          throw new Error('Không có mail Chưa sử dụng nào được chọn để lên gói.')
+        }
+
+        for (let idx = 0; idx < mailsToUpgrade.length; idx++) {
+          const mail = mailsToUpgrade[idx]
+          const ts = new Date(baseTime + idx).toISOString()
+          const itemId = createId('acc')
+          const newItem: InventoryItem = {
+            id: itemId,
+            categoryId: cat.id,
+            kind: 'account',
+            email: mail.email,
+            password: mail.password,
+            twoFactor: mail.twoFactor,
+            recoveryEmail: mail.recoveryEmail,
+            totalSlots: Math.max(1, cat.defaultSlots || 1),
+            assignments: [],
+            source: options.source?.trim() || mail.source,
+            costPrice: mail.costPrice + upgradeFee,
+            originExpiry: options.originExpiry || undefined,
+            status: 'available',
+            note: options.note?.trim() || mail.note,
+            createdAt: ts,
+            updatedAt: ts,
+          }
+          createdItems.push(newItem)
+          await db.items.put(newItem)
+          await db.mails.put({
+            ...mail,
+            status: 'upgraded',
+            linkedItemId: itemId,
+            linkedCategoryId: cat.id,
+            upgradeCost: upgradeFee,
+            upgradedAt: ts,
+            updatedAt: ts,
+          })
+        }
+
+        const totalUpgradeExpense = upgradeFee * mailsToUpgrade.length
+        if (recordUpgradeExpenseToday && totalUpgradeExpense > 0) {
+          await db.transactions.put({
+            id: createId('tx'),
+            type: 'expense',
+            category: 'stock_import',
+            amount: totalUpgradeExpense,
+            date: todayDateStr(),
+            timestamp: new Date().toISOString(),
+            title:
+              mailsToUpgrade.length === 1
+                ? `Nâng ${cat.name} — ${mailsToUpgrade[0].email}`
+                : `Nâng ${mailsToUpgrade.length} mail lên ${cat.name}`,
+            note: `Phí nâng thêm: ${upgradeFee.toLocaleString('vi-VN')} ₫/mail (đã tách vốn mail gốc)`,
+          })
+        }
+      })
+
+      await refresh()
+      return createdItems
+    },
+    [categories, refresh],
+  )
+
+  const sellDirectMail = useCallback(
+    async (mailId: string, input: SellDirectMailInput) => {
+      const mail = await db.mails.get(mailId)
+      if (!mail) throw new Error('Không tìm thấy mail trong kho.')
+      if (mail.status !== 'unused' || mail.linkedItemId) {
+        throw new Error('Mail này đã lên gói hoặc đã bán.')
+      }
+
+      const now = new Date().toISOString()
+      const saleDate = todayDateStr()
+      const soldPrice = Math.max(0, Math.round(input.soldPrice))
+      const isUnpaid = input.paymentStatus === 'unpaid'
+      const txId = isUnpaid ? undefined : createId('tx')
+
+      const updatedMail: MailEntry = {
+        ...mail,
+        status: 'sold',
+        directCustomerName: input.customerName.trim() || 'Khách lẻ',
+        directCustomerContact: input.customerContact?.trim() || undefined,
+        directSoldPrice: soldPrice,
+        directSoldAt: now,
+        directPaymentStatus: isUnpaid ? 'unpaid' : 'paid',
+        directTransactionId: txId,
+        note: input.note?.trim() || mail.note,
+        updatedAt: now,
+      }
+
+      await db.transaction('rw', db.mails, db.transactions, async () => {
+        await db.mails.put(updatedMail)
+        if (!isUnpaid && txId) {
+          await db.transactions.put({
+            id: txId,
+            type: 'income',
+            category: 'sale',
+            amount: soldPrice,
+            cogs: mail.costPrice,
+            date: saleDate,
+            timestamp: now,
+            title: `Bán mail lẻ — ${mail.email}`,
+            customerName: updatedMail.directCustomerName,
+            note: updatedMail.directCustomerContact || input.note?.trim() || undefined,
+          })
+        }
+      })
+
+      await refresh()
+      return updatedMail
+    },
+    [refresh],
+  )
+
+  const confirmDirectMailPayment = useCallback(
+    async (mailId: string) => {
+      const mail = await db.mails.get(mailId)
+      if (!mail || mail.status !== 'sold' || mail.directPaymentStatus !== 'unpaid') return null
+
+      const now = new Date().toISOString()
+      const txId = createId('tx')
+      const soldPrice = mail.directSoldPrice ?? 0
+
+      await db.transaction('rw', db.mails, db.transactions, async () => {
+        await db.mails.put({
+          ...mail,
+          directPaymentStatus: 'paid',
+          directTransactionId: txId,
+          updatedAt: now,
+        })
+        await db.transactions.put({
+          id: txId,
+          type: 'income',
+          category: 'sale',
+          amount: soldPrice,
+          cogs: mail.costPrice,
+          date: todayDateStr(),
+          timestamp: now,
+          title: `Thu tiền mail lẻ — ${mail.email}`,
+          customerName: mail.directCustomerName,
+          note: mail.directCustomerContact,
+        })
+      })
+
+      await refresh()
+      return txId
+    },
+    [refresh],
+  )
+
+  const cancelUnpaidDirectMail = useCallback(
+    async (mailId: string) => {
+      const mail = await db.mails.get(mailId)
+      if (!mail || mail.status !== 'sold' || mail.directPaymentStatus !== 'unpaid') return
+      await db.mails.put({
+        ...mail,
+        status: 'unused',
+        directCustomerName: undefined,
+        directCustomerContact: undefined,
+        directSoldPrice: undefined,
+        directSoldAt: undefined,
+        directPaymentStatus: undefined,
+        directTransactionId: undefined,
+        updatedAt: new Date().toISOString(),
+      })
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const syncEmailsFromInventory = useCallback(async () => {
+    const [existingMails, allAccounts] = await Promise.all([
+      db.mails.toArray(),
+      db.items.where('kind').equals('account').toArray(),
+    ])
+    const mailByEmail = new Map(
+      existingMails.map((m) => [m.email.trim().toLowerCase(), m]),
+    )
+    const now = new Date().toISOString()
+    const toWrite: MailEntry[] = []
+
+    for (const acc of allAccounts) {
+      if (!acc.email) continue
+      const norm = acc.email.trim().toLowerCase()
+      const curMail = mailByEmail.get(norm)
+      if (!curMail) {
+        toWrite.push({
+          id: createId('mail'),
+          email: acc.email.trim(),
+          password: acc.password,
+          recoveryEmail: acc.recoveryEmail,
+          twoFactor: acc.twoFactor,
+          provider: inferMailProvider(acc.email),
+          source: acc.source,
+          costPrice: acc.costPrice,
+          status: acc.status === 'faulty' ? 'faulty' : 'upgraded',
+          linkedItemId: acc.id,
+          linkedCategoryId: acc.categoryId,
+          upgradedAt: acc.createdAt,
+          note: acc.note,
+          createdAt: acc.createdAt,
+          updatedAt: now,
+        })
+      } else if (!curMail.linkedItemId) {
+        toWrite.push({
+          ...curMail,
+          status: acc.status === 'faulty' ? 'faulty' : 'upgraded',
+          linkedItemId: acc.id,
+          linkedCategoryId: acc.categoryId,
+          upgradedAt: curMail.upgradedAt ?? acc.createdAt,
+          updatedAt: now,
+        })
+      }
+    }
+
+    if (toWrite.length > 0) {
+      await db.mails.bulkPut(toWrite)
+      await refresh()
+    }
+    return toWrite.length
+  }, [refresh])
+
   const resetClean = useCallback(async () => {
     await clearAllAndStartFresh()
     await refresh()
@@ -766,6 +1300,7 @@ export function useSellerStore() {
     categories,
     items,
     transactions,
+    mails,
     settings,
     refresh,
     updateSettings,
@@ -787,6 +1322,18 @@ export function useSellerStore() {
     deleteTransaction,
     saveCategory,
     deleteCategory,
+    addSingleMail,
+    bulkImportMails,
+    updateMail,
+    deleteMail,
+    bulkDeleteMails,
+    markMailsFaulty,
+    restoreMailUnused,
+    upgradeMailsToPro,
+    sellDirectMail,
+    confirmDirectMailPayment,
+    cancelUnpaidDirectMail,
+    syncEmailsFromInventory,
     runBackup,
     importBackup,
     resetClean,

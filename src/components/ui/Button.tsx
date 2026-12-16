@@ -25,6 +25,7 @@ export function AppButton({
   children,
   variant = 'secondary',
   size = 'md',
+  compactMobile = false,
   icon,
   iconPosition = 'start',
   className = '',
@@ -34,14 +35,20 @@ export function AppButton({
   children?: ReactNode
   variant?: AppButtonVariant
   size?: AppButtonSize
+  compactMobile?: boolean
   icon?: ReactNode
   iconPosition?: 'start' | 'end'
   className?: string
 } & Omit<ComponentProps<typeof Button>, 'children' | 'className' | 'render'>) {
+  const sizeClass =
+    compactMobile && size === 'md'
+      ? 'h-10 px-3 text-[13px] gap-0 sm:px-4 sm:text-sm sm:gap-2 [&_svg]:size-4'
+      : SIZES[size]
+
   return (
     <Button
       type={type}
-      className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-medium whitespace-nowrap select-none outline-none transition-[background-color,color,transform,opacity] duration-150 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 data-[pending]:opacity-65 [&_svg]:shrink-0 ${SIZES[size]} ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-medium whitespace-nowrap select-none outline-none transition-[background-color,color,transform,opacity] duration-150 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 data-[pending]:opacity-65 [&_svg]:shrink-0 ${sizeClass} ${VARIANTS[variant]} ${className}`}
       {...rest}
     >
       {icon && iconPosition === 'start' && icon}
@@ -71,17 +78,20 @@ export function AppButtonGroup({
 
 export function AppButtonGroupItem({
   children,
+  compactMobile = false,
   className = '',
   render,
   ...rest
 }: {
   children?: ReactNode
+  compactMobile?: boolean
   className?: string
 } & Omit<ComponentProps<typeof ToolbarButton>, 'className'>) {
+  const padClass = compactMobile ? 'min-w-7 px-2 sm:min-w-8 sm:px-3' : 'min-w-8 px-3'
   return (
     <ToolbarButton
       render={render}
-      className={`inline-flex h-8 min-w-8 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium whitespace-nowrap text-neutral-800 outline-none select-none transition-colors duration-150 hover:bg-black/[0.05] focus-visible:ring-2 focus-visible:ring-[#007aff] disabled:pointer-events-none disabled:opacity-40 dark:text-neutral-200 dark:hover:bg-white/[0.08] [&_svg]:size-4 [&_svg]:shrink-0 ${className}`}
+      className={`inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-full ${padClass} text-sm font-medium whitespace-nowrap text-neutral-800 outline-none select-none transition-colors duration-150 hover:bg-black/[0.05] focus-visible:ring-2 focus-visible:ring-[#007aff] disabled:pointer-events-none disabled:opacity-40 dark:text-neutral-200 dark:hover:bg-white/[0.08] [&_svg]:size-4 [&_svg]:shrink-0 ${className}`}
       {...rest}
     >
       {children}

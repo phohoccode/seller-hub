@@ -38,12 +38,14 @@ import type {
   BackupPayload,
   CashTransaction,
   InventoryItem,
+  MailEntry,
   ProductCategory,
   ProductKind,
 } from '@/types/seller'
 import {
   downloadBackupJSON,
   exportInventoryCSV,
+  exportMailsCSV,
   exportTransactionsCSV,
   validateBackupPayload,
 } from '@/utils/export'
@@ -76,6 +78,7 @@ export function SettingsView({
   categories,
   items,
   transactions,
+  mails,
   settings,
   onUpdateSettings,
   onSaveCategory,
@@ -89,6 +92,7 @@ export function SettingsView({
   categories: ProductCategory[]
   items: InventoryItem[]
   transactions: CashTransaction[]
+  mails: MailEntry[]
   settings: AppSettings
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>
   onSaveCategory: (
@@ -485,7 +489,7 @@ export function SettingsView({
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="opacity-70">
                   Lưu cục bộ trên trình duyệt: <b>{categories.length}</b> danh mục · <b>{items.length}</b> mục kho ·{' '}
-                  <b>{transactions.length}</b> phiếu thu/chi
+                  <b>{mails.length}</b> mail · <b>{transactions.length}</b> phiếu thu/chi
                 </span>
                 <span className="opacity-70">
                   Sao lưu gần nhất:{' '}
@@ -540,7 +544,20 @@ export function SettingsView({
                   >
                     <FileSpreadsheet />
                     <span>
-                      <span className="hidden sm:inline">Xuất </span>CSV Kho hàng
+                      <span className="hidden sm:inline">Xuất </span>CSV Kho
+                    </span>
+                  </AppButtonGroupItem>
+                  <AppButtonGroupSeparator />
+                  <AppButtonGroupItem
+                    onClick={() => {
+                      exportMailsCSV(mails, items, categories)
+                      toast.success('Đã xuất CSV Kho Mail.')
+                    }}
+                    className="gap-1.5 px-2.5 text-xs sm:px-3.5 sm:text-sm"
+                  >
+                    <FileSpreadsheet />
+                    <span>
+                      <span className="hidden sm:inline">Xuất </span>CSV Mail
                     </span>
                   </AppButtonGroupItem>
                   <AppButtonGroupSeparator />

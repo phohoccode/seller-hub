@@ -5,6 +5,7 @@ Client-only web application & installable offline PWA for solo digital product s
 ## Key Features
 
 - **Inventory Management (`Kho hàng`)**: Manage default and custom categories (`ChatGPT Plus (Acc 1-1)`, `Gemini Pro (Acc 1-1)`, `Gemini Ultra (Acc 1-1)`, `Key nâng Gemini`) plus bulk import with delimiter parsing and duplicate detection.
+- **Mail Inventory & Pro Upgrade Tracking (`Kho Mail`)**: Track raw/clean emails (`Chưa sử dụng`), emails upgraded into Pro/Plus/Ultra inventory items (`Đã lên Pro` with 2-way sync to stock & orders), and sold/direct-sold emails (`Đã bán` / `Chờ TT`), plus bulk email status lookup (`Check nhanh`) and batch upgrade to Pro accounts.
 - **Quick Sell & Pending Account Check (`Bán nhanh` / `Chờ TT`)**: Fast checkout with 1-click delivery template copying. Supports **Chờ thanh toán (Khách đang check)** for `account` items (holds stock without recording cash inflow until confirmed paid, with 1-click payment confirmation or stock reclaim; disabled for `key` items).
 - **Orders & Warranty (`Đơn & BH`)**: Track active customers, pending-payment accounts, expiring subscriptions, replacements (carrying unpaid state seamlessly if replaced before payment), refunds, and fault marking.
 - **Daily Cashflow (`Thu & Chi`)**: Track daily income, expenses, and gross profit with manual adjustments.
