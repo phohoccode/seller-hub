@@ -316,7 +316,7 @@ export function SalesView({
       </div>
 
       {counts.unpaid > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-500/25 bg-amber-500/[0.07] px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-y border-amber-500/25 bg-amber-500/[0.06] px-3 py-2.5 text-xs">
           <div className="flex flex-wrap items-center gap-1.5 text-amber-800 dark:text-amber-300">
             <span className="size-2 rounded-full bg-amber-500" />
             <span>

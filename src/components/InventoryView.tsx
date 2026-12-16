@@ -24,7 +24,6 @@ import {
   AppButtonGroup,
   AppButtonGroupItem,
   AppButtonGroupSeparator,
-  AppCard,
   AppCheckbox,
   AppConfirmAlert,
   AppInput,
@@ -316,9 +315,9 @@ export function InventoryView({
         </div>
       </div>
 
-      {/* Selective AppCard: Floating Batch Action Toolbar */}
+      {/* Flat Batch Action Strip */}
       {selectedArray.length > 0 && (
-        <AppCard className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#007aff]/20 bg-[#007aff]/[0.05] px-3 py-2.5 dark:border-[#007aff]/25 dark:bg-[#007aff]/[0.08]">
           <span className="text-sm font-medium">
             Đã chọn <span className="font-semibold text-[#007aff]">{selectedArray.length}</span> mục
           </span>
@@ -377,7 +376,7 @@ export function InventoryView({
               Bỏ chọn
             </button>
           </div>
-        </AppCard>
+        </div>
       )}
 
       {/* Flat macOS Finder Table */}

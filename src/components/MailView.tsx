@@ -26,7 +26,6 @@ import {
   AppButtonGroup,
   AppButtonGroupItem,
   AppButtonGroupSeparator,
-  AppCard,
   AppCheckbox,
   AppConfirmAlert,
   AppInput,
@@ -375,9 +374,9 @@ export function MailView({
         </div>
       </div>
 
-      {/* Sync reminder if existing Kho hàng accounts are not yet tracked in Kho Mail */}
+      {/* Flat Sync Reminder Strip */}
       {unsyncedAccountCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#007aff]/25 bg-[#007aff]/[0.06] px-4 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#007aff]/20 bg-[#007aff]/[0.04] px-3 py-2.5 text-xs dark:border-[#007aff]/25 dark:bg-[#007aff]/[0.07]">
           <span className="text-neutral-700 dark:text-neutral-200">
             Phát hiện <b>{unsyncedAccountCount}</b> tài khoản bên Kho hàng chưa có bản ghi đối chiếu trong Kho Mail.
           </span>
@@ -435,9 +434,9 @@ export function MailView({
         </div>
       </div>
 
-      {/* Batch Toolbar */}
+      {/* Flat Batch Action Strip */}
       {selectedEntries.length > 0 && (
-        <AppCard className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#007aff]/20 bg-[#007aff]/[0.05] px-3 py-2.5 dark:border-[#007aff]/25 dark:bg-[#007aff]/[0.08]">
           <span className="text-sm font-medium">
             Đã chọn <span className="font-semibold text-[#007aff]">{selectedEntries.length}</span> mail
             {selectedUnusedMails.length > 0
@@ -523,7 +522,7 @@ export function MailView({
               Bỏ chọn
             </button>
           </div>
-        </AppCard>
+        </div>
       )}
 
       {/* Table */}
