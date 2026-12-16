@@ -9,6 +9,7 @@ import { AddEditMailModal } from '@/components/modals/AddEditMailModal'
 import { BulkImportModal } from '@/components/modals/BulkImportModal'
 import { BulkMailModal } from '@/components/modals/BulkMailModal'
 import { DeliveryCopyModal } from '@/components/modals/DeliveryCopyModal'
+import { Get2FAModal } from '@/components/modals/Get2FAModal'
 import { MailCheckModal } from '@/components/modals/MailCheckModal'
 import { ManualTxModal } from '@/components/modals/ManualTxModal'
 import { QuickSellModal } from '@/components/modals/QuickSellModal'
@@ -71,6 +72,11 @@ export function App() {
   const [upgradeTargets, setUpgradeTargets] = useState<MailEntry[]>([])
   const [sellMailOpen, setSellMailOpen] = useState(false)
   const [sellMailTarget, setSellMailTarget] = useState<MailEntry | null>(null)
+  const [totpModal, setTotpModal] = useState<{
+    open: boolean
+    secret?: string
+    label?: string
+  }>({ open: false })
 
   const [deliveryModal, setDeliveryModal] = useState<{
     open: boolean
@@ -151,6 +157,10 @@ export function App() {
   const openSellMailDirect = (mail: MailEntry) => {
     setSellMailTarget(mail)
     setSellMailOpen(true)
+  }
+
+  const openGet2FA = (secret?: string, label?: string) => {
+    setTotpModal({ open: true, secret, label })
   }
 
   if (store.loading) {
@@ -234,6 +244,7 @@ export function App() {
             onConfirmPayment={store.confirmAssignmentPayment}
             onCancelUnpaid={store.cancelUnpaidAssignment}
             onShowDelivery={openDelivery}
+            onOpenGet2FA={openGet2FA}
           />
         )}
 
@@ -246,6 +257,7 @@ export function App() {
             onOpenAdd={openAddMail}
             onOpenBulk={() => setBulkMailOpen(true)}
             onOpenCheck={() => setCheckMailOpen(true)}
+            onOpenGet2FA={openGet2FA}
             onEditMail={openEditMail}
             onOpenUpgrade={openUpgradeMails}
             onOpenSellDirect={openSellMailDirect}
@@ -400,6 +412,14 @@ export function App() {
         mails={store.mails}
         items={store.items}
         categories={store.categories}
+      />
+
+      <Get2FAModal
+        open={totpModal.open}
+        onOpenChange={(open) => setTotpModal((p) => ({ ...p, open }))}
+        initialSecret={totpModal.secret}
+        initialLabel={totpModal.label}
+        mails={store.mails}
       />
 
       <AppToaster />

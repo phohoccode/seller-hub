@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { LiveTotpRow } from '@/components/LiveTotpRow'
 import {
   AppButton,
   AppButtonGroup,
@@ -80,6 +81,7 @@ export function InventoryView({
   onConfirmPayment,
   onCancelUnpaid,
   onShowDelivery,
+  onOpenGet2FA,
 }: {
   categories: ProductCategory[]
   items: InventoryItem[]
@@ -95,6 +97,7 @@ export function InventoryView({
   onConfirmPayment: (itemId: string, assignmentId: string) => Promise<unknown>
   onCancelUnpaid: (itemId: string, assignmentId: string) => Promise<void>
   onShowDelivery: (message: string, title: string, subtitle?: string) => void
+  onOpenGet2FA: (secret?: string, label?: string) => void
 }) {
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
@@ -488,16 +491,23 @@ export function InventoryView({
                                     </button>
                                   </div>
                                   {item.twoFactor && (
-                                    <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                      <span className="opacity-65">2FA</span>
-                                      <button
-                                        type="button"
-                                        onClick={() => copyText(`${item.id}-2fa`, item.twoFactor!, '2FA')}
-                                        className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
-                                      >
-                                        {item.twoFactor}
-                                      </button>
-                                    </div>
+                                    <>
+                                      <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                        <span className="opacity-65">2FA</span>
+                                        <button
+                                          type="button"
+                                          onClick={() => copyText(`${item.id}-2fa`, item.twoFactor!, '2FA')}
+                                          className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                        >
+                                          {item.twoFactor}
+                                        </button>
+                                      </div>
+                                      <LiveTotpRow
+                                        secret={item.twoFactor}
+                                        blurClass={blurClass}
+                                        onOpenFull={() => onOpenGet2FA(item.twoFactor, item.email)}
+                                      />
+                                    </>
                                   )}
                                   {item.recoveryEmail && (
                                     <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
@@ -715,6 +725,14 @@ export function InventoryView({
                               >
                                 <KeyRound />
                                 Copy mật khẩu
+                              </AppMenuItem>
+                            )}
+                            {item.kind === 'account' && item.twoFactor && (
+                              <AppMenuItem
+                                onSelect={() => onOpenGet2FA(item.twoFactor, item.email)}
+                              >
+                                <KeyRound />
+                                Lấy mã 2FA (6 số)
                               </AppMenuItem>
                             )}
                             <AppMenuItem onSelect={() => onEditItem(item)}>

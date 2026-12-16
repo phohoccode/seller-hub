@@ -5,6 +5,7 @@ import {
   Download,
   Edit3,
   Eye,
+  KeyRound,
   Layers,
   MoreHorizontal,
   Plus,
@@ -18,6 +19,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { LiveTotpRow } from '@/components/LiveTotpRow'
 import {
   AppButton,
   AppButtonGroup,
@@ -69,6 +71,7 @@ export function MailView({
   onOpenAdd,
   onOpenBulk,
   onOpenCheck,
+  onOpenGet2FA,
   onEditMail,
   onOpenUpgrade,
   onOpenSellDirect,
@@ -90,6 +93,7 @@ export function MailView({
   onOpenAdd: () => void
   onOpenBulk: () => void
   onOpenCheck: () => void
+  onOpenGet2FA: (secret?: string, label?: string) => void
   onEditMail: (mail: MailEntry) => void
   onOpenUpgrade: (targetMails: MailEntry[]) => void
   onOpenSellDirect: (mail: MailEntry) => void
@@ -304,9 +308,12 @@ export function MailView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <AppButtonGroup aria-label="Tác vụ Kho Mail">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <AppButtonGroup aria-label="Tác vụ Kho Mail" className="max-w-full">
             <AppButtonGroupItem
+              compactMobile
+              aria-label="Xuất CSV Kho Mail"
+              title="Xuất CSV Kho Mail"
               onClick={() => {
                 exportMailsCSV(
                   filtered.map((f) => f.mail),
@@ -315,22 +322,40 @@ export function MailView({
                 )
                 toast.success('Đã xuất CSV Kho Mail.')
               }}
-              className="gap-1.5 px-3"
+              className="gap-1.5 sm:px-3"
             >
               <Download />
               <span className="hidden sm:inline">CSV</span>
             </AppButtonGroupItem>
             <AppButtonGroupSeparator />
-            <AppButtonGroupItem onClick={onOpenCheck} className="gap-1.5 px-3.5">
+            <AppButtonGroupItem
+              compactMobile
+              onClick={onOpenCheck}
+              className="gap-1.5 text-xs sm:px-3.5 sm:text-sm"
+            >
               <SearchCheck />
               <span>Check nhanh</span>
             </AppButtonGroupItem>
             <AppButtonGroupSeparator />
-            <AppButtonGroupItem onClick={onOpenBulk} className="gap-1.5 px-3.5">
+            <AppButtonGroupItem
+              compactMobile
+              onClick={onOpenBulk}
+              className="gap-1.5 text-xs sm:px-3.5 sm:text-sm"
+            >
               <Layers />
               <span>Nhập lô</span>
             </AppButtonGroupItem>
           </AppButtonGroup>
+
+          <AppButton
+            size="md"
+            onClick={() => onOpenGet2FA()}
+            icon={<KeyRound />}
+            iconPosition="start"
+            className="text-[#007aff]"
+          >
+            Get 2FA
+          </AppButton>
 
           <AppButton
             size="md"
@@ -578,16 +603,23 @@ export function MailView({
                                 </button>
                               </div>
                               {mail.twoFactor && (
-                                <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                  <span className="opacity-65">2FA</span>
-                                  <button
-                                    type="button"
-                                    onClick={() => copyText(`${mail.id}-2fa`, mail.twoFactor!, '2FA')}
-                                    className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
-                                  >
-                                    {mail.twoFactor}
-                                  </button>
-                                </div>
+                                <>
+                                  <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                    <span className="opacity-65">2FA</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => copyText(`${mail.id}-2fa`, mail.twoFactor!, '2FA')}
+                                      className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                    >
+                                      {mail.twoFactor}
+                                    </button>
+                                  </div>
+                                  <LiveTotpRow
+                                    secret={mail.twoFactor}
+                                    blurClass={blurClass}
+                                    onOpenFull={() => onOpenGet2FA(mail.twoFactor, mail.email)}
+                                  />
+                                </>
                               )}
                               {mail.recoveryEmail && (
                                 <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
@@ -599,6 +631,18 @@ export function MailView({
                             </div>
                           </AppPopoverContent>
                         </AppPopover>
+
+                        {mail.twoFactor && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenGet2FA(mail.twoFactor, mail.email)}
+                            title="Lấy mã 2FA (6 số)"
+                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#007aff]/25 bg-[#007aff]/[0.08] px-2.5 text-xs font-semibold text-[#007aff] transition-colors hover:bg-[#007aff]/15 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff]"
+                          >
+                            <KeyRound className="size-3.5" />
+                            <span>2FA</span>
+                          </button>
+                        )}
                       </div>
 
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 dark:text-neutral-400">
@@ -775,6 +819,12 @@ export function MailView({
                               <Edit3 />
                               Chỉnh sửa thông tin
                             </AppMenuItem>
+                            {mail.twoFactor && (
+                              <AppMenuItem onSelect={() => onOpenGet2FA(mail.twoFactor, mail.email)}>
+                                <KeyRound />
+                                Lấy mã 2FA (6 số)
+                              </AppMenuItem>
+                            )}
                             {info.state !== 'faulty' && (
                               <AppMenuItem
                                 onSelect={async () => {
