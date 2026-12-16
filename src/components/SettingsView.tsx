@@ -16,19 +16,20 @@ import {
   AppAccordionContent,
   AppAccordionItem,
   AppAccordionTrigger,
-  AppAlertDialog,
-  AppAlertDialogClose,
-  AppAlertDialogContent,
-  AppAlertDialogDescription,
-  AppAlertDialogFooter,
-  AppAlertDialogTitle,
-  AppAlertDialogTrigger,
+  AppActionMenuTrigger,
   AppButton,
   AppButtonGroup,
   AppButtonGroupItem,
   AppButtonGroupSeparator,
   AppConfirmAlert,
   AppInput,
+  AppMenu,
+  AppMenuContent,
+  AppMenuGroup,
+  AppMenuGroupLabel,
+  AppMenuItem,
+  AppMenuItemIcon,
+  AppMenuSeparator,
   AppSelect,
   AppSlider,
   AppSwitch,
@@ -121,6 +122,7 @@ export function SettingsView({
   const [shopNameDraft, setShopNameDraft] = useState(settings.shopName)
   const [deleteCatTarget, setDeleteCatTarget] = useState<ProductCategory | null>(null)
   const [confirmDemoOpen, setConfirmDemoOpen] = useState(false)
+  const [confirmCleanOpen, setConfirmCleanOpen] = useState(false)
 
   const openNewCat = () => {
     setEditingCatId(null)
@@ -520,14 +522,78 @@ export function SettingsView({
                   >
                     Sao lưu JSON
                   </AppButton>
-                  <AppButton
-                    size="md"
-                    onClick={() => fileInputRef.current?.click()}
-                    icon={<Upload />}
-                    iconPosition="start"
-                  >
-                    Khôi phục JSON
-                  </AppButton>
+
+                  <AppMenu>
+                    <AppActionMenuTrigger label="Thao tác" />
+                    <AppMenuContent align="start">
+                      <AppMenuGroup>
+                        <AppMenuGroupLabel>Khôi phục</AppMenuGroupLabel>
+                        <AppMenuItem onSelect={() => fileInputRef.current?.click()}>
+                          <AppMenuItemIcon>
+                            <Upload />
+                          </AppMenuItemIcon>
+                          <span>Khôi phục từ file JSON</span>
+                        </AppMenuItem>
+                      </AppMenuGroup>
+                      <AppMenuSeparator />
+                      <AppMenuGroup>
+                        <AppMenuGroupLabel>Xuất Excel CSV</AppMenuGroupLabel>
+                        <AppMenuItem
+                          onSelect={() => {
+                            exportInventoryCSV(items, categories)
+                            toast.success('Đã xuất CSV Kho hàng.')
+                          }}
+                        >
+                          <AppMenuItemIcon>
+                            <FileSpreadsheet />
+                          </AppMenuItemIcon>
+                          <span>Xuất CSV Kho hàng</span>
+                        </AppMenuItem>
+                        <AppMenuItem
+                          onSelect={() => {
+                            exportMailsCSV(mails, items, categories)
+                            toast.success('Đã xuất CSV Kho Mail.')
+                          }}
+                        >
+                          <AppMenuItemIcon>
+                            <FileSpreadsheet />
+                          </AppMenuItemIcon>
+                          <span>Xuất CSV Kho Mail</span>
+                        </AppMenuItem>
+                        <AppMenuItem
+                          onSelect={() => {
+                            exportTransactionsCSV(transactions)
+                            toast.success('Đã xuất CSV Sổ Thu/Chi.')
+                          }}
+                        >
+                          <AppMenuItemIcon>
+                            <FileSpreadsheet />
+                          </AppMenuItemIcon>
+                          <span>Xuất CSV Sổ Thu/Chi</span>
+                        </AppMenuItem>
+                      </AppMenuGroup>
+                      <AppMenuSeparator />
+                      <AppMenuGroup>
+                        <AppMenuGroupLabel>Quản lý dữ liệu</AppMenuGroupLabel>
+                        <AppMenuItem onSelect={() => setConfirmDemoOpen(true)}>
+                          <AppMenuItemIcon>
+                            <RotateCcw />
+                          </AppMenuItemIcon>
+                          <span>Nạp lại dữ liệu mẫu</span>
+                        </AppMenuItem>
+                        <AppMenuItem
+                          destructive
+                          onSelect={() => setConfirmCleanOpen(true)}
+                        >
+                          <AppMenuItemIcon>
+                            <Trash2 />
+                          </AppMenuItemIcon>
+                          <span>Xóa sạch dữ liệu</span>
+                        </AppMenuItem>
+                      </AppMenuGroup>
+                    </AppMenuContent>
+                  </AppMenu>
+
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -543,93 +609,6 @@ export function SettingsView({
                   value={importMode}
                   onValueChange={(v) => v && setImportMode(v as 'replace' | 'merge')}
                 />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
-                <AppButtonGroup aria-label="Xuất file Excel CSV" className="max-w-full">
-                  <AppButtonGroupItem
-                    onClick={() => {
-                      exportInventoryCSV(items, categories)
-                      toast.success('Đã xuất CSV Kho hàng.')
-                    }}
-                    className="gap-1.5 px-2.5 text-xs sm:px-3.5 sm:text-sm"
-                  >
-                    <FileSpreadsheet />
-                    <span>
-                      <span className="hidden sm:inline">Xuất </span>CSV Kho
-                    </span>
-                  </AppButtonGroupItem>
-                  <AppButtonGroupSeparator />
-                  <AppButtonGroupItem
-                    onClick={() => {
-                      exportMailsCSV(mails, items, categories)
-                      toast.success('Đã xuất CSV Kho Mail.')
-                    }}
-                    className="gap-1.5 px-2.5 text-xs sm:px-3.5 sm:text-sm"
-                  >
-                    <FileSpreadsheet />
-                    <span>
-                      <span className="hidden sm:inline">Xuất </span>CSV Mail
-                    </span>
-                  </AppButtonGroupItem>
-                  <AppButtonGroupSeparator />
-                  <AppButtonGroupItem
-                    onClick={() => {
-                      exportTransactionsCSV(transactions)
-                      toast.success('Đã xuất CSV Sổ Thu/Chi.')
-                    }}
-                    className="gap-1.5 px-2.5 text-xs sm:px-3.5 sm:text-sm"
-                  >
-                    <FileSpreadsheet />
-                    <span>
-                      <span className="hidden sm:inline">Xuất </span>CSV Thu/Chi
-                    </span>
-                  </AppButtonGroupItem>
-                </AppButtonGroup>
-
-                <AppButton
-                  size="md"
-                  onClick={() => setConfirmDemoOpen(true)}
-                  icon={<RotateCcw />}
-                  iconPosition="start"
-                >
-                  Nạp lại dữ liệu mẫu
-                </AppButton>
-              </div>
-
-              {/* Clean start confirmation using @ui-sdk/react AlertDialog */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
-                <div className="text-xs font-medium text-rose-500">
-                  Xóa toàn bộ dữ liệu hiện tại & bắt đầu kho trống (giữ lại 4 danh mục mặc định)
-                </div>
-                <AppAlertDialog>
-                  <AppAlertDialogTrigger
-                    render={
-                      <AppButton variant="danger" size="md" icon={<Trash2 />}>
-                        Xóa sạch dữ liệu
-                      </AppButton>
-                    }
-                  />
-                  <AppAlertDialogContent>
-                    <AppAlertDialogTitle>Xóa toàn bộ dữ liệu?</AppAlertDialogTitle>
-                    <AppAlertDialogDescription>
-                      Toàn bộ sản phẩm trong Kho hàng, Kho Mail, đơn hàng đã bán và lịch sử thu/chi trên trình duyệt sẽ bị xóa sạch
-                      (chỉ giữ lại 4 danh mục sản phẩm mặc định). Hành động này không thể hoàn tác.
-                    </AppAlertDialogDescription>
-                    <AppAlertDialogFooter>
-                      <AppAlertDialogClose variant="quiet">Hủy</AppAlertDialogClose>
-                      <AppAlertDialogClose
-                        variant="destructive"
-                        action={async () => {
-                          await onResetClean()
-                          toast.success('Kho đã được làm sạch để bạn nhập hàng thật.')
-                        }}
-                      >
-                        Xóa sạch
-                      </AppAlertDialogClose>
-                    </AppAlertDialogFooter>
-                  </AppAlertDialogContent>
-                </AppAlertDialog>
               </div>
             </div>
           </AppAccordionContent>
@@ -667,6 +646,18 @@ export function SettingsView({
         onConfirm={async () => {
           await onResetDemo()
           toast.success('Đã nạp lại dữ liệu mẫu.')
+        }}
+      />
+
+      <AppConfirmAlert
+        open={confirmCleanOpen}
+        onOpenChange={setConfirmCleanOpen}
+        title="Xóa toàn bộ dữ liệu?"
+        description="Toàn bộ sản phẩm trong Kho hàng, Kho Mail, đơn hàng đã bán và lịch sử thu/chi trên trình duyệt sẽ bị xóa sạch (chỉ giữ lại 4 danh mục sản phẩm mặc định). Hành động này không thể hoàn tác."
+        confirmLabel="Xóa sạch"
+        onConfirm={async () => {
+          await onResetClean()
+          toast.success('Kho đã được làm sạch để bạn nhập hàng thật.')
         }}
       />
     </div>

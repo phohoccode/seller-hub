@@ -322,46 +322,57 @@ export function InventoryView({
           <span className="text-sm font-medium">
             Đã chọn <span className="font-semibold text-[#007aff]">{selectedArray.length}</span> mục
           </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <AppButton
-              size="md"
-              onClick={() => {
-                exportInventoryCSV(selectedArray, categories)
-                toast.success(`Đã xuất CSV ${selectedArray.length} mục đã chọn.`)
-              }}
-              icon={<Download />}
-              iconPosition="start"
-            >
-              Xuất CSV
-            </AppButton>
-            <AppButton
-              size="md"
-              onClick={async () => {
-                await onBulkMarkFaulty(
-                  selectedArray.map((i) => i.id),
-                  'Đánh dấu lỗi hàng loạt',
-                )
-                setSelectedIds(new Set())
-                toast.success(`Đã đánh dấu lỗi ${selectedArray.length} mục.`)
-              }}
-              icon={<ShieldAlert />}
-              iconPosition="start"
-            >
-              Báo lỗi
-            </AppButton>
-            <AppButton
-              size="md"
-              variant="danger"
-              onClick={() => setDeleteTarget({ type: 'bulk', items: selectedArray })}
-              icon={<Trash2 />}
-              iconPosition="start"
-            >
-              Xóa ({selectedArray.length})
-            </AppButton>
+          <div className="flex items-center gap-2">
+            <AppMenu>
+              <AppActionMenuTrigger label="Thao tác" />
+              <AppMenuContent align="end">
+                <AppMenuGroup>
+                  <AppMenuGroupLabel>Thao tác hàng loạt</AppMenuGroupLabel>
+                  <AppMenuItem
+                    onSelect={() => {
+                      exportInventoryCSV(selectedArray, categories)
+                      toast.success(`Đã xuất CSV ${selectedArray.length} mục đã chọn.`)
+                    }}
+                  >
+                    <AppMenuItemIcon>
+                      <Download />
+                    </AppMenuItemIcon>
+                    <span>Xuất CSV ({selectedArray.length} mục)</span>
+                  </AppMenuItem>
+                  <AppMenuItem
+                    onSelect={async () => {
+                      const count = selectedArray.length
+                      await onBulkMarkFaulty(
+                        selectedArray.map((i) => i.id),
+                        'Đánh dấu lỗi hàng loạt',
+                      )
+                      setSelectedIds(new Set())
+                      toast.success(`Đã đánh dấu lỗi ${count} mục.`)
+                    }}
+                  >
+                    <AppMenuItemIcon>
+                      <ShieldAlert />
+                    </AppMenuItemIcon>
+                    <span>Đánh dấu Báo lỗi ({selectedArray.length})</span>
+                  </AppMenuItem>
+                </AppMenuGroup>
+                <AppMenuSeparator />
+                <AppMenuItem
+                  destructive
+                  onSelect={() => setDeleteTarget({ type: 'bulk', items: selectedArray })}
+                >
+                  <AppMenuItemIcon>
+                    <Trash2 />
+                  </AppMenuItemIcon>
+                  <span>Xóa {selectedArray.length} mục</span>
+                </AppMenuItem>
+              </AppMenuContent>
+            </AppMenu>
+
             <button
               type="button"
               onClick={() => setSelectedIds(new Set())}
-              className="h-10 cursor-pointer px-3 text-sm opacity-65 hover:opacity-100"
+              className="h-10 cursor-pointer px-3 text-sm font-medium opacity-65 transition hover:opacity-100"
             >
               Bỏ chọn
             </button>
@@ -709,8 +720,10 @@ export function InventoryView({
                                     toast.success(`Đã xác nhận thanh toán · +${formatVND(target.soldPrice)}`)
                                   }}
                                 >
-                                  <Check />
-                                  Xác nhận Đã TT ({formatVND(unpaidAssignments[0].soldPrice)})
+                                  <AppMenuItemIcon>
+                                    <Check />
+                                  </AppMenuItemIcon>
+                                  <span>Xác nhận Đã TT ({formatVND(unpaidAssignments[0].soldPrice)})</span>
                                 </AppMenuItem>
                                 <AppMenuItem
                                   onSelect={async () => {
@@ -719,47 +732,61 @@ export function InventoryView({
                                     toast.success('Đã thu hồi acc về trạng thái Sẵn sàng.')
                                   }}
                                 >
-                                  <RotateCcw />
-                                  Thu hồi acc về kho
+                                  <AppMenuItemIcon>
+                                    <RotateCcw />
+                                  </AppMenuItemIcon>
+                                  <span>Thu hồi acc về kho</span>
                                 </AppMenuItem>
                                 <AppMenuSeparator />
                               </>
                             )}
                             <AppMenuItem onSelect={() => handleOpenDelivery(item)}>
-                              <Send />
-                              Copy tin nhắn giao khách
+                              <AppMenuItemIcon>
+                                <Send />
+                              </AppMenuItemIcon>
+                              <span>Copy tin nhắn giao khách</span>
                             </AppMenuItem>
                             {item.kind === 'account' && item.password && (
                               <AppMenuItem
                                 onSelect={() => copyText(`${item.id}-mp`, item.password!, 'Mật khẩu')}
                               >
-                                <KeyRound />
-                                Copy mật khẩu
+                                <AppMenuItemIcon>
+                                  <KeyRound />
+                                </AppMenuItemIcon>
+                                <span>Copy mật khẩu</span>
                               </AppMenuItem>
                             )}
                             {item.kind === 'account' && item.twoFactor && (
                               <AppMenuItem
                                 onSelect={() => onOpenGet2FA(item.twoFactor, item.email)}
                               >
-                                <KeyRound />
-                                Lấy mã 2FA (6 số)
+                                <AppMenuItemIcon>
+                                  <KeyRound />
+                                </AppMenuItemIcon>
+                                <span>Lấy mã 2FA (6 số)</span>
                               </AppMenuItem>
                             )}
                             <AppMenuItem onSelect={() => onEditItem(item)}>
-                              <Edit3 />
-                              Chỉnh sửa
+                              <AppMenuItemIcon>
+                                <Edit3 />
+                              </AppMenuItemIcon>
+                              <span>Chỉnh sửa</span>
                             </AppMenuItem>
                             <AppMenuItem onSelect={() => onWarrantyItem(item)}>
-                              <ShieldAlert />
-                              {item.status === 'faulty' ? 'Gỡ trạng thái lỗi' : 'Bảo hành / Báo lỗi'}
+                              <AppMenuItemIcon>
+                                <ShieldAlert />
+                              </AppMenuItemIcon>
+                              <span>{item.status === 'faulty' ? 'Gỡ trạng thái lỗi' : 'Bảo hành / Báo lỗi'}</span>
                             </AppMenuItem>
                             <AppMenuSeparator />
                             <AppMenuItem
                               destructive
                               onSelect={() => setDeleteTarget({ type: 'single', item })}
                             >
-                              <Trash2 />
-                              Xóa khỏi kho
+                              <AppMenuItemIcon>
+                                <Trash2 />
+                              </AppMenuItemIcon>
+                              <span>Xóa khỏi kho</span>
                             </AppMenuItem>
                           </AppMenuContent>
                         </AppMenu>

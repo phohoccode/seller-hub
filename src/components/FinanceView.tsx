@@ -362,8 +362,10 @@ export function FinanceView({
                             destructive
                             onSelect={() => setDeleteTxTarget(tx)}
                           >
-                            <Trash2 />
-                            Xóa giao dịch
+                            <AppMenuItemIcon>
+                              <Trash2 />
+                            </AppMenuItemIcon>
+                            <span>Xóa giao dịch</span>
                           </AppMenuItem>
                         </AppMenuContent>
                       </AppMenu>

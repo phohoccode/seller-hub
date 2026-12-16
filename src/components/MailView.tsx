@@ -459,54 +459,66 @@ export function MailView({
                 Lên Acc Pro ({selectedUnusedMails.length})
               </AppButton>
             )}
-            <AppButton
-              size="md"
-              onClick={() => {
-                exportMailsCSV(
-                  selectedEntries.map((s) => s.mail),
-                  items,
-                  categories,
-                )
-                toast.success(`Đã xuất CSV ${selectedEntries.length} mail.`)
-              }}
-              icon={<Download />}
-              iconPosition="start"
-            >
-              Xuất CSV
-            </AppButton>
-            <AppButton
-              size="md"
-              onClick={async () => {
-                await onMarkFaultyBulk(
-                  selectedEntries.map((s) => s.mail.id),
-                  'Đánh dấu lỗi hàng loạt',
-                )
-                setSelectedIds(new Set())
-                toast.success(`Đã báo lỗi ${selectedEntries.length} mail.`)
-              }}
-              icon={<ShieldAlert />}
-              iconPosition="start"
-            >
-              Báo lỗi
-            </AppButton>
-            <AppButton
-              size="md"
-              variant="danger"
-              onClick={() =>
-                setDeleteTarget({
-                  type: 'bulk',
-                  mails: selectedEntries.map((s) => s.mail),
-                })
-              }
-              icon={<Trash2 />}
-              iconPosition="start"
-            >
-              Xóa ({selectedEntries.length})
-            </AppButton>
+
+            <AppMenu>
+              <AppActionMenuTrigger label="Thao tác" />
+              <AppMenuContent align="end">
+                <AppMenuGroup>
+                  <AppMenuGroupLabel>Thao tác hàng loạt</AppMenuGroupLabel>
+                  <AppMenuItem
+                    onSelect={() => {
+                      exportMailsCSV(
+                        selectedEntries.map((s) => s.mail),
+                        items,
+                        categories,
+                      )
+                      toast.success(`Đã xuất CSV ${selectedEntries.length} mail.`)
+                    }}
+                  >
+                    <AppMenuItemIcon>
+                      <Download />
+                    </AppMenuItemIcon>
+                    <span>Xuất CSV ({selectedEntries.length} mail)</span>
+                  </AppMenuItem>
+                  <AppMenuItem
+                    onSelect={async () => {
+                      const count = selectedEntries.length
+                      await onMarkFaultyBulk(
+                        selectedEntries.map((s) => s.mail.id),
+                        'Đánh dấu lỗi hàng loạt',
+                      )
+                      setSelectedIds(new Set())
+                      toast.success(`Đã báo lỗi ${count} mail.`)
+                    }}
+                  >
+                    <AppMenuItemIcon>
+                      <ShieldAlert />
+                    </AppMenuItemIcon>
+                    <span>Đánh dấu Báo lỗi ({selectedEntries.length})</span>
+                  </AppMenuItem>
+                </AppMenuGroup>
+                <AppMenuSeparator />
+                <AppMenuItem
+                  destructive
+                  onSelect={() =>
+                    setDeleteTarget({
+                      type: 'bulk',
+                      mails: selectedEntries.map((s) => s.mail),
+                    })
+                  }
+                >
+                  <AppMenuItemIcon>
+                    <Trash2 />
+                  </AppMenuItemIcon>
+                  <span>Xóa {selectedEntries.length} mail</span>
+                </AppMenuItem>
+              </AppMenuContent>
+            </AppMenu>
+
             <button
               type="button"
               onClick={() => setSelectedIds(new Set())}
-              className="h-10 cursor-pointer px-3 text-sm opacity-65 hover:opacity-100"
+              className="h-10 cursor-pointer px-3 text-sm font-medium opacity-65 transition hover:opacity-100"
             >
               Bỏ chọn
             </button>
@@ -784,8 +796,10 @@ export function MailView({
                             {info.state === 'unused' && (
                               <>
                                 <AppMenuItem onSelect={() => onOpenSellDirect(mail)}>
-                                  <ArrowUpRight />
-                                  Bán mail lẻ (chưa lên gói)
+                                  <AppMenuItemIcon>
+                                    <ArrowUpRight />
+                                  </AppMenuItemIcon>
+                                  <span>Bán mail lẻ (chưa lên gói)</span>
                                 </AppMenuItem>
                                 <AppMenuSeparator />
                               </>
@@ -801,8 +815,10 @@ export function MailView({
                                     toast.success('Đã thu hồi Acc về trạng thái Sẵn sàng.')
                                   }}
                                 >
-                                  <RotateCcw />
-                                  Thu hồi Acc về kho
+                                  <AppMenuItemIcon>
+                                    <RotateCcw />
+                                  </AppMenuItemIcon>
+                                  <span>Thu hồi Acc về kho</span>
                                 </AppMenuItem>
                                 <AppMenuSeparator />
                               </>
@@ -815,20 +831,26 @@ export function MailView({
                                     toast.success('Đã thu hồi mail về Chưa sử dụng.')
                                   }}
                                 >
-                                  <RotateCcw />
-                                  Thu hồi về Chưa sử dụng
+                                  <AppMenuItemIcon>
+                                    <RotateCcw />
+                                  </AppMenuItemIcon>
+                                  <span>Thu hồi về Chưa sử dụng</span>
                                 </AppMenuItem>
                                 <AppMenuSeparator />
                               </>
                             )}
                             <AppMenuItem onSelect={() => onEditMail(mail)}>
-                              <Edit3 />
-                              Chỉnh sửa thông tin
+                              <AppMenuItemIcon>
+                                <Edit3 />
+                              </AppMenuItemIcon>
+                              <span>Chỉnh sửa thông tin</span>
                             </AppMenuItem>
                             {mail.twoFactor && (
                               <AppMenuItem onSelect={() => onOpenGet2FA(mail.twoFactor, mail.email)}>
-                                <KeyRound />
-                                Lấy mã 2FA (6 số)
+                                <AppMenuItemIcon>
+                                  <KeyRound />
+                                </AppMenuItemIcon>
+                                <span>Lấy mã 2FA (6 số)</span>
                               </AppMenuItem>
                             )}
                             {info.state !== 'faulty' && (
@@ -838,8 +860,10 @@ export function MailView({
                                   toast.success('Đã đánh dấu mail lỗi.')
                                 }}
                               >
-                                <ShieldAlert />
-                                Báo lỗi / Khóa
+                                <AppMenuItemIcon>
+                                  <ShieldAlert />
+                                </AppMenuItemIcon>
+                                <span>Báo lỗi / Khóa</span>
                               </AppMenuItem>
                             )}
                             <AppMenuSeparator />
@@ -847,8 +871,10 @@ export function MailView({
                               destructive
                               onSelect={() => setDeleteTarget({ type: 'single', mail })}
                             >
-                              <Trash2 />
-                              Xóa khỏi Kho Mail
+                              <AppMenuItemIcon>
+                                <Trash2 />
+                              </AppMenuItemIcon>
+                              <span>Xóa khỏi Kho Mail</span>
                             </AppMenuItem>
                           </AppMenuContent>
                         </AppMenu>

@@ -18,6 +18,7 @@ import {
   AppMenu,
   AppMenuContent,
   AppMenuItem,
+  AppMenuItemIcon,
   AppMenuSeparator,
   AppMenuTrigger,
   AppPopover,
@@ -467,26 +468,34 @@ export function SalesView({
                                 {unpaid && (
                                   <>
                                     <AppMenuItem onSelect={() => handleConfirmPaid(sale)}>
-                                      <Check />
-                                      Xác nhận Đã thanh toán ({formatVND(assignment.soldPrice)})
+                                      <AppMenuItemIcon>
+                                        <Check />
+                                      </AppMenuItemIcon>
+                                      <span>Xác nhận Đã thanh toán ({formatVND(assignment.soldPrice)})</span>
                                     </AppMenuItem>
                                     <AppMenuItem onSelect={() => reclaimSlot(sale)}>
-                                      <RotateCcw />
-                                      Thu hồi về kho (Khách không lấy)
+                                      <AppMenuItemIcon>
+                                        <RotateCcw />
+                                      </AppMenuItemIcon>
+                                      <span>Thu hồi về kho (Khách không lấy)</span>
                                     </AppMenuItem>
                                     <AppMenuSeparator />
                                   </>
                                 )}
                                 <AppMenuItem onSelect={() => onOpenWarranty(item, assignment)}>
-                                  <ShieldAlert />
-                                  {unpaid ? 'Báo lỗi / Đổi acc khác' : 'Đổi bảo hành / Hoàn tiền'}
+                                  <AppMenuItemIcon>
+                                    <ShieldAlert />
+                                  </AppMenuItemIcon>
+                                  <span>{unpaid ? 'Báo lỗi / Đổi acc khác' : 'Đổi bảo hành / Hoàn tiền'}</span>
                                 </AppMenuItem>
                                 {!unpaid && (
                                   <>
                                     <AppMenuSeparator />
                                     <AppMenuItem onSelect={() => reclaimSlot(sale)}>
-                                      <UserMinus />
-                                      Thu hồi / Hết hạn
+                                      <AppMenuItemIcon>
+                                        <UserMinus />
+                                      </AppMenuItemIcon>
+                                      <span>Thu hồi / Hết hạn</span>
                                     </AppMenuItem>
                                   </>
                                 )}
