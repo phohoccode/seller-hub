@@ -26,6 +26,7 @@ import {
   AppButtonGroupSeparator,
   AppCard,
   AppCheckbox,
+  AppConfirmAlert,
   AppInput,
   AppMenu,
   AppMenuContent,
@@ -108,6 +109,9 @@ export function InventoryView({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<
+    { type: 'single'; item: InventoryItem } | { type: 'bulk'; items: InventoryItem[] } | null
+  >(null)
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const blurClass = settings.privacyMode ? 'privacy-blur' : ''
@@ -348,12 +352,7 @@ export function InventoryView({
             <AppButton
               size="md"
               variant="danger"
-              onClick={async () => {
-                const count = selectedArray.length
-                await onBulkDelete(selectedArray.map((i) => i.id))
-                setSelectedIds(new Set())
-                toast.success(`Đã xóa ${count} mục khỏi kho.`)
-              }}
+              onClick={() => setDeleteTarget({ type: 'bulk', items: selectedArray })}
               icon={<Trash2 />}
               iconPosition="start"
             >
@@ -757,10 +756,7 @@ export function InventoryView({
                             <AppMenuSeparator />
                             <AppMenuItem
                               destructive
-                              onSelect={async () => {
-                                await onDeleteItem(item)
-                                toast.success('Đã xóa mục khỏi kho.')
-                              }}
+                              onSelect={() => setDeleteTarget({ type: 'single', item })}
                             >
                               <Trash2 />
                               Xóa khỏi kho
@@ -776,6 +772,62 @@ export function InventoryView({
           </table>
         </div>
       )}
+
+      <AppConfirmAlert
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        title={
+          deleteTarget?.type === 'bulk'
+            ? `Xóa ${deleteTarget.items.length} mục khỏi kho?`
+            : 'Xóa sản phẩm khỏi kho?'
+        }
+        description={
+          deleteTarget?.type === 'bulk' ? (
+            <>
+              Bạn sắp xóa vĩnh viễn <b>{deleteTarget.items.length}</b> tài khoản / mã key đã chọn khỏi Kho hàng.
+              {deleteTarget.items.some((it) => getActiveAssignments(it).length > 0)
+                ? ' Lưu ý: một số mục đang có khách sử dụng hoặc chờ thanh toán — thông tin đơn bảo hành đi kèm sẽ bị xóa theo.'
+                : ' Hành động này không thể hoàn tác.'}
+            </>
+          ) : deleteTarget?.type === 'single' ? (
+            <>
+              Bạn chắc chắn muốn xóa{' '}
+              <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+                {getItemPrimaryLabel(deleteTarget.item)}
+              </span>{' '}
+              khỏi Kho hàng?
+              {getActiveAssignments(deleteTarget.item).length > 0
+                ? ' Mục này hiện đang có khách sử dụng — lịch sử gán khách trên mục này sẽ bị xóa theo.'
+                : ' Hành động này không thể hoàn tác.'}
+            </>
+          ) : null
+        }
+        confirmLabel={
+          deleteTarget?.type === 'bulk'
+            ? `Xóa ${deleteTarget.items.length} mục`
+            : 'Xóa khỏi kho'
+        }
+        onConfirm={async () => {
+          if (!deleteTarget) return
+          if (deleteTarget.type === 'bulk') {
+            const count = deleteTarget.items.length
+            await onBulkDelete(deleteTarget.items.map((i) => i.id))
+            setSelectedIds(new Set())
+            toast.success(`Đã xóa ${count} mục khỏi kho.`)
+          } else {
+            await onDeleteItem(deleteTarget.item)
+            setSelectedIds((prev) => {
+              const next = new Set(prev)
+              next.delete(deleteTarget.item.id)
+              return next
+            })
+            toast.success('Đã xóa mục khỏi kho.')
+          }
+          setDeleteTarget(null)
+        }}
+      />
     </div>
   )
 }

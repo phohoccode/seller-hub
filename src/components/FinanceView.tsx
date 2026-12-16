@@ -12,6 +12,7 @@ import {
   AppActionMenuTrigger,
   AppButton,
   AppCard,
+  AppConfirmAlert,
   AppDatePicker,
   AppInput,
   AppMenu,
@@ -62,6 +63,7 @@ export function FinanceView({
   const [pickedDate, setPickedDate] = useState(todayDateStr())
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [search, setSearch] = useState('')
+  const [deleteTxTarget, setDeleteTxTarget] = useState<CashTransaction | null>(null)
 
   const blurClass = settings.privacyMode ? 'privacy-blur' : ''
 
@@ -358,10 +360,7 @@ export function FinanceView({
                         <AppMenuContent align="end">
                           <AppMenuItem
                             destructive
-                            onSelect={async () => {
-                              await onDeleteTx(tx.id)
-                              toast.success('Đã xóa giao dịch.')
-                            }}
+                            onSelect={() => setDeleteTxTarget(tx)}
                           >
                             <Trash2 />
                             Xóa giao dịch
@@ -376,6 +375,34 @@ export function FinanceView({
           </div>
         )}
       </section>
+
+      <AppConfirmAlert
+        open={Boolean(deleteTxTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTxTarget(null)
+        }}
+        title="Xóa giao dịch này?"
+        description={
+          deleteTxTarget ? (
+            <>
+              Bạn chắc chắn muốn xóa phiếu{' '}
+              <b className="text-neutral-900 dark:text-white">{deleteTxTarget.title}</b> (
+              <span className="font-mono font-semibold">
+                {deleteTxTarget.type === 'income' ? '+' : '−'}
+                {formatVND(deleteTxTarget.amount)}
+              </span>
+              , ngày {formatDateVN(deleteTxTarget.date)})? Tổng Thu/Chi trong báo cáo sẽ tự động tính lại và không thể hoàn tác.
+            </>
+          ) : null
+        }
+        confirmLabel="Xóa giao dịch"
+        onConfirm={async () => {
+          if (!deleteTxTarget) return
+          await onDeleteTx(deleteTxTarget.id)
+          toast.success('Đã xóa giao dịch.')
+          setDeleteTxTarget(null)
+        }}
+      />
     </div>
   )
 }

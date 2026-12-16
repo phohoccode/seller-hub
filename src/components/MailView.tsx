@@ -28,6 +28,7 @@ import {
   AppButtonGroupSeparator,
   AppCard,
   AppCheckbox,
+  AppConfirmAlert,
   AppInput,
   AppMenu,
   AppMenuContent,
@@ -118,6 +119,9 @@ export function MailView({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [syncing, setSyncing] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<
+    { type: 'single'; mail: MailEntry } | { type: 'bulk'; mails: MailEntry[] } | null
+  >(null)
 
   const blurClass = settings.privacyMode ? 'privacy-blur' : ''
 
@@ -488,12 +492,12 @@ export function MailView({
             <AppButton
               size="md"
               variant="danger"
-              onClick={async () => {
-                const n = selectedEntries.length
-                await onBulkDeleteMails(selectedEntries.map((s) => s.mail.id))
-                setSelectedIds(new Set())
-                toast.success(`Đã xóa ${n} mail.`)
-              }}
+              onClick={() =>
+                setDeleteTarget({
+                  type: 'bulk',
+                  mails: selectedEntries.map((s) => s.mail),
+                })
+              }
               icon={<Trash2 />}
               iconPosition="start"
             >
@@ -841,10 +845,7 @@ export function MailView({
                             <AppMenuSeparator />
                             <AppMenuItem
                               destructive
-                              onSelect={async () => {
-                                await onDeleteMail(mail.id)
-                                toast.success('Đã xóa mail khỏi Kho Mail.')
-                              }}
+                              onSelect={() => setDeleteTarget({ type: 'single', mail })}
                             >
                               <Trash2 />
                               Xóa khỏi Kho Mail
@@ -860,6 +861,60 @@ export function MailView({
           </table>
         </div>
       )}
+
+      <AppConfirmAlert
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        title={
+          deleteTarget?.type === 'bulk'
+            ? `Xóa ${deleteTarget.mails.length} mail khỏi Kho Mail?`
+            : 'Xóa mail khỏi Kho Mail?'
+        }
+        description={
+          deleteTarget?.type === 'bulk' ? (
+            <>
+              Bạn sắp xóa vĩnh viễn <b>{deleteTarget.mails.length}</b> bản ghi mail đã chọn khỏi Kho Mail.
+              Các tài khoản Pro đã tạo bên Kho hàng (nếu có) vẫn được giữ nguyên. Hành động này không thể hoàn tác.
+            </>
+          ) : deleteTarget?.type === 'single' ? (
+            <>
+              Bạn chắc chắn muốn xóa{' '}
+              <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+                {deleteTarget.mail.email}
+              </span>{' '}
+              khỏi Kho Mail?
+              {deleteTarget.mail.linkedItemId
+                ? ' Tài khoản Pro tương ứng bên Kho hàng vẫn được giữ nguyên.'
+                : ' Hành động này không thể hoàn tác.'}
+            </>
+          ) : null
+        }
+        confirmLabel={
+          deleteTarget?.type === 'bulk'
+            ? `Xóa ${deleteTarget.mails.length} mail`
+            : 'Xóa khỏi Kho Mail'
+        }
+        onConfirm={async () => {
+          if (!deleteTarget) return
+          if (deleteTarget.type === 'bulk') {
+            const count = deleteTarget.mails.length
+            await onBulkDeleteMails(deleteTarget.mails.map((m) => m.id))
+            setSelectedIds(new Set())
+            toast.success(`Đã xóa ${count} mail khỏi Kho Mail.`)
+          } else {
+            await onDeleteMail(deleteTarget.mail.id)
+            setSelectedIds((prev) => {
+              const next = new Set(prev)
+              next.delete(deleteTarget.mail.id)
+              return next
+            })
+            toast.success('Đã xóa mail khỏi Kho Mail.')
+          }
+          setDeleteTarget(null)
+        }}
+      />
     </div>
   )
 }

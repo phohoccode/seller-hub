@@ -27,6 +27,7 @@ import {
   AppButtonGroup,
   AppButtonGroupItem,
   AppButtonGroupSeparator,
+  AppConfirmAlert,
   AppInput,
   AppSelect,
   AppSlider,
@@ -118,6 +119,8 @@ export function SettingsView({
   >(EMPTY_CATEGORY)
   const [showCatEditor, setShowCatEditor] = useState(false)
   const [shopNameDraft, setShopNameDraft] = useState(settings.shopName)
+  const [deleteCatTarget, setDeleteCatTarget] = useState<ProductCategory | null>(null)
+  const [confirmDemoOpen, setConfirmDemoOpen] = useState(false)
 
   const openNewCat = () => {
     setEditingCatId(null)
@@ -140,6 +143,15 @@ export function SettingsView({
     await onSaveCategory(catForm)
     toast.success(editingCatId ? 'Đã cập nhật danh mục.' : 'Đã thêm sản phẩm mới.')
     setShowCatEditor(false)
+  }
+
+  const requestDeleteCat = (cat: ProductCategory) => {
+    const count = items.filter((i) => i.categoryId === cat.id).length
+    if (count > 0) {
+      toast.error(`Không thể xóa vì đang có ${count} mục thuộc danh mục "${cat.name}".`)
+      return
+    }
+    setDeleteCatTarget(cat)
   }
 
   const handleDeleteCat = async (cat: ProductCategory) => {
@@ -237,7 +249,7 @@ export function SettingsView({
                         </AppButtonGroupItem>
                         <AppButtonGroupSeparator />
                         <AppButtonGroupItem
-                          onClick={() => handleDeleteCat(cat)}
+                          onClick={() => requestDeleteCat(cat)}
                           aria-label={`Xóa ${cat.name}`}
                           className="text-rose-500"
                         >
@@ -577,10 +589,7 @@ export function SettingsView({
 
                 <AppButton
                   size="md"
-                  onClick={async () => {
-                    await onResetDemo()
-                    toast.success('Đã nạp lại dữ liệu mẫu.')
-                  }}
+                  onClick={() => setConfirmDemoOpen(true)}
                   icon={<RotateCcw />}
                   iconPosition="start"
                 >
@@ -591,7 +600,7 @@ export function SettingsView({
               {/* Clean start confirmation using @ui-sdk/react AlertDialog */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
                 <div className="text-xs font-medium text-rose-500">
-                  Xóa toàn bộ dữ liệu mẫu & bắt đầu kho trống (giữ lại 3 danh mục mặc định)
+                  Xóa toàn bộ dữ liệu hiện tại & bắt đầu kho trống (giữ lại 4 danh mục mặc định)
                 </div>
                 <AppAlertDialog>
                   <AppAlertDialogTrigger
@@ -604,8 +613,8 @@ export function SettingsView({
                   <AppAlertDialogContent>
                     <AppAlertDialogTitle>Xóa toàn bộ dữ liệu?</AppAlertDialogTitle>
                     <AppAlertDialogDescription>
-                      Toàn bộ sản phẩm trong kho, đơn hàng đã bán và lịch sử thu/chi trên trình duyệt sẽ bị xóa sạch
-                      (chỉ giữ lại 3 danh mục sản phẩm mặc định). Hành động này không thể hoàn tác.
+                      Toàn bộ sản phẩm trong Kho hàng, Kho Mail, đơn hàng đã bán và lịch sử thu/chi trên trình duyệt sẽ bị xóa sạch
+                      (chỉ giữ lại 4 danh mục sản phẩm mặc định). Hành động này không thể hoàn tác.
                     </AppAlertDialogDescription>
                     <AppAlertDialogFooter>
                       <AppAlertDialogClose variant="quiet">Hủy</AppAlertDialogClose>
@@ -626,6 +635,40 @@ export function SettingsView({
           </AppAccordionContent>
         </AppAccordionItem>
       </AppAccordion>
+
+      <AppConfirmAlert
+        open={Boolean(deleteCatTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteCatTarget(null)
+        }}
+        title="Xóa danh mục sản phẩm?"
+        description={
+          deleteCatTarget ? (
+            <>
+              Bạn chắc chắn muốn xóa danh mục{' '}
+              <b className="text-neutral-900 dark:text-white">{deleteCatTarget.name}</b> cùng mẫu tin nhắn giao khách của danh mục này? Hành động này không thể hoàn tác.
+            </>
+          ) : null
+        }
+        confirmLabel="Xóa danh mục"
+        onConfirm={async () => {
+          if (!deleteCatTarget) return
+          await handleDeleteCat(deleteCatTarget)
+          setDeleteCatTarget(null)
+        }}
+      />
+
+      <AppConfirmAlert
+        open={confirmDemoOpen}
+        onOpenChange={setConfirmDemoOpen}
+        title="Nạp lại dữ liệu mẫu?"
+        description="Toàn bộ Kho hàng, Kho Mail, đơn hàng và lịch sử Thu/Chi hiện tại sẽ bị ghi đè bằng bộ dữ liệu mẫu mặc định. Hãy sao lưu JSON trước nếu bạn cần giữ lại dữ liệu hiện có."
+        confirmLabel="Nạp dữ liệu mẫu"
+        onConfirm={async () => {
+          await onResetDemo()
+          toast.success('Đã nạp lại dữ liệu mẫu.')
+        }}
+      />
     </div>
   )
 }

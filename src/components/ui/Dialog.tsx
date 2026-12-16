@@ -403,7 +403,9 @@ export function AppAlertDialogFooter({
   className?: string
 }) {
   return (
-    <div className={`mt-6 flex flex-wrap items-center justify-end gap-2.5 ${className}`}>
+    <div
+      className={`mt-6 flex flex-wrap items-center justify-end gap-2.5 [&>*]:flex-1 sm:[&>*]:flex-none ${className}`}
+    >
       {children}
     </div>
   )
@@ -421,10 +423,46 @@ export function AppAlertDialogClose({
 } & Omit<ComponentProps<typeof AlertDialogClose>, 'children' | 'className'>) {
   return (
     <AlertDialogClose
-      className={`inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-full px-5 text-sm font-medium whitespace-nowrap outline-none select-none transition-[background-color,transform,opacity] duration-150 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 ${ACTION_VARIANT_CLASS[variant]} ${className}`}
+      className={`inline-flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-full px-5 text-sm font-medium whitespace-nowrap outline-none select-none transition-[background-color,transform,opacity] duration-150 active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40 data-[pending]:pointer-events-none data-[pending]:opacity-65 ${ACTION_VARIANT_CLASS[variant]} ${className}`}
       {...rest}
     >
       {children}
     </AlertDialogClose>
+  )
+}
+
+export function AppConfirmAlert({
+  open,
+  onOpenChange,
+  title,
+  description,
+  cancelLabel = 'Hủy',
+  confirmLabel = 'Xóa',
+  confirmVariant = 'destructive',
+  onConfirm,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: ReactNode
+  description: ReactNode
+  cancelLabel?: string
+  confirmLabel?: string
+  confirmVariant?: DialogButtonVariant
+  onConfirm: () => void | Promise<void>
+}) {
+  return (
+    <AppAlertDialog open={open} onOpenChange={onOpenChange}>
+      <AppAlertDialogContent>
+        <AppAlertDialogTitle>{title}</AppAlertDialogTitle>
+        <AppAlertDialogDescription>{description}</AppAlertDialogDescription>
+        <AppAlertDialogFooter>
+          {/* First Close part receives initial focus — always the safe answer */}
+          <AppAlertDialogClose variant="quiet">{cancelLabel}</AppAlertDialogClose>
+          <AppAlertDialogClose variant={confirmVariant} action={onConfirm}>
+            {confirmLabel}
+          </AppAlertDialogClose>
+        </AppAlertDialogFooter>
+      </AppAlertDialogContent>
+    </AppAlertDialog>
   )
 }
