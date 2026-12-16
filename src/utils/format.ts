@@ -1,0 +1,237 @@
+import type {
+  AccentColor,
+  InventoryItem,
+  ItemStatus,
+  ProductCategory,
+  SlotAssignment,
+  TransactionCategory,
+} from '@/types/seller'
+
+export function createId(prefix = 'id'): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `${prefix}_${crypto.randomUUID().slice(0, 10)}`
+  }
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+}
+
+export function formatVND(amount: number, showSign = false): string {
+  const abs = Math.abs(Math.round(amount))
+  const formatted = new Intl.NumberFormat('vi-VN').format(abs)
+  if (amount < 0) return `-${formatted} ₫`
+  if (showSign && amount > 0) return `+${formatted} ₫`
+  return `${formatted} ₫`
+}
+
+export function formatNumber(n: number): string {
+  return new Intl.NumberFormat('vi-VN').format(Math.round(n))
+}
+
+export function todayDateStr(): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+export function addDaysToDate(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  const dt = new Date(y, (m || 1) - 1, d || 1)
+  dt.setDate(dt.getDate() + days)
+  const yy = dt.getFullYear()
+  const mm = String(dt.getMonth() + 1).padStart(2, '0')
+  const dd = String(dt.getDate()).padStart(2, '0')
+  return `${yy}-${mm}-${dd}`
+}
+
+export function formatDateVN(dateStr?: string): string {
+  if (!dateStr) return '—'
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    const [y, m, d] = dateStr.split('-')
+    return `${d}/${m}/${y}`
+  }
+  const d = new Date(dateStr)
+  if (Number.isNaN(d.getTime())) return dateStr
+  return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+export function formatDateTimeVN(iso?: string): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  })
+}
+
+export function daysUntil(dateStr?: string): number | null {
+  if (!dateStr) return null
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr)
+  if (!match) return null
+  const target = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+}
+
+export type ExpiryState = 'none' | 'ok' | 'soon' | 'expired'
+
+export function getExpiryState(dateStr?: string, warningDays = 5): ExpiryState {
+  const diff = daysUntil(dateStr)
+  if (diff === null) return 'none'
+  if (diff < 0) return 'expired'
+  if (diff <= warningDays) return 'soon'
+  return 'ok'
+}
+
+export function formatExpiryLabel(dateStr?: string): string {
+  const diff = daysUntil(dateStr)
+  if (diff === null) return 'Không giới hạn'
+  if (diff < 0) return `Quá hạn ${Math.abs(diff)} ngày`
+  if (diff === 0) return 'Hết hạn hôm nay'
+  if (diff === 1) return 'Còn 1 ngày'
+  return `Còn ${diff} ngày`
+}
+
+export function getActiveAssignments(item: InventoryItem): SlotAssignment[] {
+  return item.assignments.filter((a) => a.status === 'active')
+}
+
+export function getRemainingSlots(item: InventoryItem): number {
+  if (item.status === 'faulty') return 0
+  return Math.max(0, item.totalSlots - getActiveAssignments(item).length)
+}
+
+export function computeItemStatus(item: Pick<InventoryItem, 'status' | 'totalSlots' | 'assignments'>): ItemStatus {
+  if (item.status === 'faulty') return 'faulty'
+  const activeCount = item.assignments.filter((a) => a.status === 'active').length
+  if (activeCount <= 0) return 'available'
+  if (activeCount < item.totalSlots) return 'partial'
+  return 'sold'
+}
+
+export function getItemPrimaryLabel(item: InventoryItem): string {
+  if (item.kind === 'key') return item.keyCode || '(Chưa có mã key)'
+  return item.email || '(Chưa có email)'
+}
+
+export function maskSecret(value?: string, visibleChars = 3): string {
+  if (!value) return '—'
+  if (value.length <= visibleChars + 2) return '••••••••'
+  return `${value.slice(0, visibleChars)}••••••${value.slice(-2)}`
+}
+
+export function renderDeliveryMessage(
+  template: string,
+  item: InventoryItem,
+  category: ProductCategory | undefined,
+  assignment: SlotAssignment,
+): string {
+  const vars: Record<string, string> = {
+    '{{product}}': category?.name ?? (item.kind === 'account' ? 'Tài khoản' : 'Key'),
+    '{{email}}': item.email ?? '',
+    '{{password}}': item.password ?? '',
+    '{{twoFactor}}': item.twoFactor ?? 'Không có',
+    '{{recoveryEmail}}': item.recoveryEmail ?? 'Không có',
+    '{{keyCode}}': item.keyCode ?? '',
+    '{{planLabel}}': item.planLabel ?? '',
+    '{{customerName}}': assignment.customerName || 'Bạn',
+    '{{customerExpiry}}': assignment.customerExpiry ? formatDateVN(assignment.customerExpiry) : 'Theo gói',
+    '{{originExpiry}}': item.originExpiry ? formatDateVN(item.originExpiry) : 'Không giới hạn',
+    '{{price}}': formatVND(assignment.soldPrice),
+    '{{note}}': assignment.note || item.note || '',
+  }
+  let output = template
+  for (const [key, val] of Object.entries(vars)) {
+    output = output.split(key).join(val)
+  }
+  return output.trim()
+}
+
+export const ACCENT_STYLES: Record<
+  AccentColor,
+  { badge: string; dot: string; ring: string; bgSoft: string; hex: string }
+> = {
+  emerald: {
+    badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+    dot: 'bg-emerald-400',
+    ring: 'ring-emerald-400/40',
+    bgSoft: 'bg-emerald-500/12',
+    hex: '#10b981',
+  },
+  sky: {
+    badge: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+    dot: 'bg-sky-400',
+    ring: 'ring-sky-400/40',
+    bgSoft: 'bg-sky-500/12',
+    hex: '#0ea5e9',
+  },
+  violet: {
+    badge: 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30',
+    dot: 'bg-violet-400',
+    ring: 'ring-violet-400/40',
+    bgSoft: 'bg-violet-500/12',
+    hex: '#8b5cf6',
+  },
+  amber: {
+    badge: 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    dot: 'bg-amber-400',
+    ring: 'ring-amber-400/40',
+    bgSoft: 'bg-amber-500/12',
+    hex: '#f59e0b',
+  },
+  rose: {
+    badge: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+    dot: 'bg-rose-400',
+    ring: 'ring-rose-400/40',
+    bgSoft: 'bg-rose-500/12',
+    hex: '#f43f5e',
+  },
+  cyan: {
+    badge: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
+    dot: 'bg-cyan-400',
+    ring: 'ring-cyan-400/40',
+    bgSoft: 'bg-cyan-500/12',
+    hex: '#06b6d4',
+  },
+}
+
+export const TX_CATEGORY_LABELS: Record<TransactionCategory, string> = {
+  sale: 'Bán hàng',
+  stock_import: 'Nhập kho',
+  refund: 'Hoàn tiền / Bảo hành',
+  ads: 'Quảng cáo / Marketing',
+  tool_fee: 'Thuê Tool / Proxy / Phí',
+  service: 'Dịch vụ / Nâng hộ',
+  other: 'Khác',
+}
+
+export const ITEM_STATUS_META: Record<
+  ItemStatus,
+  { label: string; badgeClass: string; dotClass: string }
+> = {
+  available: {
+    label: 'Sẵn sàng',
+    badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+    dotClass: 'bg-emerald-400',
+  },
+  partial: {
+    label: 'Còn hàng',
+    badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+    dotClass: 'bg-sky-400',
+  },
+  sold: {
+    label: 'Đã bán',
+    badgeClass: 'bg-neutral-500/15 text-neutral-700 dark:text-neutral-300 border-neutral-500/30',
+    dotClass: 'bg-neutral-400',
+  },
+  faulty: {
+    label: 'Lỗi / Die',
+    badgeClass: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+    dotClass: 'bg-rose-400',
+  },
+}

@@ -1,0 +1,110 @@
+export type ProductKind = 'account' | 'key'
+
+export type AccentColor = 'emerald' | 'sky' | 'violet' | 'amber' | 'rose' | 'cyan'
+
+export interface ProductCategory {
+  id: string
+  name: string
+  kind: ProductKind
+  defaultSlots: number
+  defaultCost: number
+  defaultPrice: number
+  defaultWarrantyDays: number
+  lowStockThreshold: number
+  color: AccentColor
+  deliveryTemplate: string
+  createdAt: string
+}
+
+export type AssignmentStatus = 'active' | 'expired' | 'replaced' | 'refunded'
+
+export interface SlotAssignment {
+  id: string
+  customerName: string
+  customerContact?: string
+  soldPrice: number
+  soldAt: string // ISO datetime
+  customerExpiry?: string // YYYY-MM-DD
+  note?: string
+  status: AssignmentStatus
+  replacedByItemId?: string
+  transactionId?: string
+}
+
+export type ItemStatus = 'available' | 'partial' | 'sold' | 'faulty'
+
+export interface InventoryItem {
+  id: string
+  categoryId: string
+  kind: ProductKind
+  // Account fields
+  email?: string
+  password?: string
+  twoFactor?: string
+  recoveryEmail?: string
+  // Key fields
+  keyCode?: string
+  planLabel?: string
+  // Inventory & slot fields
+  totalSlots: number
+  assignments: SlotAssignment[]
+  source?: string
+  costPrice: number
+  originExpiry?: string // YYYY-MM-DD
+  status: ItemStatus
+  faultReason?: string
+  note?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export type TransactionType = 'income' | 'expense'
+
+export type TransactionCategory =
+  | 'sale'
+  | 'stock_import'
+  | 'refund'
+  | 'ads'
+  | 'tool_fee'
+  | 'service'
+  | 'other'
+
+export interface CashTransaction {
+  id: string
+  type: TransactionType
+  category: TransactionCategory
+  amount: number // Always positive VND
+  cogs?: number // Proportional cost of goods sold for 'sale'
+  date: string // Local YYYY-MM-DD
+  timestamp: string // ISO datetime
+  title: string
+  note?: string
+  relatedItemId?: string
+  relatedAssignmentId?: string
+  customerName?: string
+}
+
+export type WallpaperId = 'aurora' | 'tahoe' | 'nebula' | 'sunset' | 'obsidian'
+
+export interface AppSettings {
+  id: 'main'
+  theme: 'dark' | 'light'
+  wallpaper: WallpaperId
+  privacyMode: boolean
+  expiryWarningDays: number
+  lastBackupAt?: string
+  shopName: string
+  isDemoSeeded?: boolean
+}
+
+export interface BackupPayload {
+  version: 1
+  exportedAt: string
+  app: 'SellerHub'
+  categories: ProductCategory[]
+  items: InventoryItem[]
+  transactions: CashTransaction[]
+  settings: AppSettings
+}
+
+export type ActiveTab = 'dashboard' | 'inventory' | 'sales' | 'finance' | 'settings'

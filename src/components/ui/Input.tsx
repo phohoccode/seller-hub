@@ -1,0 +1,104 @@
+import { Input, InputClear, InputGroup } from '@ui-sdk/react/input'
+import {
+  PasswordInput,
+  PasswordInputControl,
+  PasswordInputToggle,
+} from '@ui-sdk/react/password-input'
+import { Eye, EyeOff, X } from 'lucide-react'
+import type { ComponentProps, ReactNode } from 'react'
+
+export function AppInput({
+  start,
+  end,
+  clearable = true,
+  clearLabel = 'Xóa',
+  surface = 'dialog',
+  className = '',
+  inputClassName = '',
+  ...rest
+}: {
+  start?: ReactNode
+  end?: ReactNode
+  clearable?: boolean
+  clearLabel?: string
+  surface?: 'dialog' | 'page'
+  className?: string
+  inputClassName?: string
+} & Omit<ComponentProps<typeof Input>, 'className' | 'render'>) {
+  const surfaceClass =
+    surface === 'page'
+      ? 'bg-white dark:bg-zinc-900'
+      : 'bg-zinc-100 dark:bg-zinc-800'
+
+  return (
+    <InputGroup
+      className={`flex h-10 items-center gap-2 rounded-full border border-black/[0.1] px-3.5 text-sm text-neutral-900 transition-colors focus-within:border-[#007aff] focus-within:ring-2 focus-within:ring-[#007aff]/20 dark:border-white/[0.12] dark:text-white [&_svg]:size-4 [&_svg]:shrink-0 ${surfaceClass} ${className}`}
+    >
+      {start && <span className="flex shrink-0 items-center text-neutral-400">{start}</span>}
+      <Input
+        className={`h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-neutral-400 dark:placeholder:text-neutral-500 ${inputClassName}`}
+        {...rest}
+      />
+      {end && <span className="flex shrink-0 items-center text-neutral-400">{end}</span>}
+      {clearable && (
+        <InputClear
+          aria-label={clearLabel}
+          className="hidden size-5 shrink-0 cursor-pointer items-center justify-center rounded-full bg-black/[0.08] text-neutral-600 transition hover:bg-black/[0.14] [[data-filled]_&]:inline-flex dark:bg-white/[0.12] dark:text-neutral-300 dark:hover:bg-white/[0.2] [&_svg]:size-3"
+        >
+          <X aria-hidden="true" />
+        </InputClear>
+      )}
+    </InputGroup>
+  )
+}
+
+export function AppPasswordInput({
+  value,
+  onValueChange,
+  placeholder = 'Mật khẩu tài khoản',
+  required,
+  name,
+  disabled,
+  surface = 'dialog',
+  className = '',
+  inputClassName = '',
+}: {
+  value?: string
+  onValueChange?: (value: string) => void
+  placeholder?: string
+  required?: boolean
+  name?: string
+  disabled?: boolean
+  surface?: 'dialog' | 'page'
+  className?: string
+  inputClassName?: string
+}) {
+  const surfaceClass =
+    surface === 'page'
+      ? 'bg-white dark:bg-zinc-900'
+      : 'bg-zinc-100 dark:bg-zinc-800'
+
+  return (
+    <PasswordInput
+      value={value}
+      onValueChange={(val) => onValueChange?.(val)}
+      required={required}
+      name={name}
+      disabled={disabled}
+      className={`flex h-10 w-full items-center gap-2 rounded-full border border-black/[0.1] px-3.5 text-sm text-neutral-900 transition-colors focus-within:border-[#007aff] focus-within:ring-2 focus-within:ring-[#007aff]/20 dark:border-white/[0.12] dark:text-white ${surfaceClass} ${className}`}
+    >
+      <PasswordInputControl
+        placeholder={placeholder}
+        className={`h-full min-w-0 flex-1 bg-transparent font-mono text-sm outline-none placeholder:font-sans placeholder:text-neutral-400 dark:placeholder:text-neutral-500 ${inputClassName}`}
+      />
+      <PasswordInputToggle
+        aria-label="Hiện hoặc ẩn mật khẩu"
+        className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-500 transition hover:bg-black/[0.06] hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/[0.1] dark:hover:text-white [&_svg]:size-4"
+      >
+        {(state) =>
+          state.visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />
+        }
+      </PasswordInputToggle>
+    </PasswordInput>
+  )
+}

@@ -1,0 +1,131 @@
+import type { BackupPayload, CashTransaction, InventoryItem, ProductCategory } from '@/types/seller'
+import {
+  ITEM_STATUS_META,
+  TX_CATEGORY_LABELS,
+  formatDateVN,
+  getActiveAssignments,
+  getItemPrimaryLabel,
+  todayDateStr,
+} from './format'
+
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
+export function downloadBackupJSON(payload: BackupPayload) {
+  const json = JSON.stringify(payload, null, 2)
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+  downloadBlob(blob, `sellerhub-backup-${todayDateStr()}.json`)
+}
+
+function escapeCsvCell(val: string | number | undefined | null): string {
+  const str = val === undefined || val === null ? '' : String(val)
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`
+  }
+  return str
+}
+
+export function exportInventoryCSV(items: InventoryItem[], categories: ProductCategory[]) {
+  const catMap = new Map(categories.map((c) => [c.id, c.name]))
+  const headers = [
+    'ID',
+    'Danh mục',
+    'Loại',
+    'Email / Mã Key',
+    'Mật khẩu',
+    '2FA / TOTP',
+    'Mail khôi phục',
+    'Gói',
+    'Đã bán',
+    'Trạng thái',
+    'Giá nhập (VNĐ)',
+    'Nguồn nhập',
+    'Hạn gốc',
+    'Khách đang dùng',
+    'Ghi chú',
+    'Ngày nhập',
+  ]
+
+  const rows = items.map((item) => {
+    const active = getActiveAssignments(item)
+    const customers = active
+      .map((a) => `${a.customerName}${a.customerExpiry ? ` (hạn ${formatDateVN(a.customerExpiry)})` : ''}`)
+      .join('; ')
+    return [
+      item.id,
+      catMap.get(item.categoryId) ?? '',
+      item.kind === 'account' ? 'Tài khoản' : 'Key',
+      getItemPrimaryLabel(item),
+      item.password ?? '',
+      item.twoFactor ?? '',
+      item.recoveryEmail ?? '',
+      item.planLabel ?? '',
+      active.length,
+      ITEM_STATUS_META[item.status].label,
+      item.costPrice,
+      item.source ?? '',
+      item.originExpiry ? formatDateVN(item.originExpiry) : '',
+      customers,
+      item.note ?? '',
+      formatDateVN(item.createdAt),
+    ]
+  })
+
+  const csv = '\uFEFF' + [headers, ...rows].map((r) => r.map(escapeCsvCell).join(',')).join('\r\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  downloadBlob(blob, `sellerhub-kho-${todayDateStr()}.csv`)
+}
+
+export function exportTransactionsCSV(transactions: CashTransaction[]) {
+  const headers = [
+    'Ngày',
+    'Thời gian',
+    'Loại',
+    'Danh mục',
+    'Nội dung',
+    'Khách hàng',
+    'Số tiền (VNĐ)',
+    'Giá vốn (VNĐ)',
+    'Lãi gộp (VNĐ)',
+    'Ghi chú',
+  ]
+
+  const rows = transactions.map((tx) => {
+    const grossProfit = tx.type === 'income' && tx.category === 'sale' ? tx.amount - (tx.cogs ?? 0) : ''
+    return [
+      formatDateVN(tx.date),
+      new Date(tx.timestamp).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
+      tx.type === 'income' ? 'Thu' : 'Chi',
+      TX_CATEGORY_LABELS[tx.category],
+      tx.title,
+      tx.customerName ?? '',
+      tx.type === 'income' ? tx.amount : -tx.amount,
+      tx.cogs ?? '',
+      grossProfit,
+      tx.note ?? '',
+    ]
+  })
+
+  const csv = '\uFEFF' + [headers, ...rows].map((r) => r.map(escapeCsvCell).join(',')).join('\r\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  downloadBlob(blob, `sellerhub-thuchi-${todayDateStr()}.csv`)
+}
+
+export function validateBackupPayload(raw: unknown): BackupPayload {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('File sao lưu không đúng định dạng JSON.')
+  }
+  const obj = raw as Record<string, unknown>
+  if (obj.app !== 'SellerHub' || !Array.isArray(obj.categories) || !Array.isArray(obj.items) || !Array.isArray(obj.transactions)) {
+    throw new Error('File JSON không phải bản sao lưu hợp lệ của SellerHub.')
+  }
+  return obj as unknown as BackupPayload
+}
