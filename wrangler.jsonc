@@ -2,5 +2,11 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "sellerhub",
   "compatibility_date": "2026-12-17",
-  "pages_build_output_dir": "./dist"
+  "pages_build_output_dir": "./dist",
+  "kv_namespaces": [
+    {
+      "binding": "SELLERHUB_SYNC_KV",
+      "id": "debd6e27c24d40cebd5f7f642c8457a5"
+    }
+  ]
 }

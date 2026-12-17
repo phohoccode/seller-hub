@@ -19,6 +19,7 @@ import { WarrantyModal } from '@/components/modals/WarrantyModal'
 import { SalesView } from '@/components/SalesView'
 import { SettingsView } from '@/components/SettingsView'
 import { SidebarNav, TopBar } from '@/components/TopBar'
+import { useCloudSync } from '@/hooks/useCloudSync'
 import { usePwaInstall } from '@/hooks/usePwaInstall'
 import { useSellerStore } from '@/hooks/useSellerStore'
 import type {
@@ -38,6 +39,12 @@ import {
 export function App() {
   const store = useSellerStore()
   const pwa = usePwaInstall()
+  const cloudSync = useCloudSync({
+    loading: store.loading,
+    localMutationSeq: store.localMutationSeq,
+    exportSnapshot: store.exportSnapshot,
+    applyCloudSnapshot: store.applyCloudSnapshot,
+  })
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard')
   const mainRef = useRef<HTMLElement>(null)
 
@@ -178,6 +185,7 @@ export function App() {
         onTabChange={setActiveTab}
         settings={store.settings}
         onOpenBackup={() => setActiveTab('settings')}
+        cloudSync={cloudSync}
         alertCount={alertCount}
         canInstallPwa={pwa.canInstall}
         onInstallPwa={() => {
@@ -312,6 +320,7 @@ export function App() {
             onResetClean={store.resetClean}
             onResetDemo={store.resetDemo}
             pwa={pwa}
+            cloudSync={cloudSync}
           />
         )}
         </main>

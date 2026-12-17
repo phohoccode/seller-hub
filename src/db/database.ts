@@ -635,6 +635,26 @@ export async function loadDemoData(): Promise<void> {
   })
 }
 
+export async function exportSyncSnapshot(): Promise<BackupPayload> {
+  const [categories, items, transactions, mails, settings] = await Promise.all([
+    db.categories.toArray(),
+    db.items.toArray(),
+    db.transactions.toArray(),
+    db.mails.toArray(),
+    db.settings.get('main'),
+  ])
+  return {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    app: 'SellerHub',
+    categories,
+    items,
+    transactions,
+    mails,
+    settings: settings ?? DEFAULT_SETTINGS,
+  }
+}
+
 export async function exportFullBackup(): Promise<BackupPayload> {
   const [categories, items, transactions, mails, settings] = await Promise.all([
     db.categories.toArray(),

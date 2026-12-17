@@ -1,6 +1,8 @@
 import {
   ArrowRight,
+  Cloud,
   CloudAlert,
+  CloudOff,
   Database,
   Download,
   Eye,
@@ -9,6 +11,7 @@ import {
   Mail,
   Moon,
   Package,
+  RefreshCw,
   Settings,
   ShieldCheck,
   Sun,
@@ -23,8 +26,9 @@ import {
   AppTabs,
   type AppTabOption,
 } from '@/components/ui'
+import type { CloudSyncController } from '@/hooks/useCloudSync'
 import type { ActiveTab, AppSettings } from '@/types/seller'
-import { daysUntil } from '@/utils/format'
+import { daysUntil, formatDateTimeVN } from '@/utils/format'
 
 const NAV_OPTIONS: AppTabOption<ActiveTab>[] = [
   { value: 'dashboard', label: 'Tổng quan', icon: <LayoutDashboard /> },
@@ -53,6 +57,7 @@ export function SidebarNav({
   onTabChange,
   settings,
   onOpenBackup,
+  cloudSync,
   alertCount,
   canInstallPwa,
   onInstallPwa,
@@ -61,15 +66,21 @@ export function SidebarNav({
   onTabChange: (tab: ActiveTab) => void
   settings: AppSettings
   onOpenBackup: () => void
+  cloudSync: CloudSyncController
   alertCount: number
   canInstallPwa?: boolean
   onInstallPwa?: () => void
 }) {
   const backupOverdue = (() => {
+    if (cloudSync.configured) return false
     if (!settings.lastBackupAt) return true
     const diff = daysUntil(settings.lastBackupAt.slice(0, 10))
     return diff !== null && Math.abs(diff) >= 7
   })()
+
+  const syncTimeShort = cloudSync.lastSyncedAt
+    ? formatDateTimeVN(cloudSync.lastSyncedAt).split(' ')[0]
+    : null
 
   return (
     <>
@@ -123,19 +134,65 @@ export function SidebarNav({
               <span>Cài ứng dụng (PWA)</span>
             </button>
           )}
-          {backupOverdue && (
+          {cloudSync.configured ? (
             <button
               type="button"
-              onClick={onOpenBackup}
-              className="flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-amber-600 transition hover:bg-amber-500/10 dark:text-amber-400"
+              onClick={() => {
+                if (cloudSync.status === 'conflict') {
+                  onOpenBackup()
+                } else {
+                  void cloudSync.syncNow()
+                }
+              }}
+              title="Bấm để đồng bộ ngay"
+              className={`flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium transition ${
+                cloudSync.status === 'conflict'
+                  ? 'text-amber-600 hover:bg-amber-500/10 dark:text-amber-400'
+                  : cloudSync.status === 'error'
+                    ? 'text-rose-600 hover:bg-rose-500/10 dark:text-rose-400'
+                    : 'text-neutral-700 hover:bg-black/[0.05] dark:text-neutral-200 dark:hover:bg-white/[0.06]'
+              }`}
             >
-              <CloudAlert className="size-4 shrink-0" />
-              <span>Chưa sao lưu JSON</span>
+              {cloudSync.status === 'syncing' ? (
+                <RefreshCw className="size-4 shrink-0 animate-spin text-[#007aff]" />
+              ) : cloudSync.status === 'conflict' ? (
+                <CloudAlert className="size-4 shrink-0" />
+              ) : cloudSync.status === 'offline' ? (
+                <CloudOff className="size-4 shrink-0 text-neutral-400" />
+              ) : cloudSync.status === 'error' ? (
+                <CloudAlert className="size-4 shrink-0" />
+              ) : (
+                <Cloud className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              )}
+              <span className="truncate">
+                {cloudSync.status === 'syncing'
+                  ? 'Đang đồng bộ...'
+                  : cloudSync.status === 'conflict'
+                    ? 'Xung đột Cloud · Xử lý'
+                    : cloudSync.status === 'offline'
+                      ? 'Ngoại tuyến · Chờ mạng'
+                      : cloudSync.status === 'error'
+                        ? 'Lỗi đồng bộ · Thử lại'
+                        : syncTimeShort
+                          ? `Đã đồng bộ · ${syncTimeShort}`
+                          : `Cloud Sync · v${cloudSync.revision}`}
+              </span>
             </button>
+          ) : (
+            backupOverdue && (
+              <button
+                type="button"
+                onClick={onOpenBackup}
+                className="flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-amber-600 transition hover:bg-amber-500/10 dark:text-amber-400"
+              >
+                <CloudAlert className="size-4 shrink-0" />
+                <span>Chưa bật đồng bộ / sao lưu</span>
+              </button>
+            )
           )}
           <div className="flex items-center gap-2 px-2.5 text-[11px] text-neutral-500 dark:text-neutral-400">
             <Database className="size-3.5 shrink-0 opacity-75" />
-            <span>Lưu cục bộ · IndexedDB</span>
+            <span>{cloudSync.configured ? 'Cloudflare KV · E2E AES-256' : 'Lưu cục bộ · IndexedDB'}</span>
           </div>
         </div>
       </aside>

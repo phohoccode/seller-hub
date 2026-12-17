@@ -1,13 +1,23 @@
 import {
+  Check,
   CheckCircle2,
+  Cloud,
+  CloudOff,
+  Copy,
   Download,
   Edit3,
+  Eye,
+  EyeOff,
   FileSpreadsheet,
+  KeyRound,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
   Smartphone,
+  Sparkles,
   Trash2,
+  Unlink,
   Upload,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -39,6 +49,7 @@ import {
   AppSwitch,
   toast,
 } from '@/components/ui'
+import type { CloudSyncController } from '@/hooks/useCloudSync'
 import type {
   AppSettings,
   BackupPayload,
@@ -94,6 +105,7 @@ export function SettingsView({
   onResetClean,
   onResetDemo,
   pwa,
+  cloudSync,
 }: {
   categories: ProductCategory[]
   items: InventoryItem[]
@@ -115,6 +127,7 @@ export function SettingsView({
     isIosSafari: boolean
     promptInstall: () => Promise<boolean>
   }
+  cloudSync: CloudSyncController
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace')
@@ -127,6 +140,22 @@ export function SettingsView({
   const [deleteCatTarget, setDeleteCatTarget] = useState<ProductCategory | null>(null)
   const [confirmDemoOpen, setConfirmDemoOpen] = useState(false)
   const [confirmCleanOpen, setConfirmCleanOpen] = useState(false)
+  const [syncKeyDraft, setSyncKeyDraft] = useState('')
+  const [showSyncKey, setShowSyncKey] = useState(false)
+  const [copiedSyncKey, setCopiedSyncKey] = useState(false)
+  const [confirmDeleteCloudOpen, setConfirmDeleteCloudOpen] = useState(false)
+
+  const handleCopySyncKey = async () => {
+    if (!cloudSync.syncKey) return
+    try {
+      await navigator.clipboard.writeText(cloudSync.syncKey)
+      setCopiedSyncKey(true)
+      toast.success('Đã copy Mã đồng bộ — dán lên thiết bị khác để nối kho.')
+      window.setTimeout(() => setCopiedSyncKey(false), 1800)
+    } catch {
+      toast.error('Không thể truy cập clipboard.')
+    }
+  }
 
   const openNewCat = () => {
     setEditingCatId(null)
@@ -383,7 +412,245 @@ export function SettingsView({
         </div>
       </section>
 
-      {/* Section 3: Local Backup & Data Management */}
+      {/* Section 3: Cloud Sync (End-to-End Encrypted Cloudflare KV) */}
+      <section className="grid grid-cols-1 gap-5 border-t border-black/[0.08] pt-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 dark:border-white/[0.08]">
+        <div>
+          <h2 className="text-[15px] font-semibold text-neutral-900 dark:text-white">
+            Đồng bộ Cloud (E2E)
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+            Tự động đồng bộ Máy tính ↔ Điện thoại qua Cloudflare KV. Toàn bộ dữ liệu được mã hóa AES-256-GCM ngay trên trình duyệt bằng Mã đồng bộ riêng của bạn.
+          </p>
+        </div>
+
+        <div className="divide-y divide-black/[0.07] border-y border-black/[0.07] dark:divide-white/[0.08] dark:border-white/[0.08]">
+          {!cloudSync.configured ? (
+            <div className="flex flex-col gap-3 py-4">
+              <div>
+                <div className="text-sm font-medium text-neutral-900 dark:text-white">
+                  Kết nối hoặc tạo Mã đồng bộ mới
+                </div>
+                <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                  Máy đầu tiên: bấm <b>Tạo mã</b> rồi <b>Kích hoạt</b>. Sang điện thoại hoặc máy khác: dán đúng mã đó và bấm <b>Kích hoạt</b> để tự tải toàn bộ kho về.
+                </p>
+              </div>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault()
+                  const ok = await cloudSync.connectSyncKey(syncKeyDraft)
+                  if (ok) setSyncKeyDraft('')
+                }}
+                className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
+              >
+                <AppInput
+                  surface="page"
+                  value={syncKeyDraft}
+                  onValueChange={setSyncKeyDraft}
+                  placeholder="Nhập mã đồng bộ (tối thiểu 8 ký tự)..."
+                  clearLabel="Xóa"
+                  start={<KeyRound />}
+                  className="w-full font-mono sm:flex-1"
+                />
+                <div className="flex shrink-0 items-center gap-2">
+                  <AppButton
+                    size="md"
+                    type="button"
+                    onClick={() => setSyncKeyDraft(cloudSync.generateNewKey())}
+                    icon={<Sparkles />}
+                    iconPosition="start"
+                  >
+                    Tạo mã
+                  </AppButton>
+                  <AppButton
+                    size="md"
+                    type="submit"
+                    variant="primary"
+                    disabled={cloudSync.status === 'syncing' || syncKeyDraft.trim().length < 8}
+                    icon={<Cloud />}
+                    iconPosition="start"
+                  >
+                    {cloudSync.status === 'syncing' ? 'Đang kết nối...' : 'Kích hoạt'}
+                  </AppButton>
+                </div>
+              </form>
+              {cloudSync.errorMessage && (
+                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {cloudSync.errorMessage}
+                </p>
+              )}
+            </div>
+          ) : (
+            <>
+              {cloudSync.status === 'conflict' && cloudSync.conflict && (
+                <div className="flex flex-col gap-3 bg-amber-500/[0.06] px-3 py-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-amber-800 dark:text-amber-300">
+                    <div className="font-semibold">
+                      Phát hiện lệch phiên bản (Cloud đang ở v{cloudSync.conflict.serverRevision})
+                    </div>
+                    <p className="mt-0.5 opacity-85">
+                      Thiết bị <b>{cloudSync.conflict.serverDeviceLabel}</b> vừa cập nhật lúc{' '}
+                      {formatDateTimeVN(cloudSync.conflict.serverUpdatedAt)}. Chọn bản bạn muốn giữ:
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <AppButton
+                      size="sm"
+                      variant="primary"
+                      onClick={() => void cloudSync.resolveConflict('pull')}
+                    >
+                      Tải bản Cloud về
+                    </AppButton>
+                    <AppButton
+                      size="sm"
+                      onClick={() => void cloudSync.resolveConflict('push')}
+                    >
+                      Ghi đè bản máy này lên Cloud
+                    </AppButton>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-medium text-neutral-900 dark:text-white">
+                      Trạng thái đồng bộ
+                    </span>
+                    <span
+                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        cloudSync.status === 'synced'
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : cloudSync.status === 'syncing'
+                            ? 'bg-[#007aff]/12 text-[#007aff]'
+                            : cloudSync.status === 'conflict'
+                              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                              : cloudSync.status === 'error'
+                                ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                : 'bg-black/[0.06] text-neutral-600 dark:bg-white/[0.1] dark:text-neutral-300'
+                      }`}
+                    >
+                      {cloudSync.status === 'synced'
+                        ? `Đã đồng bộ (v${cloudSync.revision})`
+                        : cloudSync.status === 'syncing'
+                          ? 'Đang đồng bộ...'
+                          : cloudSync.status === 'conflict'
+                            ? 'Cần xử lý xung đột'
+                            : cloudSync.status === 'offline'
+                              ? 'Ngoại tuyến'
+                              : cloudSync.status === 'error'
+                                ? 'Lỗi kết nối'
+                                : `Sẵn sàng (v${cloudSync.revision})`}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                    {cloudSync.lastSyncedAt
+                      ? `Lần cuối: ${formatDateTimeVN(cloudSync.lastSyncedAt)}${cloudSync.lastRemoteDevice ? ` · ${cloudSync.lastRemoteDevice}` : ''}`
+                      : 'Chưa có lần đồng bộ nào'}
+                  </p>
+                  {cloudSync.status === 'error' && cloudSync.errorMessage && (
+                    <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                      {cloudSync.errorMessage}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <AppButton
+                    size="md"
+                    variant="primary"
+                    disabled={cloudSync.status === 'syncing'}
+                    onClick={() => void cloudSync.syncNow()}
+                    icon={
+                      <RefreshCw
+                        className={cloudSync.status === 'syncing' ? 'animate-spin' : ''}
+                      />
+                    }
+                    iconPosition="start"
+                  >
+                    Đồng bộ ngay
+                  </AppButton>
+
+                  <AppMenu>
+                    <AppActionMenuTrigger label="Tùy chọn" />
+                    <AppMenuContent align="end">
+                      <AppMenuItem onSelect={() => void handleCopySyncKey()}>
+                        <AppMenuItemIcon>
+                          <Copy />
+                        </AppMenuItemIcon>
+                        <span>Copy Mã đồng bộ</span>
+                      </AppMenuItem>
+                      <AppMenuItem onSelect={() => cloudSync.disconnectSync()}>
+                        <AppMenuItemIcon>
+                          <Unlink />
+                        </AppMenuItemIcon>
+                        <span>Ngắt đồng bộ trên máy này</span>
+                      </AppMenuItem>
+                      <AppMenuSeparator />
+                      <AppMenuItem
+                        destructive
+                        onSelect={() => setConfirmDeleteCloudOpen(true)}
+                      >
+                        <AppMenuItemIcon>
+                          <CloudOff />
+                        </AppMenuItemIcon>
+                        <span>Xóa bản lưu trên Cloud</span>
+                      </AppMenuItem>
+                    </AppMenuContent>
+                  </AppMenu>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="text-sm font-medium text-neutral-900 dark:text-white">
+                    Mã đồng bộ của bạn
+                  </div>
+                  <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                    Lưu lại mã này để đăng nhập trên điện thoại hoặc máy tính khác
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <code className="rounded-full bg-black/[0.05] px-3 py-1.5 font-mono text-xs font-semibold text-neutral-900 dark:bg-white/[0.08] dark:text-white">
+                    {showSyncKey
+                      ? cloudSync.syncKey
+                      : `${cloudSync.syncKey.slice(0, 5)}••••••••${cloudSync.syncKey.slice(-3)}`}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => setShowSyncKey((v) => !v)}
+                    aria-label={showSyncKey ? 'Ẩn mã đồng bộ' : 'Hiện mã đồng bộ'}
+                    className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-neutral-500 transition hover:bg-black/[0.06] hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/[0.1] dark:hover:text-white"
+                  >
+                    {showSyncKey ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySyncKey()}
+                    aria-label="Copy mã đồng bộ"
+                    className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-neutral-500 transition hover:bg-black/[0.06] hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/[0.1] dark:hover:text-white"
+                  >
+                    {copiedSyncKey ? (
+                      <Check className="size-4 text-emerald-500" />
+                    ) : (
+                      <Copy className="size-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <AppSwitch
+                flat
+                checked={cloudSync.autoSync}
+                onChange={(enabled) => cloudSync.setAutoSync(enabled)}
+                label="Tự động đồng bộ 2 chiều"
+                description="Tự đẩy thay đổi sau 2.5 giây (khi có mạng) và tự kiểm tra bản mới mỗi khi mở app, quay lại tab hoặc mỗi 60 giây"
+              />
+            </>
+          )}
+        </div>
+      </section>
+
+      {/* Section 4: Local Backup & Data Management */}
       <section className="grid grid-cols-1 gap-5 border-t border-black/[0.08] pt-6 pb-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 dark:border-white/[0.08]">
         <div>
           <h2 className="text-[15px] font-semibold text-neutral-900 dark:text-white">
@@ -698,6 +965,17 @@ export function SettingsView({
         onConfirm={async () => {
           await onResetDemo()
           toast.success('Đã nạp lại dữ liệu mẫu.')
+        }}
+      />
+
+      <AppConfirmAlert
+        open={confirmDeleteCloudOpen}
+        onOpenChange={setConfirmDeleteCloudOpen}
+        title="Xóa bản đồng bộ trên Cloudflare?"
+        description="Bản sao mã hóa trên Cloudflare KV sẽ bị xóa vĩnh viễn và thiết bị này sẽ ngắt kết nối Cloud Sync. Dữ liệu hiện tại trên trình duyệt của bạn vẫn được giữ nguyên."
+        confirmLabel="Xóa trên Cloud"
+        onConfirm={async () => {
+          await cloudSync.deleteCloudVault()
         }}
       />
 

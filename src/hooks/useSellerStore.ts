@@ -5,6 +5,7 @@ import {
   db,
   ensureInitialized,
   exportFullBackup,
+  exportSyncSnapshot,
   loadDemoData,
   restoreFullBackup,
 } from '@/db/database'
@@ -145,8 +146,9 @@ export function useSellerStore() {
   const [transactions, setTransactions] = useState<CashTransaction[]>([])
   const [mails, setMails] = useState<MailEntry[]>([])
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
+  const [localMutationSeq, setLocalMutationSeq] = useState(0)
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options?: { markDirty?: boolean }) => {
     const [cats, allItems, allTxs, allMails, st] = await Promise.all([
       db.categories.toArray(),
       db.items.orderBy('createdAt').reverse().toArray(),
@@ -162,6 +164,9 @@ export function useSellerStore() {
       applyHtmlTheme(st.theme)
       setSettings(st)
     }
+    if (options?.markDirty !== false) {
+      setLocalMutationSeq((n) => n + 1)
+    }
   }, [])
 
   useEffect(() => {
@@ -170,7 +175,7 @@ export function useSellerStore() {
       try {
         await ensureInitialized()
         if (active) {
-          await refresh()
+          await refresh({ markDirty: false })
         }
       } finally {
         if (active) setLoading(false)
@@ -193,6 +198,7 @@ export function useSellerStore() {
       applyHtmlTheme(next.theme)
       await db.settings.put(next)
       setSettings(next)
+      setLocalMutationSeq((n) => n + 1)
     },
     [],
   )
@@ -810,9 +816,21 @@ export function useSellerStore() {
 
   const runBackup = useCallback(async () => {
     const payload = await exportFullBackup()
-    await refresh()
+    await refresh({ markDirty: false })
     return payload
   }, [refresh])
+
+  const exportSnapshot = useCallback(async () => {
+    return exportSyncSnapshot()
+  }, [])
+
+  const applyCloudSnapshot = useCallback(
+    async (payload: BackupPayload) => {
+      await restoreFullBackup(payload, 'replace')
+      await refresh({ markDirty: false })
+    },
+    [refresh],
+  )
 
   const importBackup = useCallback(
     async (payload: BackupPayload, mode: 'replace' | 'merge') => {
@@ -1302,6 +1320,7 @@ export function useSellerStore() {
     transactions,
     mails,
     settings,
+    localMutationSeq,
     refresh,
     updateSettings,
     addSingleItem,
@@ -1335,6 +1354,8 @@ export function useSellerStore() {
     cancelUnpaidDirectMail,
     syncEmailsFromInventory,
     runBackup,
+    exportSnapshot,
+    applyCloudSnapshot,
     importBackup,
     resetClean,
     resetDemo,
