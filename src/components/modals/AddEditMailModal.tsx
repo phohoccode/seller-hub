@@ -141,7 +141,7 @@ export function AddEditMailModal({
         <AppDialogHeader>
           <AppDialogTitle>{isEdit ? 'Chỉnh sửa thông tin Mail' : 'Thêm Mail vào kho'}</AppDialogTitle>
           <AppDialogDescription>
-            Lưu trữ mail gốc (chưa sử dụng) để theo dõi bán lẻ hoặc nâng lên Acc Pro / Plus.
+            Lưu trữ mail gốc (chưa sử dụng) để theo dõi bán lẻ hoặc nâng lên tài khoản theo gói.
           </AppDialogDescription>
         </AppDialogHeader>
 

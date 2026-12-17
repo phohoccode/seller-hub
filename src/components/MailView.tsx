@@ -185,7 +185,7 @@ export function MailView({
     () => [
       { value: 'all', label: 'Tất cả phân loại gói' },
       { value: 'unused', label: 'Mail trắng (Chưa lên gói)' },
-      { value: 'upgraded_any', label: 'Tất cả Mail đã lên Acc Pro/Plus' },
+      { value: 'upgraded_any', label: 'Tất cả Mail đã lên gói' },
       ...accountCategories.map((c) => ({
         value: c.id,
         label: `Theo gói: ${c.name}`,
@@ -303,7 +303,7 @@ export function MailView({
             <span className="font-medium text-emerald-600 dark:text-emerald-400">
               {counts.unused} chưa sử dụng
             </span>{' '}
-            · <span className="font-medium text-[#007aff]">{counts.upgradedReady} đã lên Pro (còn kho)</span> ·{' '}
+            · <span className="font-medium text-[#007aff]">{counts.upgradedReady} đã lên gói (còn kho)</span> ·{' '}
             {counts.sold} đã bán
             {counts.unpaid > 0 ? (
               <span className="font-medium text-amber-600 dark:text-amber-400">
@@ -426,7 +426,7 @@ export function MailView({
             options={[
               { value: 'all', label: `Tất cả (${counts.all})` },
               { value: 'unused', label: `Chưa dùng (${counts.unused})` },
-              { value: 'upgraded_ready', label: `Lên Pro (${counts.upgradedReady})` },
+              { value: 'upgraded_ready', label: `Đã lên gói (${counts.upgradedReady})` },
               { value: 'sold', label: `Đã bán (${counts.sold})` },
               { value: 'faulty', label: `Lỗi (${counts.faulty})` },
             ]}
@@ -455,7 +455,7 @@ export function MailView({
                 icon={<Sparkles />}
                 iconPosition="start"
               >
-                Lên Acc Pro ({selectedUnusedMails.length})
+                Lên gói ({selectedUnusedMails.length})
               </AppButton>
             )}
 
@@ -544,7 +544,7 @@ export function MailView({
                   <AppCheckbox checked={allFilteredSelected} onChange={toggleSelectAll} />
                 </th>
                 <th className="py-3 pr-3">Địa chỉ Mail</th>
-                <th className="py-3 pr-3">Trạng thái & Gói Pro</th>
+                <th className="py-3 pr-3">Trạng thái & Gói</th>
                 <th className="py-3 pr-3 text-right">Vốn Mail</th>
                 <th className="py-3 text-right">Thao tác</th>
               </tr>
@@ -674,7 +674,6 @@ export function MailView({
 
                     <td className="py-3 pr-3 align-middle whitespace-nowrap">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={`size-2 shrink-0 rounded-full ${info.dotClass}`} />
                         <span
                           className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${info.badgeClass}`}
                         >
@@ -717,7 +716,7 @@ export function MailView({
                                 className="gap-1.5 px-3 text-[#007aff]"
                               >
                                 <Sparkles />
-                                <span>Lên Pro</span>
+                                <span>Lên gói</span>
                               </AppButtonGroupItem>
                             )}
                             {info.state === 'upgraded_ready' && info.linkedItem && (

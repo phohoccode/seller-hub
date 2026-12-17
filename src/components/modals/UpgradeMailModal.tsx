@@ -120,7 +120,7 @@ export function UpgradeMailModal({
       )
       onOpenChange(false)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Lỗi khi nâng mail lên gói Pro.')
+      toast.error(err instanceof Error ? err.message : 'Lỗi khi nâng mail lên gói.')
     } finally {
       setSubmitting(false)
     }
@@ -136,7 +136,7 @@ export function UpgradeMailModal({
       <AppDialogContent className="md:max-w-xl">
         <AppDialogHeader>
           <AppDialogTitle>
-            Lên Acc Pro / Plus ({targetMails.length} mail)
+            Lên gói tài khoản ({targetMails.length} mail)
           </AppDialogTitle>
           <AppDialogDescription>
             Chuyển mail chưa sử dụng thành tài khoản bán trong Kho hàng & liên kết đồng bộ 2 chiều.
@@ -219,7 +219,7 @@ export function UpgradeMailModal({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <span className="text-xs font-medium opacity-70">Ghi chú Acc Pro mới</span>
+              <span className="text-xs font-medium opacity-70">Ghi chú tài khoản mới</span>
               <AppInput
                 value={note}
                 onValueChange={setNote}
@@ -249,7 +249,7 @@ export function UpgradeMailModal({
               disabled={submitting || !selectedCat || targetMails.length === 0}
               className="px-5"
             >
-              {submitting ? 'Đang xử lý...' : `Lên ${selectedCat?.name ?? 'Acc Pro'}`}
+              {submitting ? 'Đang xử lý...' : `Lên ${selectedCat?.name ?? 'gói'}`}
             </AppButton>
           </AppDialogFooter>
         </form>

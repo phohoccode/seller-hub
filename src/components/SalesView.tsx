@@ -381,7 +381,7 @@ export function SalesView({
                         <span>{category?.name ?? 'Sản phẩm'}</span>
                         {unpaid && (
                           <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                            Chờ TT · Đang check
+                            Chờ TT (Đang check)
                           </span>
                         )}
                         {assignment.status !== 'active' && (

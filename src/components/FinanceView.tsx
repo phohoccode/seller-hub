@@ -1,4 +1,5 @@
 import {
+  CircleDollarSign,
   Download,
   MoreHorizontal,
   Plus,
@@ -6,6 +7,7 @@ import {
   Trash2,
   TrendingDown,
   TrendingUp,
+  Wallet,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
@@ -23,7 +25,6 @@ import {
   AppMenuItemIcon,
   AppMenuSeparator,
   AppMenuTrigger,
-  AppSelect,
   AppTabs,
   RollingCounter,
   toast,
@@ -41,12 +42,6 @@ import {
 
 type PeriodMode = 'day' | 'week' | 'month' | 'all'
 type TypeFilter = 'all' | TransactionType
-
-const TYPE_OPTIONS = [
-  { value: 'all', label: 'Tất cả loại' },
-  { value: 'income', label: 'Chỉ Khoản Thu (+)' },
-  { value: 'expense', label: 'Chỉ Khoản Chi (−)' },
-]
 
 export function FinanceView({
   transactions,
@@ -82,34 +77,38 @@ export function FinanceView({
   const summary = useMemo(() => {
     let income = 0
     let expense = 0
+    let incomeCount = 0
+    let expenseCount = 0
     let salesRevenue = 0
     let salesCogs = 0
-    const byCategory = new Map<string, { income: number; expense: number }>()
 
     for (const tx of periodTxs) {
-      const cur = byCategory.get(tx.category) ?? { income: 0, expense: 0 }
       if (tx.type === 'income') {
         income += tx.amount
-        cur.income += tx.amount
+        incomeCount += 1
         if (tx.category === 'sale') {
           salesRevenue += tx.amount
           salesCogs += tx.cogs ?? 0
         }
       } else {
         expense += tx.amount
-        cur.expense += tx.amount
+        expenseCount += 1
       }
-      byCategory.set(tx.category, cur)
     }
+
+    const grossProfit = salesRevenue - salesCogs
+    const margin = salesRevenue > 0 ? Math.round((grossProfit / salesRevenue) * 100) : 0
 
     return {
       income,
       expense,
+      incomeCount,
+      expenseCount,
       net: income - expense,
       salesRevenue,
       salesCogs,
-      grossProfit: salesRevenue - salesCogs,
-      byCategory: Array.from(byCategory.entries()),
+      grossProfit,
+      margin,
     }
   }, [periodTxs])
 
@@ -126,20 +125,42 @@ export function FinanceView({
     })
   }, [periodTxs, typeFilter, search])
 
+  const periodSubtitle = useMemo(() => {
+    const countLabel = `${periodTxs.length} giao dịch`
+    if (period === 'day') return `${countLabel} · Ngày ${formatDateVN(pickedDate)}`
+    if (period === 'week') {
+      return `${countLabel} · ${formatDateVN(addDaysToDate(pickedDate, -6))} – ${formatDateVN(pickedDate)}`
+    }
+    if (period === 'month') {
+      const [y, m] = pickedDate.split('-')
+      return `${countLabel} · Tháng ${m}/${y}`
+    }
+    return `${countLabel} · Toàn bộ lịch sử`
+  }, [period, pickedDate, periodTxs.length])
+
   return (
-    <div className="flex flex-col gap-7">
-      {/* Header — 40px controls */}
+    <div className="flex flex-col gap-6">
+      {/* Compact Header — Date picker + Actions unified in 1 row */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-[28px] dark:text-white">
             Sổ Thu & Chi
           </h1>
           <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-            Dòng tiền thực thu, thực chi và lãi gộp bán hàng (VNĐ).
+            {periodSubtitle}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {period !== 'all' && (
+            <AppDatePicker
+              surface="page"
+              value={pickedDate}
+              onChange={setPickedDate}
+              label="Mốc ngày thống kê"
+            />
+          )}
+
           <AppMenu>
             <AppActionMenuTrigger label="Thao tác" />
             <AppMenuContent align="end">
@@ -188,172 +209,195 @@ export function FinanceView({
         </div>
       </div>
 
-      {/* Period Controls — exact 40px height match */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <AppTabs
-          aria-label="Kỳ thống kê"
-          value={period}
-          onValueChange={setPeriod}
-          size="md"
-          mobileGrid
-          options={[
-            { value: 'day', label: 'Theo ngày' },
-            { value: 'week', label: '7 ngày' },
-            { value: 'month', label: 'Trong tháng' },
-            { value: 'all', label: 'Tất cả' },
-          ]}
-        />
-
-        {period !== 'all' && (
-          <AppDatePicker surface="page" value={pickedDate} onChange={setPickedDate} label="Mốc ngày thống kê" />
-        )}
-      </div>
-
-      {/* Focal AppCard: Monochrome Period Summary */}
-      <AppCard className="p-5 sm:p-6">
-        <div className="grid grid-cols-1 divide-y divide-black/[0.06] sm:grid-cols-2 sm:gap-y-5 sm:divide-y-0 xl:grid-cols-4 xl:gap-y-0 xl:divide-x dark:divide-white/[0.08]">
-          <div className="pb-4 sm:pr-5 sm:pb-0">
-            <div className="flex items-center gap-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-              <span className="size-1.5 rounded-full bg-emerald-500" />
+      {/* 4 Minimalist Apple KPI Cards — synced with DashboardView */}
+      <section
+        aria-label="Tổng hợp dòng tiền"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        <AppCard className="flex flex-col justify-between gap-2.5 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
               Tổng Thu
-            </div>
-            <div className={`mt-2 whitespace-nowrap text-xl font-semibold text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}>
-              <span className="text-emerald-600 dark:text-emerald-400">+</span>
-              <RollingCounter value={summary.income} locales="vi-VN" /> ₫
-            </div>
+            </span>
+            <span className="flex size-7 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <TrendingUp className="size-3.5" />
+            </span>
           </div>
+          <div className={`whitespace-nowrap text-2xl font-semibold tracking-tight text-neutral-900 dark:text-white ${blurClass}`}>
+            <span className="text-emerald-600 dark:text-emerald-400">+</span>
+            <RollingCounter value={summary.income} locales="vi-VN" /> ₫
+          </div>
+          <span className="text-xs text-neutral-500 dark:text-neutral-400">
+            {summary.incomeCount} khoản thu
+          </span>
+        </AppCard>
 
-          <div className="py-4 sm:py-0 sm:pl-5 xl:px-5">
-            <div className="flex items-center gap-2 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-              <span className="size-1.5 rounded-full bg-rose-500" />
+        <AppCard className="flex flex-col justify-between gap-2.5 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
               Tổng Chi
-            </div>
-            <div className={`mt-2 whitespace-nowrap text-xl font-semibold text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}>
-              <span className="text-rose-500">−</span>
-              <RollingCounter value={summary.expense} locales="vi-VN" /> ₫
-            </div>
+            </span>
+            <span className="flex size-7 items-center justify-center rounded-full bg-rose-500/10 text-rose-500">
+              <TrendingDown className="size-3.5" />
+            </span>
           </div>
-
-          <div className="py-4 sm:pr-5 sm:py-0 xl:px-5">
-            <div className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Dòng tiền ròng</div>
-            <div className={`mt-2 whitespace-nowrap text-xl font-semibold text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}>
-              {summary.net > 0 ? '+' : summary.net < 0 ? '−' : ''}
-              <RollingCounter value={Math.abs(summary.net)} locales="vi-VN" /> ₫
-            </div>
+          <div className={`whitespace-nowrap text-2xl font-semibold tracking-tight text-neutral-900 dark:text-white ${blurClass}`}>
+            <span className="text-rose-500">−</span>
+            <RollingCounter value={summary.expense} locales="vi-VN" /> ₫
           </div>
+          <span className="text-xs text-neutral-500 dark:text-neutral-400">
+            {summary.expenseCount} khoản chi
+          </span>
+        </AppCard>
 
-          <div className="pt-4 sm:pt-0 sm:pl-5">
-            <div className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Lãi gộp bán hàng</div>
-            <div className={`mt-2 whitespace-nowrap text-xl font-semibold text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}>
-              {summary.grossProfit < 0 ? '−' : ''}
-              <RollingCounter value={Math.abs(summary.grossProfit)} locales="vi-VN" /> ₫
-            </div>
-            <div className={`mt-1 whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400 ${blurClass}`}>
-              Vốn: {formatVND(summary.salesCogs)}
-            </div>
+        <AppCard className="flex flex-col justify-between gap-2.5 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+              Dòng tiền ròng
+            </span>
+            <span className="flex size-7 items-center justify-center rounded-full bg-black/[0.05] text-neutral-700 dark:bg-white/[0.08] dark:text-neutral-200">
+              <Wallet className="size-3.5" />
+            </span>
           </div>
-        </div>
-
-        {summary.byCategory.length > 0 && (
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-black/[0.06] pt-4 text-xs dark:border-white/[0.08]">
-            {summary.byCategory.map(([cat, vals]) => (
-              <div key={cat} className="flex items-center gap-1.5">
-                <span className="text-neutral-500 dark:text-neutral-400">
-                  {TX_CATEGORY_LABELS[cat as keyof typeof TX_CATEGORY_LABELS] ?? cat}:
-                </span>
-                {vals.income > 0 && (
-                  <span className={`font-mono font-medium text-neutral-900 dark:text-white ${blurClass}`}>
-                    +{formatVND(vals.income)}
-                  </span>
-                )}
-                {vals.expense > 0 && (
-                  <span className={`font-mono font-medium text-neutral-600 dark:text-neutral-300 ${blurClass}`}>
-                    −{formatVND(vals.expense)}
-                  </span>
-                )}
-              </div>
-            ))}
+          <div className={`whitespace-nowrap text-2xl font-semibold tracking-tight text-neutral-900 dark:text-white ${blurClass}`}>
+            {summary.net > 0 ? '+' : summary.net < 0 ? '−' : ''}
+            <RollingCounter value={Math.abs(summary.net)} locales="vi-VN" /> ₫
           </div>
-        )}
-      </AppCard>
+          <span className="text-xs text-neutral-500 dark:text-neutral-400">
+            {summary.net > 0
+              ? 'Dòng tiền dương'
+              : summary.net < 0
+                ? 'Chi vượt thu'
+                : 'Cân bằng thu chi'}
+          </span>
+        </AppCard>
 
-      {/* Flat Filter & Ledger Table — uniform 40px height */}
+        <AppCard className="flex flex-col justify-between gap-2.5 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">
+              Lãi gộp bán hàng
+            </span>
+            <span className="flex size-7 items-center justify-center rounded-full bg-[#007aff]/10 text-[#007aff]">
+              <CircleDollarSign className="size-3.5" />
+            </span>
+          </div>
+          <div className={`whitespace-nowrap text-2xl font-semibold tracking-tight text-neutral-900 dark:text-white ${blurClass}`}>
+            {summary.grossProfit < 0 ? '−' : ''}
+            <RollingCounter value={Math.abs(summary.grossProfit)} locales="vi-VN" /> ₫
+          </div>
+          <span className={`text-xs text-neutral-500 dark:text-neutral-400 ${blurClass}`}>
+            Vốn {formatVND(summary.salesCogs)}
+            {summary.salesRevenue > 0 ? ` · Biên ${summary.margin}%` : ''}
+          </span>
+        </AppCard>
+      </section>
+
+      {/* Unified Toolbar + Clean 4-Column Flat Ledger Table */}
       <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <AppInput
-            surface="page"
-            value={search}
-            onValueChange={setSearch}
-            placeholder="Tìm nội dung, khách hàng, ghi chú..."
-            clearLabel="Xóa"
-            start={<Search />}
-            className="w-full sm:w-80"
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+          <AppTabs
+            aria-label="Kỳ thống kê"
+            value={period}
+            onValueChange={setPeriod}
+            size="md"
+            mobileGrid
+            options={[
+              { value: 'day', label: 'Theo ngày' },
+              { value: 'week', label: '7 ngày' },
+              { value: 'month', label: 'Trong tháng' },
+              { value: 'all', label: 'Tất cả' },
+            ]}
           />
 
-          <div className="w-full sm:w-52">
-            <AppSelect
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <AppInput
               surface="page"
-              options={TYPE_OPTIONS}
+              value={search}
+              onValueChange={setSearch}
+              placeholder="Tìm nội dung, khách hàng..."
+              clearLabel="Xóa"
+              start={<Search />}
+              className="w-full sm:w-64"
+            />
+
+            <AppTabs
+              aria-label="Lọc theo loại giao dịch"
               value={typeFilter}
-              onValueChange={(v) => v && setTypeFilter(v as TypeFilter)}
+              onValueChange={setTypeFilter}
+              size="md"
+              options={[
+                { value: 'all', label: 'Tất cả' },
+                { value: 'income', label: 'Thu' },
+                { value: 'expense', label: 'Chi' },
+              ]}
             />
           </div>
         </div>
 
         {visibleTxs.length === 0 ? (
           <div className="border-y border-black/[0.07] py-12 text-center text-sm text-neutral-500 dark:border-white/[0.08]">
-            Chưa có giao dịch nào trong khoảng thời gian đã chọn.
+            Chưa có giao dịch nào phù hợp với bộ lọc hiện tại.
           </div>
         ) : (
           <div className="overflow-x-auto border-y border-black/[0.07] dark:border-white/[0.08]">
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-black/[0.06] text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
-                  <th className="py-2.5 pr-4">Ngày</th>
+                  <th className="w-28 py-2.5 pr-4">Thời gian</th>
                   <th className="py-2.5 pr-4">Nội dung</th>
-                  <th className="py-2.5 pr-4">Phân loại</th>
-                  <th className="py-2.5 pr-4 text-right">Số tiền</th>
-                  <th className="w-12 py-2.5" />
+                  <th className="w-44 py-2.5 pr-4">Phân loại</th>
+                  <th className="w-36 py-2.5 pr-3 text-right">Số tiền</th>
+                  <th className="w-10 py-2.5" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
                 {visibleTxs.map((tx) => (
                   <tr
                     key={tx.id}
-                    className="transition-colors hover:bg-[#eceef2] dark:hover:bg-[#141418]"
+                    className="transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
                   >
-                    <td className="py-3 pr-4 whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
-                      <div>{formatDateVN(tx.date)}</div>
-                      <div className="text-[11px] opacity-70">{formatDateTimeVN(tx.timestamp).split(' ')[0]}</div>
-                    </td>
-                    <td className="py-3 pr-4">
-                      <div className="font-medium text-neutral-900 dark:text-white">{tx.title}</div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-neutral-500 dark:text-neutral-400">
-                        {tx.customerName && <span>Khách: {tx.customerName}</span>}
-                        {tx.cogs !== undefined && tx.cogs > 0 && (
-                          <span className={blurClass}>
-                            Vốn {formatVND(tx.cogs)} · Lãi {formatVND(tx.amount - tx.cogs)}
-                          </span>
-                        )}
-                        {tx.note && <span>{tx.note}</span>}
+                    <td className="py-3.5 pr-4 align-middle whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
+                      <div className="font-medium text-neutral-700 dark:text-neutral-300">
+                        {formatDateVN(tx.date)}
+                      </div>
+                      <div className="text-[11px] opacity-75">
+                        {formatDateTimeVN(tx.timestamp).split(' ')[0]}
                       </div>
                     </td>
-                    <td className="py-3 pr-4 whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
-                      {TX_CATEGORY_LABELS[tx.category]}
+                    <td className="py-3.5 pr-4 align-middle">
+                      <div className="font-medium text-neutral-900 dark:text-white">
+                        {tx.title}
+                      </div>
+                      {(tx.customerName || (tx.cogs !== undefined && tx.cogs > 0) || tx.note) && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                          {tx.customerName && <span>Khách: {tx.customerName}</span>}
+                          {tx.cogs !== undefined && tx.cogs > 0 && (
+                            <span className={blurClass}>
+                              Vốn {formatVND(tx.cogs)} · Lãi {formatVND(tx.amount - tx.cogs)}
+                            </span>
+                          )}
+                          {tx.note && <span>{tx.note}</span>}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3.5 pr-4 align-middle whitespace-nowrap">
+                      <span className="inline-flex items-center rounded-full bg-black/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 dark:bg-white/[0.08] dark:text-neutral-300">
+                        {TX_CATEGORY_LABELS[tx.category]}
+                      </span>
                     </td>
                     <td
-                      className={`py-3 pr-4 text-right font-mono text-sm font-semibold whitespace-nowrap text-neutral-900 dark:text-white ${blurClass}`}
+                      className={`py-3.5 pr-3 text-right align-middle font-mono text-sm font-semibold whitespace-nowrap text-neutral-900 dark:text-white ${blurClass}`}
                     >
                       <span className={tx.type === 'income' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}>
                         {tx.type === 'income' ? '+' : '−'}
                       </span>
                       {formatVND(tx.amount)}
                     </td>
-                    <td className="py-3 text-right">
+                    <td className="py-3.5 text-right align-middle">
                       <AppMenu>
                         <AppMenuTrigger
                           aria-label="Tùy chọn giao dịch"
-                          className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-black/[0.08] bg-white text-neutral-700 transition-colors hover:bg-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] dark:border-white/[0.12] dark:bg-zinc-900 dark:text-neutral-200 dark:hover:bg-zinc-800"
+                          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-black/[0.06] hover:text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] dark:text-neutral-500 dark:hover:bg-white/[0.1] dark:hover:text-white"
                         >
                           <MoreHorizontal className="size-4" />
                         </AppMenuTrigger>

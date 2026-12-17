@@ -555,9 +555,6 @@ export function InventoryView({
 
                     <td className="py-3 pr-2.5 align-middle whitespace-nowrap xl:pr-4">
                       <div className="flex items-center gap-1.5 xl:gap-2">
-                        <span
-                          className={`size-2 shrink-0 rounded-full ${hasUnpaid ? 'bg-amber-500' : statusMeta.dotClass}`}
-                        />
                         {activeAssignments.length > 0 ? (
                           <div className="flex flex-wrap items-center gap-1.5">
                             <AppPopover>
@@ -644,7 +641,9 @@ export function InventoryView({
                             )}
                           </div>
                         ) : (
-                          <span className="text-xs font-medium text-neutral-700 dark:text-neutral-300">
+                          <span
+                            className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}
+                          >
                             {statusMeta.label}
                           </span>
                         )}
