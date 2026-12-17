@@ -468,7 +468,7 @@ export function InventoryView({
                             side="bottom"
                             align="start"
                             sideOffset={6}
-                            className="w-80 space-y-2.5"
+                            className="w-[min(25rem,calc(100vw-2rem))] space-y-2.5"
                           >
                             <AppPopoverTitle>
                               {item.kind === 'key' ? 'Chi tiết Mã Key' : 'Thông tin đăng nhập'}
@@ -489,34 +489,34 @@ export function InventoryView({
                                 </div>
                               ) : (
                                 <>
-                                  <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                    <span className="opacity-65">Email</span>
+                                  <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                    <span className="shrink-0 opacity-65">Email</span>
                                     <button
                                       type="button"
                                       onClick={() => copyText(`${item.id}-e`, item.email ?? '', 'Email')}
-                                      className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                      className={`min-w-0 truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
                                     >
                                       {item.email}
                                     </button>
                                   </div>
-                                  <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                    <span className="opacity-65">Mật khẩu</span>
+                                  <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                    <span className="shrink-0 opacity-65">Mật khẩu</span>
                                     <button
                                       type="button"
                                       onClick={() => copyText(`${item.id}-p`, item.password ?? '', 'Mật khẩu')}
-                                      className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                      className={`min-w-0 truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
                                     >
                                       {item.password || '—'}
                                     </button>
                                   </div>
                                   {item.twoFactor && (
                                     <>
-                                      <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                        <span className="opacity-65">2FA</span>
+                                      <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                        <span className="shrink-0 opacity-65">2FA</span>
                                         <button
                                           type="button"
                                           onClick={() => copyText(`${item.id}-2fa`, item.twoFactor!, '2FA')}
-                                          className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                          className={`min-w-0 truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
                                         >
                                           {item.twoFactor}
                                         </button>
@@ -540,6 +540,12 @@ export function InventoryView({
                             </div>
                           </AppPopoverContent>
                         </AppPopover>
+
+                        {item.kind === 'account' && item.twoFactor && (
+                          <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-[#007aff]/10 px-2 text-[10px] font-semibold text-[#007aff]">
+                            2FA
+                          </span>
+                        )}
                       </div>
 
                       <div className="mt-0.5 flex max-w-[190px] flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 xl:max-w-none dark:text-neutral-400">

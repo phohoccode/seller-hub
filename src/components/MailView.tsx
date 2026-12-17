@@ -581,39 +581,44 @@ export function MailView({
                             <Eye className="size-3.5" />
                             <span>Xem</span>
                           </AppPopoverTrigger>
-                          <AppPopoverContent side="bottom" align="start" sideOffset={6} className="w-80 space-y-2.5">
+                          <AppPopoverContent
+                            side="bottom"
+                            align="start"
+                            sideOffset={6}
+                            className="w-[min(25rem,calc(100vw-2rem))] space-y-2.5"
+                          >
                             <AppPopoverTitle>Chi tiết Mail gốc</AppPopoverTitle>
                             <div className="space-y-2 text-xs">
-                              <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                <span className="opacity-65">Email</span>
+                              <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                <span className="shrink-0 opacity-65">Email</span>
                                 <button
                                   type="button"
                                   onClick={() => copyText(`${mail.id}-pe`, mail.email, 'Email')}
-                                  className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                  className={`min-w-0 truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
                                 >
                                   {mail.email}
                                 </button>
                               </div>
-                              <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                <span className="opacity-65">Mật khẩu</span>
+                              <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                <span className="shrink-0 opacity-65">Mật khẩu</span>
                                 <button
                                   type="button"
                                   onClick={() =>
                                     mail.password && copyText(`${mail.id}-pp`, mail.password, 'Mật khẩu')
                                   }
-                                  className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                  className={`min-w-0 truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
                                 >
                                   {mail.password || '—'}
                                 </button>
                               </div>
                               {mail.twoFactor && (
                                 <>
-                                  <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                    <span className="opacity-65">2FA</span>
+                                  <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                    <span className="shrink-0 opacity-65">2FA</span>
                                     <button
                                       type="button"
                                       onClick={() => copyText(`${mail.id}-2fa`, mail.twoFactor!, '2FA')}
-                                      className={`truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                      className={`min-w-0 truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
                                     >
                                       {mail.twoFactor}
                                     </button>
@@ -646,6 +651,12 @@ export function MailView({
                             </div>
                           </AppPopoverContent>
                         </AppPopover>
+
+                        {mail.twoFactor && (
+                          <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-[#007aff]/10 px-2 text-[10px] font-semibold text-[#007aff]">
+                            2FA
+                          </span>
+                        )}
                       </div>
 
                       {(mail.source || mail.faultReason) && (
