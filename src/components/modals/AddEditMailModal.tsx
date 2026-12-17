@@ -6,7 +6,6 @@ import {
   AppDialogBody,
   AppDialogClose,
   AppDialogContent,
-  AppDialogDescription,
   AppDialogFooter,
   AppDialogHeader,
   AppDialogTitle,
@@ -140,9 +139,6 @@ export function AddEditMailModal({
       <AppDialogContent className="md:max-w-xl">
         <AppDialogHeader>
           <AppDialogTitle>{isEdit ? 'Chỉnh sửa thông tin Mail' : 'Thêm Mail vào kho'}</AppDialogTitle>
-          <AppDialogDescription>
-            Lưu trữ mail gốc (chưa sử dụng) để theo dõi bán lẻ hoặc nâng lên tài khoản theo gói.
-          </AppDialogDescription>
         </AppDialogHeader>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -173,7 +169,7 @@ export function AddEditMailModal({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-xs font-medium opacity-70">Mã 2FA / TOTP</span>
+                <span className="text-xs font-medium opacity-70">Mã bí mật 2FA</span>
                 <AppInput
                   value={twoFactor}
                   onValueChange={setTwoFactor}
@@ -219,7 +215,7 @@ export function AddEditMailModal({
                 />
               </div>
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-xs font-medium opacity-70">Nguồn nhập (NCC)</span>
+                <span className="text-xs font-medium opacity-70">Nguồn nhập / Nhà cung cấp</span>
                 <AppInput
                   value={source}
                   onValueChange={setSource}
@@ -235,7 +231,7 @@ export function AddEditMailModal({
               <AppInput
                 value={note}
                 onValueChange={setNote}
-                placeholder="VD: Mail cổ 2022 sạch, chưa ver AI..."
+                placeholder="VD: Mail cổ 2022 sạch, chưa kích hoạt gói AI..."
                 clearLabel="Xóa"
                 className="w-full"
               />

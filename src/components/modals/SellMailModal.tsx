@@ -61,7 +61,7 @@ export function SellMailModal({
       })
       toast.success(
         paymentStatus === 'unpaid'
-          ? `Đã giao mail cho khách check · Chờ TT ${formatVND(parsedPrice)}`
+          ? `Đã giao mail cho khách kiểm tra · Chờ thanh toán ${formatVND(parsedPrice)}`
           : `Đã bán mail lẻ · +${formatVND(parsedPrice)}`,
       )
       onOpenChange(false)
@@ -109,7 +109,7 @@ export function SellMailModal({
                   <span className="font-mono">{formatVND(mail?.costPrice ?? 0)}</span>
                 </div>
                 <div className="flex justify-between font-semibold">
-                  <span>Lãi gộp ước tính</span>
+                  <span>Lãi ước tính</span>
                   <span className="font-mono">{formatVND(estProfit, true)}</span>
                 </div>
               </div>
@@ -148,7 +148,7 @@ export function SellMailModal({
                 stretch
                 options={[
                   { value: 'paid', label: 'Đã thanh toán' },
-                  { value: 'unpaid', label: 'Chờ TT (Khách check)' },
+                  { value: 'unpaid', label: 'Chờ thanh toán (Khách kiểm tra)' },
                 ]}
               />
             </div>
@@ -158,7 +158,7 @@ export function SellMailModal({
               <AppInput
                 value={note}
                 onValueChange={setNote}
-                placeholder="VD: Đã giao mail trắng..."
+                placeholder="VD: Đã giao mail chưa kích hoạt..."
                 clearLabel="Xóa"
                 className="w-full"
               />
@@ -171,7 +171,7 @@ export function SellMailModal({
               {submitting
                 ? 'Đang lưu...'
                 : paymentStatus === 'unpaid'
-                  ? `Giao check · Chờ TT ${formatVND(parsedPrice)}`
+                  ? `Giao kiểm tra · Chờ ${formatVND(parsedPrice)}`
                   : `Bán mail · ${formatVND(parsedPrice)}`}
             </AppButton>
           </AppDialogFooter>

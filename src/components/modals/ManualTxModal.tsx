@@ -6,7 +6,6 @@ import {
   AppDialogBody,
   AppDialogClose,
   AppDialogContent,
-  AppDialogDescription,
   AppDialogFooter,
   AppDialogHeader,
   AppDialogTitle,
@@ -104,9 +103,6 @@ export function ManualTxModal({
       <AppDialogContent className="md:max-w-[34rem]">
         <AppDialogHeader>
           <AppDialogTitle>Ghi Thu / Chi thủ công</AppDialogTitle>
-          <AppDialogDescription>
-            Ghi các khoản ngoài kho như dịch vụ nâng hộ, cọc, quảng cáo, proxy, hoàn tiền...
-          </AppDialogDescription>
         </AppDialogHeader>
 
         <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">

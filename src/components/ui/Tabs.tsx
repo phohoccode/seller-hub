@@ -20,7 +20,6 @@ export function AppTabs<T extends string>({
   orientation = 'horizontal',
   size = 'md',
   stretch = false,
-  mobileGrid = false,
   className = '',
   indicatorClassName = 'bg-white shadow-xs dark:bg-neutral-800',
   ...aria
@@ -32,7 +31,6 @@ export function AppTabs<T extends string>({
   orientation?: 'horizontal' | 'vertical'
   size?: 'sm' | 'md' | 'lg'
   stretch?: boolean
-  mobileGrid?: boolean
   className?: string
   indicatorClassName?: string
 }) {
@@ -42,21 +40,17 @@ export function AppTabs<T extends string>({
       ? 'h-7 px-3 text-xs'
       : size === 'lg'
         ? 'h-9 px-4 text-sm'
-        : mobileGrid
-          ? 'h-8 px-2 text-[13px] sm:px-3.5 sm:text-sm'
-          : 'h-8 px-3.5 text-sm'
-  const containerRadius = vertical ? 'rounded-2xl' : mobileGrid ? 'rounded-2xl sm:rounded-full' : 'rounded-full'
-  const itemRadius = vertical ? 'rounded-xl' : mobileGrid ? 'rounded-xl sm:rounded-full' : 'rounded-full'
+        : 'h-8 px-3.5 text-sm'
+  const containerRadius = vertical ? 'rounded-2xl' : 'rounded-full'
+  const itemRadius = vertical ? 'rounded-xl' : 'rounded-full'
 
   const layoutClass = vertical
     ? 'inline-flex w-full flex-col items-stretch'
-    : mobileGrid
-      ? 'grid w-full grid-cols-2 sm:inline-flex sm:w-auto sm:items-center'
-      : stretch
-        ? 'inline-flex w-full items-center'
-        : 'inline-flex max-w-full items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+    : stretch
+      ? 'inline-flex min-w-full w-max items-center'
+      : 'inline-flex w-max items-center'
 
-  return (
+  const control = (
     <SegmentedControl<T>
       aria-label={aria['aria-label']}
       value={value}
@@ -77,7 +71,16 @@ export function AppTabs<T extends string>({
             value={opt.value}
             disabled={opt.disabled}
             aria-label={opt['aria-label']}
-            className={`relative z-10 inline-flex items-center ${
+            onClick={(e) => {
+              if (!vertical) {
+                e.currentTarget.scrollIntoView({
+                  behavior: 'smooth',
+                  inline: 'nearest',
+                  block: 'nearest',
+                })
+              }
+            }}
+            className={`relative z-10 inline-flex shrink-0 items-center ${
               opt.disabled ? 'cursor-not-allowed opacity-45' : 'cursor-pointer'
             } ${
               vertical ? 'justify-start px-3' : 'justify-center'
@@ -93,5 +96,15 @@ export function AppTabs<T extends string>({
         )
       })}
     </SegmentedControl>
+  )
+
+  if (vertical) return control
+
+  return (
+    <div
+      className={`${stretch ? 'w-full' : 'w-fit max-w-full'} min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+    >
+      {control}
+    </div>
   )
 }

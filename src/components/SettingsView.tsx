@@ -32,7 +32,6 @@ import {
   AppDialogBody,
   AppDialogClose,
   AppDialogContent,
-  AppDialogDescription,
   AppDialogFooter,
   AppDialogHeader,
   AppDialogTitle,
@@ -201,7 +200,7 @@ export function SettingsView({
   const handleBackupDownload = async () => {
     const payload = await onRunBackup()
     downloadBackupJSON(payload)
-    toast.success('Đã tải xuống file sao lưu JSON.')
+    toast.success('Đã tải xuống bản sao lưu.')
   }
 
   const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -214,10 +213,10 @@ export function SettingsView({
       toast.success(
         importMode === 'replace'
           ? `Đã khôi phục ${parsed.items.length} mục kho & ${parsed.transactions.length} giao dịch.`
-          : 'Đã gộp dữ liệu từ bản sao lưu JSON.',
+          : 'Đã gộp dữ liệu từ bản sao lưu.',
       )
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'File JSON không hợp lệ.')
+      toast.error(err instanceof Error ? err.message : 'File sao lưu không hợp lệ.')
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = ''
     }
@@ -230,9 +229,6 @@ export function SettingsView({
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-[28px] dark:text-white">
           Cài đặt
         </h1>
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-          Quản lý danh mục sản phẩm, mẫu tin nhắn giao khách, hiển thị và sao lưu cục bộ.
-        </p>
       </div>
 
       {/* Section 1: Product Categories & Delivery Templates */}
@@ -243,7 +239,7 @@ export function SettingsView({
               Danh mục sản phẩm ({categories.length})
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
-              Cấu hình giá nhập/bán mặc định, hạn bảo hành và mẫu tin 1-click Copy cho từng loại sản phẩm.
+              Giá nhập/bán mặc định, hạn bảo hành và mẫu tin giao khách.
             </p>
           </div>
           <AppButton
@@ -276,7 +272,7 @@ export function SettingsView({
                   </div>
                   <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
                     Nhập <span className="font-mono text-neutral-700 dark:text-neutral-300">{formatVND(cat.defaultCost)}</span> · Bán{' '}
-                    <span className="font-mono text-neutral-700 dark:text-neutral-300">{formatVND(cat.defaultPrice)}</span> · BH{' '}
+                    <span className="font-mono text-neutral-700 dark:text-neutral-300">{formatVND(cat.defaultPrice)}</span> · Bảo hành{' '}
                     {cat.defaultWarrantyDays} ngày · {count} mục trong kho
                   </div>
                 </div>
@@ -284,7 +280,7 @@ export function SettingsView({
                   <AppButtonGroup aria-label={cat.name}>
                     <AppButtonGroupItem onClick={() => openEditCat(cat)} className="gap-1.5 px-3.5">
                       <Edit3 />
-                      <span>Sửa & Mẫu</span>
+                      <span>Sửa & Mẫu tin</span>
                     </AppButtonGroupItem>
                     <AppButtonGroupSeparator />
                     <AppButtonGroupItem
@@ -309,7 +305,7 @@ export function SettingsView({
             Hiển thị & Riêng tư
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
-            Tùy chỉnh giao diện sáng/tối, làm mờ số liệu khi chia sẻ màn hình, ngưỡng báo hết hạn và ứng dụng PWA.
+            Giao diện, chế độ riêng tư và ngưỡng cảnh báo hết hạn.
           </p>
         </div>
 
@@ -318,26 +314,20 @@ export function SettingsView({
             flat
             checked={settings.theme === 'dark'}
             onChange={(isDark) => onUpdateSettings({ theme: isDark ? 'dark' : 'light' })}
-            label="Giao diện Tối (Dark Mode)"
-            description="Tắt để dùng nền sáng trắng ngà chuẩn Apple (#F5F5F7)"
+            label="Giao diện tối"
           />
 
           <AppSwitch
             flat
             checked={settings.privacyMode}
             onChange={(privacyMode) => onUpdateSettings({ privacyMode })}
-            label="Chế độ riêng tư (Privacy Blur)"
-            description="Làm mờ doanh thu, giá vốn, email và mật khẩu; di chuột hoặc nhấn giữ để xem tạm"
+            label="Chế độ riêng tư (Làm mờ số liệu)"
+            description="Di chuột hoặc nhấn giữ để xem tạm số tiền, email, mật khẩu"
           />
 
           <div className="flex flex-col gap-2.5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="text-sm font-medium text-neutral-900 dark:text-white">
-                Tên cửa hàng hiển thị
-              </div>
-              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-                Hiển thị trên thanh bên và tiêu đề ứng dụng
-              </p>
+            <div className="text-sm font-medium text-neutral-900 dark:text-white">
+              Tên cửa hàng hiển thị
             </div>
             <div className="flex w-full items-center gap-2 sm:w-auto">
               <AppInput
@@ -373,42 +363,42 @@ export function SettingsView({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div className="flex items-start gap-2.5">
-              <Smartphone className="mt-0.5 size-4 shrink-0 text-[#007aff]" />
-              <div>
-                <div className="text-sm font-medium text-neutral-900 dark:text-white">
-                  Ứng dụng PWA & Hoạt động Offline
+          {(pwa.isInstalled || pwa.canInstall || pwa.isIosSafari) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div className="flex items-start gap-2.5">
+                <Smartphone className="mt-0.5 size-4 shrink-0 text-[#007aff]" />
+                <div>
+                  <div className="text-sm font-medium text-neutral-900 dark:text-white">
+                    Ứng dụng trên máy
+                  </div>
+                  {pwa.isIosSafari && !pwa.isInstalled && (
+                    <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                      Trên iPhone/iPad: bấm Chia sẻ → Thêm vào Màn hình chính.
+                    </p>
+                  )}
                 </div>
-                <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-                  {pwa.isInstalled
-                    ? 'Đang chạy ở chế độ ứng dụng độc lập (PWA) và lưu toàn bộ dữ liệu offline.'
-                    : pwa.isIosSafari
-                      ? 'Trên iPhone/iPad: bấm Chia sẻ (Share) → Thêm vào Màn hình chính (Add to Home Screen).'
-                      : 'Hỗ trợ cài đặt trực tiếp thành ứng dụng trên điện thoại/máy tính và chạy không cần Internet.'}
-                </p>
               </div>
+              {pwa.isInstalled ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  <CheckCircle2 className="size-3.5" />
+                  Đã cài trên máy
+                </span>
+              ) : pwa.canInstall ? (
+                <AppButton
+                  size="md"
+                  variant="primary"
+                  onClick={async () => {
+                    const accepted = await pwa.promptInstall()
+                    if (accepted) toast.success('Đã cài SellerHub thành công!')
+                  }}
+                  icon={<Download />}
+                  iconPosition="start"
+                >
+                  Cài đặt ứng dụng
+                </AppButton>
+              ) : null}
             </div>
-            {pwa.isInstalled ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                <CheckCircle2 className="size-3.5" />
-                Đã cài đặt PWA
-              </span>
-            ) : pwa.canInstall ? (
-              <AppButton
-                size="md"
-                variant="primary"
-                onClick={async () => {
-                  const accepted = await pwa.promptInstall()
-                  if (accepted) toast.success('Đã cài SellerHub thành công!')
-                }}
-                icon={<Download />}
-                iconPosition="start"
-              >
-                Cài đặt ứng dụng
-              </AppButton>
-            ) : null}
-          </div>
+          )}
         </div>
       </section>
 
@@ -416,10 +406,10 @@ export function SettingsView({
       <section className="grid grid-cols-1 gap-5 border-t border-black/[0.08] pt-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 dark:border-white/[0.08]">
         <div>
           <h2 className="text-[15px] font-semibold text-neutral-900 dark:text-white">
-            Đồng bộ Cloud (E2E)
+            Đồng bộ giữa các thiết bị
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
-            Tự động đồng bộ Máy tính ↔ Điện thoại qua Cloudflare KV. Toàn bộ dữ liệu được mã hóa AES-256-GCM ngay trên trình duyệt bằng Mã đồng bộ riêng của bạn.
+            Đồng bộ dữ liệu giữa máy tính và điện thoại bằng mã riêng.
           </p>
         </div>
 
@@ -485,7 +475,7 @@ export function SettingsView({
                 <div className="flex flex-col gap-3 bg-amber-500/[0.06] px-3 py-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
                   <div className="text-amber-800 dark:text-amber-300">
                     <div className="font-semibold">
-                      Phát hiện lệch phiên bản (Cloud đang ở v{cloudSync.conflict.serverRevision})
+                      Dữ liệu trên máy và bản lưu trên mạng đang khác nhau
                     </div>
                     <p className="mt-0.5 opacity-85">
                       Thiết bị <b>{cloudSync.conflict.serverDeviceLabel}</b> vừa cập nhật lúc{' '}
@@ -498,13 +488,13 @@ export function SettingsView({
                       variant="primary"
                       onClick={() => void cloudSync.resolveConflict('pull')}
                     >
-                      Tải bản Cloud về
+                      Lấy bản trên mạng về
                     </AppButton>
                     <AppButton
                       size="sm"
                       onClick={() => void cloudSync.resolveConflict('push')}
                     >
-                      Ghi đè bản máy này lên Cloud
+                      Giữ bản trên máy này
                     </AppButton>
                   </div>
                 </div>
@@ -530,16 +520,16 @@ export function SettingsView({
                       }`}
                     >
                       {cloudSync.status === 'synced'
-                        ? `Đã đồng bộ (v${cloudSync.revision})`
+                        ? 'Đã đồng bộ'
                         : cloudSync.status === 'syncing'
                           ? 'Đang đồng bộ...'
                           : cloudSync.status === 'conflict'
-                            ? 'Cần xử lý xung đột'
+                            ? 'Cần chọn bản giữ'
                             : cloudSync.status === 'offline'
-                              ? 'Ngoại tuyến'
+                              ? 'Đang mất mạng'
                               : cloudSync.status === 'error'
                                 ? 'Lỗi kết nối'
-                                : `Sẵn sàng (v${cloudSync.revision})`}
+                                : 'Sẵn sàng đồng bộ'}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
@@ -593,7 +583,7 @@ export function SettingsView({
                         <AppMenuItemIcon>
                           <CloudOff />
                         </AppMenuItemIcon>
-                        <span>Xóa bản lưu trên Cloud</span>
+                        <span>Xóa bản lưu trên đám mây</span>
                       </AppMenuItem>
                     </AppMenuContent>
                   </AppMenu>
@@ -643,7 +633,6 @@ export function SettingsView({
                 checked={cloudSync.autoSync}
                 onChange={(enabled) => cloudSync.setAutoSync(enabled)}
                 label="Tự động đồng bộ 2 chiều"
-                description="Tự đẩy thay đổi sau 2.5 giây (khi có mạng) và tự kiểm tra bản mới mỗi khi mở app, quay lại tab hoặc mỗi 60 giây"
               />
             </>
           )}
@@ -657,35 +646,29 @@ export function SettingsView({
             Sao lưu & Dữ liệu
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
-            Dữ liệu lưu cục bộ trên trình duyệt (IndexedDB). Xuất bản sao lưu JSON định kỳ hoặc tải báo cáo CSV.
+            Tải bản sao lưu, xuất CSV hoặc đặt lại dữ liệu.
           </p>
         </div>
 
         <div className="divide-y divide-black/[0.07] border-y border-black/[0.07] dark:divide-white/[0.08] dark:border-white/[0.08]">
           <div className="flex flex-wrap items-center justify-between gap-2 py-4 text-xs text-neutral-500 dark:text-neutral-400">
             <span>
-              Đang lưu:{' '}
               <b className="text-neutral-900 dark:text-white">{categories.length}</b> danh mục ·{' '}
-              <b className="text-neutral-900 dark:text-white">{items.length}</b> mục kho ·{' '}
+              <b className="text-neutral-900 dark:text-white">{items.length}</b> kho ·{' '}
               <b className="text-neutral-900 dark:text-white">{mails.length}</b> mail ·{' '}
-              <b className="text-neutral-900 dark:text-white">{transactions.length}</b> phiếu thu/chi
+              <b className="text-neutral-900 dark:text-white">{transactions.length}</b> giao dịch
             </span>
             <span>
-              Sao lưu gần nhất:{' '}
+              Sao lưu:{' '}
               <b className="text-neutral-900 dark:text-white">
-                {settings.lastBackupAt ? formatDateTimeVN(settings.lastBackupAt) : 'Chưa sao lưu'}
+                {settings.lastBackupAt ? formatDateTimeVN(settings.lastBackupAt) : 'Chưa có'}
               </b>
             </span>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div>
-              <div className="text-sm font-medium text-neutral-900 dark:text-white">
-                Sao lưu & Xuất báo cáo
-              </div>
-              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-                Tải file JSON toàn bộ dữ liệu hoặc xuất CSV / khôi phục / đặt lại kho
-              </p>
+            <div className="text-sm font-medium text-neutral-900 dark:text-white">
+              Sao lưu & Xuất báo cáo
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <AppButton
@@ -695,7 +678,7 @@ export function SettingsView({
                 icon={<Download />}
                 iconPosition="start"
               >
-                Sao lưu JSON
+                Tải bản sao lưu
               </AppButton>
 
               <AppMenu>
@@ -707,12 +690,12 @@ export function SettingsView({
                       <AppMenuItemIcon>
                         <Upload />
                       </AppMenuItemIcon>
-                      <span>Khôi phục từ file JSON</span>
+                      <span>Khôi phục từ file sao lưu</span>
                     </AppMenuItem>
                   </AppMenuGroup>
                   <AppMenuSeparator />
                   <AppMenuGroup>
-                    <AppMenuGroupLabel>Xuất Excel CSV</AppMenuGroupLabel>
+                    <AppMenuGroupLabel>Xuất bảng tính (CSV)</AppMenuGroupLabel>
                     <AppMenuItem
                       onSelect={() => {
                         exportInventoryCSV(items, categories)
@@ -780,13 +763,8 @@ export function SettingsView({
           </div>
 
           <div className="flex flex-col gap-2.5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="text-sm font-medium text-neutral-900 dark:text-white">
-                Chế độ khi khôi phục JSON
-              </div>
-              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-                Chọn ghi đè toàn bộ hoặc gộp thêm khi nhập file sao lưu
-              </p>
+            <div className="text-sm font-medium text-neutral-900 dark:text-white">
+              Cách xử lý khi khôi phục
             </div>
             <div className="w-full sm:w-64">
               <AppSelect
@@ -812,9 +790,6 @@ export function SettingsView({
             <AppDialogTitle>
               {editingCatId ? `Chỉnh sửa: ${catForm.name}` : 'Tạo sản phẩm mới'}
             </AppDialogTitle>
-            <AppDialogDescription>
-              Cấu hình đơn giá mặc định, thời hạn bảo hành và mẫu tin nhắn 1-click Copy giao khách.
-            </AppDialogDescription>
           </AppDialogHeader>
 
           <form onSubmit={handleSaveCat} className="flex min-h-0 flex-1 flex-col">
@@ -885,7 +860,7 @@ export function SettingsView({
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium opacity-70">Báo sắp hết ≤</span>
+                  <span className="text-xs font-medium opacity-70">Báo sắp hết khi còn ≤</span>
                   <AppInput
                     type="number"
                     min={0}
@@ -904,10 +879,14 @@ export function SettingsView({
 
               <div className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium opacity-70">
-                  Mẫu tin giao khách (Biến: <code>{'{{product}}'}</code>, <code>{'{{email}}'}</code>,{' '}
-                  <code>{'{{password}}'}</code>, <code>{'{{twoFactor}}'}</code>, <code>{'{{keyCode}}'}</code>,{' '}
-                  <code>{'{{customerName}}'}</code>, <code>{'{{customerExpiry}}'}</code>)
+                  Mẫu tin nhắn giao khách (tự động điền theo đơn hàng)
                 </span>
+                <p className="text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
+                  Từ khóa tự điền: <code>{'{{product}}'}</code> Tên sản phẩm · <code>{'{{email}}'}</code> Email ·{' '}
+                  <code>{'{{password}}'}</code> Mật khẩu · <code>{'{{twoFactor}}'}</code> Mã 2FA ·{' '}
+                  <code>{'{{keyCode}}'}</code> Mã key · <code>{'{{customerName}}'}</code> Tên khách ·{' '}
+                  <code>{'{{customerExpiry}}'}</code> Hạn bảo hành
+                </p>
                 <textarea
                   rows={5}
                   value={catForm.deliveryTemplate}

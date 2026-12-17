@@ -38,10 +38,10 @@ export function DeliveryCopyModal({
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
-      toast.success('Đã copy tin nhắn giao khách.')
+      toast.success('Đã sao chép tin nhắn giao khách.')
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast.error('Không thể tự động copy, vui lòng bôi đen để copy.')
+      toast.error('Không thể tự động sao chép, vui lòng bôi đen để sao chép.')
     }
   }
 
@@ -61,8 +61,7 @@ export function DeliveryCopyModal({
             className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.03] p-3.5 font-mono text-base leading-relaxed outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-            <span className="text-xs opacity-60">Bạn có thể sửa nhanh trước khi copy gửi khách.</span>
+          <div className="flex justify-end pb-2">
             <AppButton
               size="md"
               variant="primary"
@@ -70,7 +69,7 @@ export function DeliveryCopyModal({
               icon={copied ? <Check /> : <Copy />}
               iconPosition="start"
             >
-              {copied ? 'Đã Copy' : 'Copy gửi khách'}
+              {copied ? 'Đã sao chép' : 'Sao chép gửi khách'}
             </AppButton>
           </div>
         </AppDialogBody>

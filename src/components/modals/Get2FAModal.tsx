@@ -1,4 +1,4 @@
-import { Check, Copy, ShieldCheck } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import {
   AppButton,
@@ -44,7 +44,7 @@ export function Get2FAModal({
 
   const mailOptions = useMemo(
     () => [
-      { value: MANUAL_OPTION_VALUE, label: 'Tự dán Secret Key thủ công' },
+      { value: MANUAL_OPTION_VALUE, label: 'Tự nhập mã bí mật 2FA thủ công' },
       ...mailsWith2FA.map((m) => ({
         value: m.id,
         label: m.email,
@@ -134,9 +134,9 @@ export function Get2FAModal({
               2FA
             </span>
             <div className="min-w-0">
-              <AppDialogTitle>Get2FA</AppDialogTitle>
+              <AppDialogTitle>Lấy mã xác thực 2FA</AppDialogTitle>
               <AppDialogDescription className="mt-0.5">
-                Lấy mã xác thực từ Google Authenticator
+                Tạo mã 6 số dùng thay thế cho Google Authenticator
               </AppDialogDescription>
             </div>
           </div>
@@ -155,7 +155,7 @@ export function Get2FAModal({
           <div className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-neutral-900 dark:text-white">
-                Nhập Secret Key
+                Nhập mã bí mật 2FA
               </span>
               {displayLabel && (
                 <span className="truncate font-mono text-[11px] text-[#007aff]">
@@ -166,14 +166,11 @@ export function Get2FAModal({
             <AppInput
               value={secretInput}
               onValueChange={handleSecretChange}
-              placeholder="Dán Secret Key vào đây (hoặc otpauth://, email|pass|2FA)"
-              clearLabel="Xóa Secret Key"
+              placeholder="Dán mã bí mật 2FA vào đây (hoặc định dạng email|mật khẩu|2FA)"
+              clearLabel="Xóa mã bí mật"
               inputClassName="font-mono"
               className="w-full"
             />
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Mã 2FA tự động hiển thị sau khi dán Secret Key.
-            </p>
           </div>
 
           {/* Code Display Card — clean Apple adaptation of Get2FA */}
@@ -265,11 +262,6 @@ export function Get2FAModal({
                 {copied ? 'Đã sao chép mã' : 'Sao chép mã'}
               </AppButton>
             </div>
-          </div>
-
-          <div className="flex items-center justify-center gap-1.5 pb-1 text-[11px] text-neutral-500 dark:text-neutral-400">
-            <ShieldCheck className="size-3.5 shrink-0 opacity-75" />
-            <span>Xử lý trực tiếp trên trình duyệt — Không lưu dữ liệu nhập tay</span>
           </div>
         </AppDialogBody>
 

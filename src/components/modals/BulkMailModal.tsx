@@ -6,7 +6,6 @@ import {
   AppDialogBody,
   AppDialogClose,
   AppDialogContent,
-  AppDialogDescription,
   AppDialogFooter,
   AppDialogHeader,
   AppDialogTitle,
@@ -136,16 +135,13 @@ export function BulkMailModal({
       <AppDialogContent className="md:max-w-2xl">
         <AppDialogHeader>
           <AppDialogTitle>Nhập lô Mail hàng loạt</AppDialogTitle>
-          <AppDialogDescription>
-            Hỗ trợ danh sách email trơn hoặc định dạng đầy đủ email|pass|2fa|mail_khoi_phuc.
-          </AppDialogDescription>
         </AppDialogHeader>
 
         <form onSubmit={handleConfirm} className="flex min-h-0 flex-1 flex-col">
           <AppDialogBody className="space-y-3.5">
             <div className="flex flex-col gap-1.5">
               <span className="text-xs font-medium opacity-70">
-                Định dạng mỗi dòng: email|pass|2fa|recovery hoặc chỉ dán email (ngăn cách | : ; Tab)
+                Định dạng mỗi dòng: email|mật khẩu|mã 2FA|mail khôi phục hoặc chỉ dán email (ngăn cách | : ; Tab)
               </span>
               <textarea
                 rows={5}
@@ -215,7 +211,7 @@ export function BulkMailModal({
                 <AppInput
                   value={source}
                   onValueChange={setSource}
-                  placeholder="NCC Mail..."
+                  placeholder="Nhà cung cấp Mail..."
                   clearLabel="Xóa"
                   className="w-full"
                 />

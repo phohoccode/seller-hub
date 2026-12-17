@@ -7,7 +7,6 @@ import {
   AppDialogBody,
   AppDialogClose,
   AppDialogContent,
-  AppDialogDescription,
   AppDialogFooter,
   AppDialogHeader,
   AppDialogTitle,
@@ -161,9 +160,6 @@ export function BulkImportModal({
       <AppDialogContent className="md:max-w-2xl">
         <AppDialogHeader>
           <AppDialogTitle>Nhập kho hàng loạt</AppDialogTitle>
-          <AppDialogDescription>
-            Dán danh sách mỗi dòng 1 mục — tự động tách trường và phát hiện trùng lặp.
-          </AppDialogDescription>
         </AppDialogHeader>
 
         <form onSubmit={handleConfirm} className="flex min-h-0 flex-1 flex-col">
@@ -178,7 +174,7 @@ export function BulkImportModal({
           <div className="flex flex-col gap-1.5">
             <span className="text-xs font-medium opacity-70">
               {isAccount
-                ? 'Định dạng: email|pass|2fa|mail_khoi_phuc (ngăn cách | : ; Tab)'
+                ? 'Định dạng: email|mật khẩu|mã 2FA|mail khôi phục (ngăn cách | : ; Tab)'
                 : 'Định dạng: MÃ_KEY hoặc MÃ_KEY|Tên gói|Ghi chú (mỗi dòng 1 key)'}
             </span>
             <textarea
@@ -244,12 +240,12 @@ export function BulkImportModal({
               />
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-xs font-medium opacity-70">Hạn gốc</span>
+              <span className="text-xs font-medium opacity-70">Hạn dùng trong kho</span>
               <AppDatePicker
                 surface="dialog"
                 value={originExpiry}
                 onChange={setOriginExpiry}
-                label="Chọn hạn gốc"
+                label="Chọn hạn dùng trong kho"
                 className="w-full justify-start"
               />
             </div>
@@ -258,7 +254,7 @@ export function BulkImportModal({
               <AppInput
                 value={source}
                 onValueChange={setSource}
-                placeholder="NCC..."
+                placeholder="Nhà cung cấp..."
                 clearLabel="Xóa"
                 className="w-full"
               />

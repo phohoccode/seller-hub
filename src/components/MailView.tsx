@@ -184,7 +184,7 @@ export function MailView({
   const planOptions = useMemo(
     () => [
       { value: 'all', label: 'Tất cả phân loại gói' },
-      { value: 'unused', label: 'Mail trắng (Chưa lên gói)' },
+      { value: 'unused', label: 'Mail chưa sử dụng (Chưa lên gói)' },
       { value: 'upgraded_any', label: 'Tất cả Mail đã lên gói' },
       ...accountCategories.map((c) => ({
         value: c.id,
@@ -269,10 +269,10 @@ export function MailView({
     try {
       await navigator.clipboard.writeText(value)
       setCopiedKey(key)
-      toast.success(`Đã copy ${label}.`)
+      toast.success(`Đã sao chép ${label}.`)
       setTimeout(() => setCopiedKey(null), 1500)
     } catch {
-      toast.error('Không thể tự động copy.')
+      toast.error('Không thể tự động sao chép.')
     }
   }
 
@@ -299,19 +299,7 @@ export function MailView({
             Kho Mail
           </h1>
           <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-            {counts.all} mail ·{' '}
-            <span className="font-medium text-emerald-600 dark:text-emerald-400">
-              {counts.unused} chưa sử dụng
-            </span>{' '}
-            · <span className="font-medium text-[#007aff]">{counts.upgradedReady} đã lên gói (còn kho)</span> ·{' '}
-            {counts.sold} đã bán
-            {counts.unpaid > 0 ? (
-              <span className="font-medium text-amber-600 dark:text-amber-400">
-                {' '}
-                (có {counts.unpaid} chờ TT)
-              </span>
-            ) : null}
-            {counts.faulty > 0 ? ` · ${counts.faulty} lỗi` : ''}
+            {counts.all} mail
           </p>
         </div>
 
@@ -325,13 +313,13 @@ export function MailView({
                   <AppMenuItemIcon>
                     <KeyRound />
                   </AppMenuItemIcon>
-                  <span>Get 2FA (TOTP 6 số)</span>
+                  <span>Lấy mã 2FA (6 số)</span>
                 </AppMenuItem>
                 <AppMenuItem onSelect={onOpenCheck}>
                   <AppMenuItemIcon>
                     <SearchCheck />
                   </AppMenuItemIcon>
-                  <span>Check nhanh danh sách Mail</span>
+                  <span>Kiểm tra nhanh danh sách Mail</span>
                 </AppMenuItem>
               </AppMenuGroup>
               <AppMenuSeparator />
@@ -356,7 +344,7 @@ export function MailView({
                   <AppMenuItemIcon>
                     <Download />
                   </AppMenuItemIcon>
-                  <span>Xuất CSV Kho Mail</span>
+                  <span>Xuất bảng tính (CSV)</span>
                 </AppMenuItem>
               </AppMenuGroup>
             </AppMenuContent>
@@ -378,7 +366,7 @@ export function MailView({
       {unsyncedAccountCount > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#007aff]/20 bg-[#007aff]/[0.04] px-3 py-2.5 text-xs dark:border-[#007aff]/25 dark:bg-[#007aff]/[0.07]">
           <span className="text-neutral-700 dark:text-neutral-200">
-            Phát hiện <b>{unsyncedAccountCount}</b> tài khoản bên Kho hàng chưa có bản ghi đối chiếu trong Kho Mail.
+            Phát hiện <b>{unsyncedAccountCount}</b> tài khoản bên Kho hàng chưa được lưu trong Kho Mail.
           </span>
           <AppButton
             size="sm"
@@ -394,7 +382,7 @@ export function MailView({
       )}
 
       {/* Search & Filters */}
-      <div className="flex flex-col gap-3">
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <AppInput
             surface="page"
@@ -416,13 +404,12 @@ export function MailView({
           </div>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <AppTabs
             aria-label="Lọc trạng thái Kho Mail"
             value={statusFilter}
             onValueChange={setStatusFilter}
             size="md"
-            mobileGrid
             options={[
               { value: 'all', label: `Tất cả (${counts.all})` },
               { value: 'unused', label: `Chưa dùng (${counts.unused})` },
@@ -477,7 +464,7 @@ export function MailView({
                     <AppMenuItemIcon>
                       <Download />
                     </AppMenuItemIcon>
-                    <span>Xuất CSV ({selectedEntries.length} mail)</span>
+                    <span>Xuất bảng tính ({selectedEntries.length} mail)</span>
                   </AppMenuItem>
                   <AppMenuItem
                     onSelect={async () => {
@@ -545,7 +532,7 @@ export function MailView({
                 </th>
                 <th className="py-3 pr-3">Địa chỉ Mail</th>
                 <th className="py-3 pr-3">Trạng thái & Gói</th>
-                <th className="py-3 pr-3 text-right">Vốn Mail</th>
+                <th className="py-3 pr-3 text-right">Vốn</th>
                 <th className="py-3 text-right">Thao tác</th>
               </tr>
             </thead>
@@ -608,7 +595,7 @@ export function MailView({
                                 </button>
                               </div>
                               <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                <span className="opacity-65">Pass</span>
+                                <span className="opacity-65">Mật khẩu</span>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -644,66 +631,72 @@ export function MailView({
                                   <span className="truncate font-mono">{mail.recoveryEmail}</span>
                                 </div>
                               )}
-                              {mail.note && <p className="pt-1 opacity-70">Ghi chú: {mail.note}</p>}
+                              <div className="space-y-1 border-t border-black/[0.06] pt-2 text-[11px] opacity-75 dark:border-white/[0.08]">
+                                <div>
+                                  Loại: {MAIL_PROVIDER_LABELS[mail.provider]}
+                                  {mail.upgradedAt ? ` · Lên gói ${formatDateVN(mail.upgradedAt)}` : ''}
+                                </div>
+                                {mail.upgradeCost !== undefined && mail.upgradeCost > 0 && (
+                                  <div className={`font-mono ${blurClass}`}>
+                                    Vốn mail {formatVND(mail.costPrice)} + Phí nâng {formatVND(mail.upgradeCost)}
+                                  </div>
+                                )}
+                                {mail.note && <div>Ghi chú: {mail.note}</div>}
+                              </div>
                             </div>
                           </AppPopoverContent>
                         </AppPopover>
-
-                        {mail.twoFactor && (
-                          <button
-                            type="button"
-                            onClick={() => onOpenGet2FA(mail.twoFactor, mail.email)}
-                            title="Lấy mã 2FA (6 số)"
-                            className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-[#007aff]/25 bg-[#007aff]/[0.08] px-2.5 text-xs font-semibold text-[#007aff] transition-colors hover:bg-[#007aff]/15 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff]"
-                          >
-                            <KeyRound className="size-3.5" />
-                            <span>2FA</span>
-                          </button>
-                        )}
                       </div>
 
-                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 dark:text-neutral-400">
-                        <span>{MAIL_PROVIDER_LABELS[mail.provider]}</span>
-                        {mail.source && <span>· {mail.source}</span>}
-                        {mail.upgradedAt && <span>· Lên gói {formatDateVN(mail.upgradedAt)}</span>}
-                        {mail.faultReason && (
-                          <span className="font-medium text-rose-500">· {mail.faultReason}</span>
-                        )}
-                      </div>
-                    </td>
-
-                    <td className="py-3 pr-3 align-middle whitespace-nowrap">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${info.badgeClass}`}
-                        >
-                          {info.statusLabel}
-                        </span>
-                        {info.linkedCategory && (
-                          <span className="inline-flex shrink-0 items-center whitespace-nowrap rounded-full bg-black/[0.06] px-2 py-0.5 text-[11px] font-medium text-neutral-800 dark:bg-white/[0.1] dark:text-neutral-200">
-                            {info.linkedCategory.name}
-                          </span>
-                        )}
-                      </div>
-                      {info.customerName && (
-                        <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                          Khách: <span className="font-medium text-neutral-800 dark:text-neutral-200">{info.customerName}</span>
-                          {info.soldPrice !== undefined && (
-                            <span className={`font-mono ${blurClass}`}> · {formatVND(info.soldPrice)}</span>
+                      {(mail.source || mail.faultReason) && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                          {mail.source && <span>{mail.source}</span>}
+                          {mail.faultReason && (
+                            <span className="font-medium text-rose-500">
+                              {mail.source ? '· ' : ''}
+                              {mail.faultReason}
+                            </span>
                           )}
                         </div>
                       )}
                     </td>
 
-                    <td className={`py-3 pr-3 text-right align-middle font-mono text-xs whitespace-nowrap ${blurClass}`}>
-                      <div className="font-medium text-neutral-900 dark:text-white">
-                        {formatVND(mail.costPrice)}
-                      </div>
-                      {mail.upgradeCost !== undefined && mail.upgradeCost > 0 && (
-                        <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                          +{formatVND(mail.upgradeCost)} nâng
+                    <td className="py-3 pr-3 align-middle whitespace-nowrap">
+                      <span
+                        className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${info.badgeClass}`}
+                      >
+                        {info.statusLabel}
+                      </span>
+                      {(info.linkedCategory || info.customerName || info.state === 'sold_direct' || info.state === 'unpaid_direct') && (
+                        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-600 dark:text-neutral-300">
+                          <span className="font-medium text-neutral-800 dark:text-neutral-200">
+                            {info.linkedCategory?.name ?? 'Mail lẻ'}
+                          </span>
+                          {info.customerName && (
+                            <span className="text-neutral-500 dark:text-neutral-400">
+                              · {info.customerName}
+                            </span>
+                          )}
+                          {info.soldPrice !== undefined && (
+                            <span className={`font-mono text-neutral-500 dark:text-neutral-400 ${blurClass}`}>
+                              · {formatVND(info.soldPrice)}
+                            </span>
+                          )}
                         </div>
                       )}
+                    </td>
+
+                    <td
+                      title={
+                        mail.upgradeCost !== undefined && mail.upgradeCost > 0
+                          ? `Vốn mail ${formatVND(mail.costPrice)} + Phí nâng ${formatVND(mail.upgradeCost)}`
+                          : undefined
+                      }
+                      className={`py-3 pr-3 text-right align-middle font-mono text-xs whitespace-nowrap ${blurClass}`}
+                    >
+                      <div className="font-medium text-neutral-900 dark:text-white">
+                        {formatVND(mail.costPrice + (mail.upgradeCost ?? 0))}
+                      </div>
                     </td>
 
                     <td className="py-3 text-right align-middle whitespace-nowrap">
@@ -725,7 +718,7 @@ export function MailView({
                                 className="gap-1.5 px-3 text-[#007aff]"
                               >
                                 <Receipt />
-                                <span>Bán Acc</span>
+                                <span>Bán tài khoản</span>
                               </AppButtonGroupItem>
                             )}
                             {info.state === 'unpaid_upgraded' && info.linkedItem && info.activeAssignment && (
@@ -736,13 +729,13 @@ export function MailView({
                                     info.activeAssignment!.id,
                                   )
                                   toast.success(
-                                    `Đã xác nhận Đã TT · +${formatVND(info.activeAssignment!.soldPrice)}`,
+                                    `Đã xác nhận thu tiền · +${formatVND(info.activeAssignment!.soldPrice)}`,
                                   )
                                 }}
                                 className="gap-1.5 px-3 text-emerald-600 dark:text-emerald-400"
                               >
                                 <Check />
-                                <span>Đã TT</span>
+                                <span>Đã thu tiền</span>
                               </AppButtonGroupItem>
                             )}
                             {info.state === 'unpaid_direct' && (
@@ -750,13 +743,13 @@ export function MailView({
                                 onClick={async () => {
                                   await onConfirmDirectPayment(mail.id)
                                   toast.success(
-                                    `Đã thu ${formatVND(mail.directSoldPrice ?? 0)} vào Tổng Thu.`,
+                                    `Đã thu ${formatVND(mail.directSoldPrice ?? 0)} vào Doanh thu hôm nay.`,
                                   )
                                 }}
                                 className="gap-1.5 px-3 text-emerald-600 dark:text-emerald-400"
                               >
                                 <Check />
-                                <span>Đã TT</span>
+                                <span>Đã thu tiền</span>
                               </AppButtonGroupItem>
                             )}
                             {(info.state === 'sold_upgraded' || info.state === 'sold_direct') && (
@@ -810,13 +803,13 @@ export function MailView({
                                       info.linkedItem!.id,
                                       info.activeAssignment!.id,
                                     )
-                                    toast.success('Đã thu hồi Acc về trạng thái Sẵn sàng.')
+                                    toast.success('Đã thu hồi tài khoản về trạng thái Sẵn sàng.')
                                   }}
                                 >
                                   <AppMenuItemIcon>
                                     <RotateCcw />
                                   </AppMenuItemIcon>
-                                  <span>Thu hồi Acc về kho</span>
+                                  <span>Thu hồi tài khoản về kho</span>
                                 </AppMenuItem>
                                 <AppMenuSeparator />
                               </>
@@ -837,18 +830,12 @@ export function MailView({
                                 <AppMenuSeparator />
                               </>
                             )}
-                            <AppMenuItem onSelect={() => onEditMail(mail)}>
-                              <AppMenuItemIcon>
-                                <Edit3 />
-                              </AppMenuItemIcon>
-                              <span>Chỉnh sửa thông tin</span>
-                            </AppMenuItem>
-                            {mail.twoFactor && (
-                              <AppMenuItem onSelect={() => onOpenGet2FA(mail.twoFactor, mail.email)}>
+                            {info.state !== 'sold_upgraded' && info.state !== 'sold_direct' && (
+                              <AppMenuItem onSelect={() => onEditMail(mail)}>
                                 <AppMenuItemIcon>
-                                  <KeyRound />
+                                  <Edit3 />
                                 </AppMenuItemIcon>
-                                <span>Lấy mã 2FA (6 số)</span>
+                                <span>Chỉnh sửa thông tin</span>
                               </AppMenuItem>
                             )}
                             {info.state !== 'faulty' && (

@@ -30,7 +30,7 @@ export function LiveTotpRow({
   if (error || !data) {
     return (
       <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.06] px-3 py-2 text-[11px] text-rose-600 dark:text-rose-400">
-        {error || 'Secret 2FA chưa đúng chuẩn Base32.'}
+        {error || 'Mã bí mật 2FA chưa đúng định dạng (chỉ gồm A–Z và 2–7).'}
       </div>
     )
   }
@@ -65,14 +65,14 @@ export function LiveTotpRow({
             className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-[#007aff] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#006be0] active:scale-[0.98]"
           >
             {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-            <span>{copied ? 'Đã copy' : 'Copy'}</span>
+            <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
           </button>
           {onOpenFull && (
             <button
               type="button"
               onClick={onOpenFull}
-              title="Mở hộp thoại Get2FA"
-              aria-label="Mở hộp thoại Get2FA"
+              title="Mở công cụ Lấy mã 2FA"
+              aria-label="Mở công cụ Lấy mã 2FA"
               className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/80 text-neutral-600 transition hover:bg-white hover:text-neutral-900 dark:border-white/12 dark:bg-zinc-900/80 dark:text-neutral-300 dark:hover:bg-zinc-800 dark:hover:text-white"
             >
               <Maximize2 className="size-3.5" />

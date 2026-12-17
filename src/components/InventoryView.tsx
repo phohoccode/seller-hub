@@ -4,7 +4,6 @@ import {
   Download,
   Edit3,
   Eye,
-  KeyRound,
   Layers,
   MoreHorizontal,
   Plus,
@@ -67,7 +66,7 @@ const STATUS_OPTIONS = [
   { value: 'sold', label: 'Đã bán / Đang dùng' },
   { value: 'unpaid', label: 'Chờ thanh toán' },
   { value: 'expiring', label: 'Sắp hết hạn' },
-  { value: 'faulty', label: 'Lỗi / Die' },
+  { value: 'faulty', label: 'Bị lỗi / Hỏng' },
 ]
 
 export function InventoryView({
@@ -192,10 +191,10 @@ export function InventoryView({
     try {
       await navigator.clipboard.writeText(value)
       setCopiedKey(key)
-      toast.success(`Đã copy ${label}.`)
+      toast.success(`Đã sao chép ${label}.`)
       setTimeout(() => setCopiedKey(null), 1500)
     } catch {
-      toast.error('Không thể tự động copy.')
+      toast.error('Không thể tự động sao chép.')
     }
   }
 
@@ -236,9 +235,9 @@ export function InventoryView({
             {stats.total} mục · <span className="font-medium text-neutral-900 dark:text-white">{stats.readySlots} sẵn sàng</span> ·{' '}
             {stats.soldSlots} đang dùng
             {stats.unpaidSlots > 0 ? (
-              <span className="font-medium text-amber-600 dark:text-amber-400"> · {stats.unpaidSlots} chờ TT</span>
+              <span className="font-medium text-amber-600 dark:text-amber-400"> · {stats.unpaidSlots} chờ thanh toán</span>
             ) : null}
-            {stats.faulty > 0 ? ` · ${stats.faulty} lỗi` : ''}
+            {stats.faulty > 0 ? ` · ${stats.faulty} bị lỗi` : ''}
           </p>
         </div>
 
@@ -265,7 +264,7 @@ export function InventoryView({
                   <AppMenuItemIcon>
                     <Download />
                   </AppMenuItemIcon>
-                  <span>Xuất CSV Kho hàng</span>
+                  <span>Xuất bảng tính (CSV)</span>
                 </AppMenuItem>
               </AppMenuGroup>
             </AppMenuContent>
@@ -336,7 +335,7 @@ export function InventoryView({
                     <AppMenuItemIcon>
                       <Download />
                     </AppMenuItemIcon>
-                    <span>Xuất CSV ({selectedArray.length} mục)</span>
+                    <span>Xuất bảng tính ({selectedArray.length} mục)</span>
                   </AppMenuItem>
                   <AppMenuItem
                     onSelect={async () => {
@@ -404,7 +403,7 @@ export function InventoryView({
                 <th className="py-3 pr-2.5 xl:pr-4">
                   Trạng thái<span className="hidden xl:inline"> & Khách</span>
                 </th>
-                <th className="py-3 pr-2.5 xl:pr-4">Hạn gốc</th>
+                <th className="py-3 pr-2.5 xl:pr-4">Hạn dùng trong kho</th>
                 <th className="py-3 pr-2.5 text-right xl:pr-4">Giá nhập</th>
                 <th className="py-3 text-right">Thao tác</th>
               </tr>
@@ -450,7 +449,7 @@ export function InventoryView({
                               item.kind === 'key' ? 'Mã Key' : 'Email',
                             )
                           }
-                          title="Copy nhanh"
+                          title="Sao chép nhanh"
                           className="cursor-pointer rounded p-1 text-neutral-400 transition hover:text-neutral-900 dark:hover:text-white"
                         >
                           {copiedKey === `${item.id}-id` ? (
@@ -501,7 +500,7 @@ export function InventoryView({
                                     </button>
                                   </div>
                                   <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                    <span className="opacity-65">Pass</span>
+                                    <span className="opacity-65">Mật khẩu</span>
                                     <button
                                       type="button"
                                       onClick={() => copyText(`${item.id}-p`, item.password ?? '', 'Mật khẩu')}
@@ -590,9 +589,9 @@ export function InventoryView({
                                                 {asg.customerName}
                                               </span>
                                               {unpaid && (
-                                                <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                                                  Chờ TT
-                                                </span>
+                                                  <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                                    Chờ thanh toán
+                                                  </span>
                                               )}
                                             </div>
                                             {asg.customerContact && (
@@ -610,7 +609,7 @@ export function InventoryView({
                                               type="button"
                                               onClick={async () => {
                                                 await onCancelUnpaid(item.id, asg.id)
-                                                toast.success('Đã thu hồi acc về trạng thái Sẵn sàng.')
+                                                toast.success('Đã thu hồi tài khoản về trạng thái Sẵn sàng.')
                                               }}
                                               className="cursor-pointer rounded-full border border-black/10 px-2.5 py-1 text-[11px] font-medium text-neutral-600 transition hover:bg-black/[0.05] dark:border-white/15 dark:text-neutral-300 dark:hover:bg-white/[0.08]"
                                             >
@@ -620,11 +619,11 @@ export function InventoryView({
                                               type="button"
                                               onClick={async () => {
                                                 await onConfirmPayment(item.id, asg.id)
-                                                toast.success(`Đã thu ${formatVND(asg.soldPrice)} vào Tổng Thu hôm nay.`)
+                                                toast.success(`Đã thu ${formatVND(asg.soldPrice)} vào Doanh thu hôm nay.`)
                                               }}
                                               className="cursor-pointer rounded-full bg-[#007aff] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#0071eb]"
                                             >
-                                              Đã TT ({formatVND(asg.soldPrice)})
+                                              Đã thu ({formatVND(asg.soldPrice)})
                                             </button>
                                           </div>
                                         )}
@@ -636,7 +635,7 @@ export function InventoryView({
                             </AppPopover>
                             {hasUnpaid && (
                               <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                                Chờ TT
+                                Chờ thanh toán
                               </span>
                             )}
                           </div>
@@ -695,7 +694,7 @@ export function InventoryView({
                                 className="gap-1 px-2.5 xl:gap-1.5 xl:px-3.5"
                               >
                                 <Send />
-                                <span>Copy</span>
+                                <span>Copy tin giao</span>
                               </AppButtonGroupItem>
                             )}
                             <AppButtonGroupSeparator />
@@ -721,47 +720,29 @@ export function InventoryView({
                                   <AppMenuItemIcon>
                                     <Check />
                                   </AppMenuItemIcon>
-                                  <span>Xác nhận Đã TT ({formatVND(unpaidAssignments[0].soldPrice)})</span>
+                                  <span>Xác nhận đã thu ({formatVND(unpaidAssignments[0].soldPrice)})</span>
                                 </AppMenuItem>
                                 <AppMenuItem
                                   onSelect={async () => {
                                     const target = unpaidAssignments[0]
                                     await onCancelUnpaid(item.id, target.id)
-                                    toast.success('Đã thu hồi acc về trạng thái Sẵn sàng.')
+                                    toast.success('Đã thu hồi tài khoản về trạng thái Sẵn sàng.')
                                   }}
                                 >
                                   <AppMenuItemIcon>
                                     <RotateCcw />
                                   </AppMenuItemIcon>
-                                  <span>Thu hồi acc về kho</span>
+                                  <span>Thu hồi tài khoản về kho</span>
                                 </AppMenuItem>
                                 <AppMenuSeparator />
                               </>
                             )}
-                            <AppMenuItem onSelect={() => handleOpenDelivery(item)}>
-                              <AppMenuItemIcon>
-                                <Send />
-                              </AppMenuItemIcon>
-                              <span>Copy tin nhắn giao khách</span>
-                            </AppMenuItem>
-                            {item.kind === 'account' && item.password && (
-                              <AppMenuItem
-                                onSelect={() => copyText(`${item.id}-mp`, item.password!, 'Mật khẩu')}
-                              >
+                            {remaining > 0 && (
+                              <AppMenuItem onSelect={() => handleOpenDelivery(item)}>
                                 <AppMenuItemIcon>
-                                  <KeyRound />
+                                  <Send />
                                 </AppMenuItemIcon>
-                                <span>Copy mật khẩu</span>
-                              </AppMenuItem>
-                            )}
-                            {item.kind === 'account' && item.twoFactor && (
-                              <AppMenuItem
-                                onSelect={() => onOpenGet2FA(item.twoFactor, item.email)}
-                              >
-                                <AppMenuItemIcon>
-                                  <KeyRound />
-                                </AppMenuItemIcon>
-                                <span>Lấy mã 2FA (6 số)</span>
+                                <span>Copy tin nhắn giao khách</span>
                               </AppMenuItem>
                             )}
                             <AppMenuItem onSelect={() => onEditItem(item)}>
@@ -774,7 +755,7 @@ export function InventoryView({
                               <AppMenuItemIcon>
                                 <ShieldAlert />
                               </AppMenuItemIcon>
-                              <span>{item.status === 'faulty' ? 'Gỡ trạng thái lỗi' : 'Bảo hành / Báo lỗi'}</span>
+                              <span>{item.status === 'faulty' ? 'Gỡ trạng thái lỗi' : 'Đổi bảo hành / Báo lỗi'}</span>
                             </AppMenuItem>
                             <AppMenuSeparator />
                             <AppMenuItem

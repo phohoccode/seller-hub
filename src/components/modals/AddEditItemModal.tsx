@@ -7,7 +7,6 @@ import {
   AppDialogBody,
   AppDialogClose,
   AppDialogContent,
-  AppDialogDescription,
   AppDialogFooter,
   AppDialogHeader,
   AppDialogTitle,
@@ -174,12 +173,7 @@ export function AddEditItemModal({
     <AppDialog open={open} onOpenChange={onOpenChange} snapPoints={[0.68, 0.94]} defaultSnapPoint={0.68}>
       <AppDialogContent className="md:max-w-xl">
         <AppDialogHeader>
-          <AppDialogTitle>{isEdit ? 'Chỉnh sửa Acc / Key' : 'Thêm vào kho'}</AppDialogTitle>
-          <AppDialogDescription>
-            {isEdit
-              ? 'Cập nhật thông tin đăng nhập, hạn gốc hoặc giá nhập.'
-              : 'Điền thông tin tài khoản hoặc mã key mới nhập về.'}
-          </AppDialogDescription>
+          <AppDialogTitle>{isEdit ? 'Chỉnh sửa Tài khoản / Key' : 'Thêm vào kho'}</AppDialogTitle>
         </AppDialogHeader>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
@@ -221,7 +215,7 @@ export function AddEditItemModal({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-xs font-medium opacity-70">Mã 2FA / TOTP</span>
+                  <span className="text-xs font-medium opacity-70">Mã bí mật 2FA</span>
                   <AppInput
                     value={twoFactor}
                     onValueChange={setTwoFactor}
@@ -285,12 +279,12 @@ export function AddEditItemModal({
               />
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-xs font-medium opacity-70">Hạn gốc trong kho</span>
+              <span className="text-xs font-medium opacity-70">Hạn dùng trong kho</span>
               <AppDatePicker
                 surface="dialog"
                 value={originExpiry}
                 onChange={setOriginExpiry}
-                label="Chọn hạn gốc"
+                label="Chọn hạn dùng trong kho"
                 className="w-full justify-start"
               />
             </div>
@@ -298,7 +292,7 @@ export function AddEditItemModal({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-xs font-medium opacity-70">Nguồn nhập (NCC)</span>
+              <span className="text-xs font-medium opacity-70">Nguồn nhập / Nhà cung cấp</span>
               <AppInput
                 value={source}
                 onValueChange={setSource}

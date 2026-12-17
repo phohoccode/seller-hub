@@ -152,7 +152,7 @@ export function QuickSellModal({
       setDeliveryMsg(res.deliveryMessage)
       toast.success(
         effectivePaymentStatus === 'unpaid'
-          ? `Đã giữ chỗ cho khách check · Chờ TT ${formatVND(parsedPrice)}`
+          ? `Đã giữ chỗ cho khách kiểm tra · Chờ thanh toán ${formatVND(parsedPrice)}`
           : `Đã chốt đơn · +${formatVND(parsedPrice)}`,
       )
     } catch (err) {
@@ -167,10 +167,10 @@ export function QuickSellModal({
     try {
       await navigator.clipboard.writeText(deliveryMsg)
       setCopied(true)
-      toast.success('Đã copy tin nhắn giao khách.')
+      toast.success('Đã sao chép tin nhắn giao khách.')
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      toast.error('Không thể tự động copy, vui lòng bôi đen để copy.')
+      toast.error('Không thể tự động sao chép, vui lòng bôi đen để copy.')
     }
   }
 
@@ -187,13 +187,13 @@ export function QuickSellModal({
             <AppDialogHeader>
               <AppDialogTitle>
                 {submittedResult?.paymentStatus === 'unpaid'
-                  ? 'Đã giao acc cho khách check'
+                  ? 'Đã giao tài khoản cho khách kiểm tra'
                   : 'Chốt đơn thành công'}
               </AppDialogTitle>
               <AppDialogDescription>
                 {submittedResult?.paymentStatus === 'unpaid'
-                  ? `Đã giữ chỗ trong kho & chưa ghi Tổng Thu (Chờ khách chuyển ${formatVND(submittedResult.price)}).`
-                  : `Đã cập nhật tồn kho & cộng ${formatVND(submittedResult?.price ?? parsedPrice)} vào Tổng Thu hôm nay.`}
+                  ? `Đã giữ chỗ trong kho & chưa cộng vào doanh thu (Chờ khách chuyển ${formatVND(submittedResult.price)}).`
+                  : `Đã cập nhật tồn kho & cộng ${formatVND(submittedResult?.price ?? parsedPrice)} vào Doanh thu hôm nay.`}
               </AppDialogDescription>
             </AppDialogHeader>
 
@@ -206,7 +206,7 @@ export function QuickSellModal({
               />
 
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                <span className="text-xs opacity-60">Copy để dán gửi thẳng cho khách.</span>
+                <span className="text-xs opacity-60">Sao chép để gửi thẳng cho khách.</span>
                 <AppButton
                   size="md"
                   variant="primary"
@@ -214,7 +214,7 @@ export function QuickSellModal({
                   icon={copied ? <Check /> : <Copy />}
                   iconPosition="start"
                 >
-                  {copied ? 'Đã Copy' : 'Copy gửi khách'}
+                  {copied ? 'Đã sao chép' : 'Sao chép gửi khách'}
                 </AppButton>
               </div>
             </AppDialogBody>
@@ -227,16 +227,13 @@ export function QuickSellModal({
           <>
             <AppDialogHeader>
               <AppDialogTitle>Bán nhanh</AppDialogTitle>
-              <AppDialogDescription>
-                Tự trừ tồn kho, ghi doanh thu hôm nay và tạo mẫu tin giao khách.
-              </AppDialogDescription>
             </AppDialogHeader>
 
             {!activeItem ? (
               <>
                 <AppDialogBody>
                   <div className="py-6 text-center text-sm opacity-70">
-                    Hiện không còn Acc hoặc Key nào sẵn sàng trong kho.
+                    Hiện không còn Tài khoản hoặc Key nào sẵn sàng trong kho.
                   </div>
                 </AppDialogBody>
                 <AppDialogFooter>
@@ -248,7 +245,7 @@ export function QuickSellModal({
                 <AppDialogBody className="space-y-3.5">
                 {!preselectedItem ? (
                   <AppSelect
-                    label={`Chọn Acc / Key xuất kho${activeCat ? ` (${activeCat.name})` : ''}`}
+                    label={`Chọn Tài khoản / Key xuất kho${activeCat ? ` (${activeCat.name})` : ''}`}
                     options={sellableOptions}
                     value={activeItem.id}
                     onValueChange={handlePickItem}
@@ -263,7 +260,7 @@ export function QuickSellModal({
                     </div>
                     <div className="shrink-0 text-right text-xs opacity-70">
                       <div className="font-medium text-emerald-600 dark:text-emerald-400">Sẵn sàng bán</div>
-                      {activeItem.originExpiry && <div>Hạn gốc: {formatDateVN(activeItem.originExpiry)}</div>}
+                      {activeItem.originExpiry && <div>Hạn trong kho: {formatDateVN(activeItem.originExpiry)}</div>}
                     </div>
                   </div>
                 )}
@@ -288,7 +285,7 @@ export function QuickSellModal({
                       <span className="font-mono">{formatVND(unitCost)}</span>
                     </div>
                     <div className="flex justify-between font-semibold">
-                      <span>Lãi gộp ước tính</span>
+                      <span>Lãi ước tính</span>
                       <span className="font-mono">{formatVND(estProfit, true)}</span>
                     </div>
                   </div>
@@ -354,18 +351,18 @@ export function QuickSellModal({
                       { value: 'paid', label: 'Đã thanh toán' },
                       {
                         value: 'unpaid',
-                        label: 'Chờ TT (Khách check)',
+                        label: 'Chờ thanh toán (Khách kiểm tra)',
                         disabled: isKeyItem,
                       },
                     ]}
                   />
                   {isKeyItem ? (
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                      Key nâng không hỗ trợ check trước — bắt buộc thanh toán ngay khi giao.
+                      Key nâng cấp không hỗ trợ dùng thử — cần thanh toán ngay khi giao.
                     </p>
                   ) : effectivePaymentStatus === 'unpaid' ? (
                     <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                      Acc sẽ giữ chỗ để khách kiểm tra và CHƯA ghi vào Tổng Thu cho tới khi bấm Đã thanh toán.
+                      Tài khoản sẽ giữ chỗ để khách kiểm tra và CHƯA tính vào doanh thu cho tới khi bấm Đã thu tiền.
                     </p>
                   ) : null}
                 </div>
@@ -388,7 +385,7 @@ export function QuickSellModal({
                     {submitting
                       ? 'Đang lưu...'
                       : effectivePaymentStatus === 'unpaid'
-                        ? `Giao check · Chờ TT ${formatVND(parsedPrice)}`
+                        ? `Giao kiểm tra · Chờ ${formatVND(parsedPrice)}`
                         : `Chốt bán · ${formatVND(parsedPrice)}`}
                   </AppButton>
                 </AppDialogFooter>

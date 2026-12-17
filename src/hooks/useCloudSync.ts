@@ -234,7 +234,7 @@ export function useCloudSync({
         setStatus('conflict')
         setErrorMessage(null)
         if (!options.silent) {
-          toast.error('Phát hiện bản mới hơn trên Cloud — chọn cách xử lý trong Cài đặt.')
+          toast.error('Phát hiện bản mới hơn trên mạng — chọn cách xử lý trong Cài đặt.')
         }
         return 'conflict'
       }
@@ -313,7 +313,7 @@ export function useCloudSync({
             })
             setStatus('conflict')
             if (!options?.silent) {
-              toast.error('Cả máy này và Cloud đều có thay đổi mới — hãy chọn bản muốn giữ.')
+        toast.error('Dữ liệu trên máy và bản lưu trên mạng đều thay đổi — hãy chọn bản muốn giữ.')
             }
             return
           }
@@ -495,7 +495,7 @@ export function useCloudSync({
       setErrorMessage(null)
       setStatus('unconfigured')
       commitConfig(() => DEFAULT_CONFIG)
-      toast.success('Đã xóa bản mã hóa trên Cloudflare và ngắt đồng bộ.')
+      toast.success('Đã xóa dữ liệu lưu trên đám mây và tắt đồng bộ.')
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Lỗi xóa dữ liệu Cloud.'
       toast.error(msg)

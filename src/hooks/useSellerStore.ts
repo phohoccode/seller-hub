@@ -400,7 +400,7 @@ export function useSellerStore() {
     async (itemId: string, input: SellSlotInput) => {
       const item = await db.items.get(itemId)
       if (!item) throw new Error('Không tìm thấy sản phẩm trong kho.')
-      if (item.status === 'faulty') throw new Error('Sản phẩm đang bị đánh dấu Lỗi/Die.')
+      if (item.status === 'faulty') throw new Error('Sản phẩm đang bị đánh dấu Bị lỗi / Hỏng.')
 
       const activeCount = item.assignments.filter((a) => a.status === 'active').length
       if (activeCount >= item.totalSlots) {
@@ -607,7 +607,7 @@ export function useSellerStore() {
       await db.items.put({
         ...item,
         status: 'faulty',
-        faultReason: faultReason.trim() || 'Đánh dấu lỗi / die',
+        faultReason: faultReason.trim() || 'Đánh dấu bị lỗi / hỏng',
         updatedAt: new Date().toISOString(),
       })
       await refresh()

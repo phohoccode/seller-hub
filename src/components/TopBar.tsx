@@ -34,7 +34,7 @@ const NAV_OPTIONS: AppTabOption<ActiveTab>[] = [
   { value: 'dashboard', label: 'Tổng quan', icon: <LayoutDashboard /> },
   { value: 'inventory', label: 'Kho hàng', icon: <Package /> },
   { value: 'mails', label: 'Kho Mail', icon: <Mail /> },
-  { value: 'sales', label: 'Đơn & BH', icon: <ShieldCheck /> },
+  { value: 'sales', label: 'Đơn hàng', icon: <ShieldCheck /> },
   { value: 'finance', label: 'Thu & Chi', icon: <Wallet /> },
   { value: 'settings', label: 'Cài đặt', icon: <Settings /> },
 ]
@@ -43,22 +43,12 @@ const MOBILE_NAV_OPTIONS: AppTabOption<ActiveTab>[] = NAV_OPTIONS.filter(
   (opt) => opt.value !== 'settings',
 )
 
-const TAB_TITLES: Record<ActiveTab, string> = {
-  dashboard: 'Tổng quan',
-  inventory: 'Kho hàng',
-  mails: 'Kho Mail',
-  sales: 'Đơn hàng & Bảo hành',
-  finance: 'Sổ Thu & Chi',
-  settings: 'Cài đặt',
-}
-
 export function SidebarNav({
   activeTab,
   onTabChange,
   settings,
   onOpenBackup,
   cloudSync,
-  alertCount,
   canInstallPwa,
   onInstallPwa,
 }: {
@@ -67,7 +57,6 @@ export function SidebarNav({
   settings: AppSettings
   onOpenBackup: () => void
   cloudSync: CloudSyncController
-  alertCount: number
   canInstallPwa?: boolean
   onInstallPwa?: () => void
 }) {
@@ -91,22 +80,12 @@ export function SidebarNav({
           <button
             type="button"
             onClick={() => onTabChange('dashboard')}
-            className="flex cursor-pointer items-center justify-between gap-2 px-1.5 text-left transition-opacity hover:opacity-80"
+            className="flex cursor-pointer items-center gap-2.5 px-1.5 text-left transition-opacity hover:opacity-80"
           >
-            <div className="flex items-center gap-2.5">
-              <BrandLogo size={32} />
-              <span className="truncate text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white">
-                {settings.shopName || 'SellerHub'}
-              </span>
-            </div>
-            {alertCount > 0 && (
-              <span
-                title={`${alertCount} mục sắp hết hạn hoặc quá hạn`}
-                className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-black/[0.07] px-1.5 text-[11px] font-semibold text-neutral-700 dark:bg-white/[0.12] dark:text-neutral-200"
-              >
-                {alertCount}
-              </span>
-            )}
+            <BrandLogo size={32} />
+            <span className="truncate text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white">
+              {settings.shopName || 'SellerHub'}
+            </span>
           </button>
 
           {/* Vertical Navigation Tabs */}
@@ -131,7 +110,7 @@ export function SidebarNav({
               className="flex cursor-pointer items-center gap-2 rounded-xl bg-[#007aff]/10 px-2.5 py-2 text-left text-xs font-semibold text-[#007aff] transition hover:bg-[#007aff]/15"
             >
               <Download className="size-4 shrink-0" />
-              <span>Cài ứng dụng (PWA)</span>
+              <span>Cài ứng dụng về máy</span>
             </button>
           )}
           {cloudSync.configured ? (
@@ -168,18 +147,17 @@ export function SidebarNav({
                 {cloudSync.status === 'syncing'
                   ? 'Đang đồng bộ...'
                   : cloudSync.status === 'conflict'
-                    ? 'Xung đột Cloud · Xử lý'
+                    ? 'Dữ liệu lệch · Chọn bản giữ'
                     : cloudSync.status === 'offline'
-                      ? 'Ngoại tuyến · Chờ mạng'
+                      ? 'Mất mạng · Chờ kết nối'
                       : cloudSync.status === 'error'
                         ? 'Lỗi đồng bộ · Thử lại'
                         : syncTimeShort
                           ? `Đã đồng bộ · ${syncTimeShort}`
-                          : `Cloud Sync · v${cloudSync.revision}`}
+                          : 'Đám mây · Đã bật'}
               </span>
             </button>
-          ) : (
-            backupOverdue && (
+            ) : backupOverdue ? (
               <button
                 type="button"
                 onClick={onOpenBackup}
@@ -188,13 +166,13 @@ export function SidebarNav({
                 <CloudAlert className="size-4 shrink-0" />
                 <span>Chưa bật đồng bộ / sao lưu</span>
               </button>
-            )
-          )}
-          <div className="flex items-center gap-2 px-2.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-            <Database className="size-3.5 shrink-0 opacity-75" />
-            <span>{cloudSync.configured ? 'Cloudflare KV · E2E AES-256' : 'Lưu cục bộ · IndexedDB'}</span>
+            ) : (
+              <div className="flex items-center gap-2 px-2.5 py-1 text-[11px] text-neutral-500 dark:text-neutral-400">
+                <Database className="size-3.5 shrink-0 opacity-75" />
+                <span>Lưu trên máy này</span>
+              </div>
+            )}
           </div>
-        </div>
       </aside>
 
       {/* Mobile Floating Bottom Bar (5 core items; Settings lives in mobile header) */}
@@ -234,7 +212,6 @@ export function TopBar({
   onToggleTheme,
   onTogglePrivacy,
   onQuickSell,
-  alertCount,
   canInstallPwa,
   onInstallPwa,
 }: {
@@ -244,14 +221,13 @@ export function TopBar({
   onToggleTheme: () => void
   onTogglePrivacy: () => void
   onQuickSell: () => void
-  alertCount: number
   canInstallPwa?: boolean
   onInstallPwa?: () => void
 }) {
   return (
     <header className="z-30 shrink-0 border-b border-black/[0.06] bg-[#f5f5f7] pt-[env(safe-area-inset-top)] dark:border-white/[0.08] dark:bg-[#09090b]">
       <div className="flex h-16 w-full items-center justify-between gap-1.5 px-3 sm:gap-3 sm:px-6 lg:px-8">
-        {/* Left: Brand on mobile, crisp section title on desktop */}
+        {/* Left: Brand on mobile */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
@@ -262,15 +238,7 @@ export function TopBar({
             <span className="truncate text-[14px] font-semibold text-neutral-900 sm:text-[15px] dark:text-white">
               {settings.shopName || 'SellerHub'}
             </span>
-            {alertCount > 0 && (
-              <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-black/[0.07] px-1.5 text-[11px] font-semibold dark:bg-white/[0.12]">
-                {alertCount}
-              </span>
-            )}
           </button>
-          <span className="hidden text-sm font-semibold tracking-tight text-neutral-500 lg:inline dark:text-neutral-400">
-            {TAB_TITLES[activeTab]}
-          </span>
         </div>
 
         {/* Right: Only minimal core actions (Install PWA if available + Bán nhanh + Privacy + Theme) */}
@@ -281,7 +249,7 @@ export function TopBar({
               onClick={onInstallPwa}
               icon={<Download />}
               iconPosition="start"
-              aria-label="Cài đặt ứng dụng PWA"
+              aria-label="Cài đặt ứng dụng về máy"
               className="lg:hidden px-2.5 text-xs sm:px-3"
             >
               <span className="hidden sm:inline">Cài app</span>
@@ -314,7 +282,7 @@ export function TopBar({
               compactMobile
               onClick={onToggleTheme}
               aria-label={settings.theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
-              title={settings.theme === 'dark' ? 'Chuyển sang Light' : 'Chuyển sang Dark'}
+              title={settings.theme === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối'}
             >
               {settings.theme === 'dark' ? <Sun /> : <Moon />}
             </AppButtonGroupItem>

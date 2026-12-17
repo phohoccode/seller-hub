@@ -117,7 +117,7 @@ export function MailCheckModal({
           return {
             email: accItem.email ?? email,
             category: 'sold',
-            badgeLabel: unpaid ? 'Có ở Kho Acc (Chờ TT)' : 'Có ở Kho Acc (Đã bán)',
+            badgeLabel: unpaid ? 'Có ở Kho Tài khoản (Chờ thanh toán)' : 'Có ở Kho Tài khoản (Đã bán)',
             badgeClass: unpaid
               ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
               : 'bg-neutral-500/15 text-neutral-700 dark:text-neutral-300',
@@ -127,7 +127,7 @@ export function MailCheckModal({
         return {
           email: accItem.email ?? email,
           category: 'upgraded',
-          badgeLabel: `Có ở Kho Acc (${catName})`,
+          badgeLabel: `Có ở Kho Tài khoản (${catName})`,
           badgeClass: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
           detail:
             accItem.status === 'faulty'
@@ -188,7 +188,7 @@ export function MailCheckModal({
     >
       <AppDialogContent className="md:max-w-2xl">
         <AppDialogHeader>
-          <AppDialogTitle>Check nhanh danh sách Mail</AppDialogTitle>
+          <AppDialogTitle>Kiểm tra nhanh danh sách Mail</AppDialogTitle>
           <AppDialogDescription>
             Dán 1 hoặc nhiều địa chỉ email để đối chiếu tức thì trạng thái trên cả Kho Mail & Kho hàng.
           </AppDialogDescription>
@@ -208,12 +208,11 @@ export function MailCheckModal({
               <AppTabs
                 aria-label="Lọc kết quả check mail"
                 size="sm"
-                mobileGrid
                 value={filter}
                 onValueChange={setFilter}
                 options={[
                   { value: 'all', label: `Tất cả (${counts.all})` },
-                  { value: 'unused', label: `Chưa dùng (${counts.unused})` },
+                  { value: 'unused', label: `Chưa sử dụng (${counts.unused})` },
                   { value: 'upgraded', label: `Đã lên gói (${counts.upgraded})` },
                   { value: 'sold', label: `Đã bán (${counts.sold})` },
                   { value: 'missing', label: `Chưa có (${counts.missing})` },
@@ -257,7 +256,7 @@ export function MailCheckModal({
                     icon={<Copy />}
                     iconPosition="start"
                   >
-                    Copy Chưa dùng ({counts.unused})
+                    Sao chép Chưa sử dụng ({counts.unused})
                   </AppButton>
                 )}
                 {counts.missing > 0 && (
@@ -267,7 +266,7 @@ export function MailCheckModal({
                     icon={<Copy />}
                     iconPosition="start"
                   >
-                    Copy Chưa có ({counts.missing})
+                    Sao chép Chưa có ({counts.missing})
                   </AppButton>
                 )}
               </div>

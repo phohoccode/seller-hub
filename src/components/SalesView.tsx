@@ -256,7 +256,7 @@ export function SalesView({
   const reclaimSlot = async (sale: FlattenedSale) => {
     if (isAssignmentUnpaid(sale.assignment)) {
       await onCancelUnpaid(sale.item.id, sale.assignment.id)
-      toast.success('Đã thu hồi — acc trở về Sẵn sàng trong kho.')
+      toast.success('Đã thu hồi — tài khoản trở về Sẵn sàng trong kho.')
       return
     }
     await onUpdateAssignment(sale.item.id, sale.assignment.id, { status: 'expired' })
@@ -283,12 +283,12 @@ export function SalesView({
           Đơn hàng & Bảo hành
         </h1>
         <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-          Theo dõi hạn sử dụng của từng khách, gia hạn, thu hồi và đổi bảo hành.
+          {counts.active} đang dùng
         </p>
       </div>
 
       {/* Flat Filter Strip — uniform 40px height */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <AppInput
           surface="page"
           value={search}
@@ -304,37 +304,15 @@ export function SalesView({
           value={filter}
           onValueChange={setFilter}
           size="md"
-          mobileGrid
           options={[
             { value: 'active', label: `Đang dùng (${counts.active})` },
-            { value: 'unpaid', label: `Chờ TT (${counts.unpaid})` },
-            { value: 'expiring', label: `Sắp hết (${counts.expiring})` },
+            { value: 'unpaid', label: `Chờ thanh toán (${counts.unpaid})` },
+            { value: 'expiring', label: `Sắp hết hạn (${counts.expiring})` },
             { value: 'expired', label: `Quá hạn (${counts.expired})` },
             { value: 'history', label: `Lịch sử (${counts.history})` },
           ]}
         />
       </div>
-
-      {counts.unpaid > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-y border-amber-500/25 bg-amber-500/[0.06] px-3 py-2.5 text-xs">
-          <div className="flex flex-wrap items-center gap-1.5 text-amber-800 dark:text-amber-300">
-            <span className="size-2 rounded-full bg-amber-500" />
-            <span>
-              Đang có <b>{counts.unpaid}</b> tài khoản khách kiểm tra chưa thanh toán · Chờ thu{' '}
-              <strong className={`font-mono ${blurClass}`}>{formatVND(counts.unpaidAmount)}</strong>
-            </span>
-          </div>
-          {filter !== 'unpaid' && (
-            <button
-              type="button"
-              onClick={() => setFilter('unpaid')}
-              className="cursor-pointer font-semibold text-amber-700 hover:underline dark:text-amber-300"
-            >
-              Lọc Chờ TT ({counts.unpaid})
-            </button>
-          )}
-        </div>
-      )}
 
       {/* Flat Sales Table — fits cleanly without horizontal scroll */}
       {filtered.length === 0 ? (
@@ -381,18 +359,18 @@ export function SalesView({
                         <span>{category?.name ?? 'Sản phẩm'}</span>
                         {unpaid && (
                           <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                            Chờ TT (Đang check)
+                            Chờ thanh toán (Khách đang kiểm tra)
                           </span>
                         )}
                         {assignment.status !== 'active' && (
                           <span className="font-medium text-neutral-600 dark:text-neutral-300">
                             ·{' '}
                             {assignment.status === 'replaced'
-                              ? 'Đã đổi BH'
+                              ? 'Đã đổi bảo hành'
                               : assignment.status === 'refunded'
                                 ? 'Đã hoàn tiền'
                                 : assignment.status === 'cancelled'
-                                  ? 'Đã thu hồi (Chưa TT)'
+                                  ? 'Đã thu hồi (Khách chưa trả)'
                                   : 'Đã thu hồi'}
                           </span>
                         )}
@@ -438,7 +416,7 @@ export function SalesView({
                                 icon={<Check />}
                                 iconPosition="start"
                               >
-                                Đã TT
+                                Đã thu tiền
                               </AppButton>
                             ) : (
                               <RenewPopover
@@ -467,12 +445,6 @@ export function SalesView({
                               <AppMenuContent align="end">
                                 {unpaid && (
                                   <>
-                                    <AppMenuItem onSelect={() => handleConfirmPaid(sale)}>
-                                      <AppMenuItemIcon>
-                                        <Check />
-                                      </AppMenuItemIcon>
-                                      <span>Xác nhận Đã thanh toán ({formatVND(assignment.soldPrice)})</span>
-                                    </AppMenuItem>
                                     <AppMenuItem onSelect={() => reclaimSlot(sale)}>
                                       <AppMenuItemIcon>
                                         <RotateCcw />
@@ -486,7 +458,7 @@ export function SalesView({
                                   <AppMenuItemIcon>
                                     <ShieldAlert />
                                   </AppMenuItemIcon>
-                                  <span>{unpaid ? 'Báo lỗi / Đổi acc khác' : 'Đổi bảo hành / Hoàn tiền'}</span>
+                                  <span>{unpaid ? 'Báo lỗi / Đổi tài khoản khác' : 'Đổi bảo hành / Hoàn tiền'}</span>
                                 </AppMenuItem>
                                 {!unpaid && (
                                   <>
@@ -509,7 +481,7 @@ export function SalesView({
                             icon={<Send />}
                             iconPosition="start"
                           >
-                            Copy giao
+                            Sao chép tin giao
                           </AppButton>
                         )}
                       </div>

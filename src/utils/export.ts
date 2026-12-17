@@ -68,7 +68,7 @@ export function exportInventoryCSV(items: InventoryItem[], categories: ProductCa
     const customers = active
       .map(
         (a) =>
-          `${a.customerName}${isAssignmentUnpaid(a) ? ' [Chờ TT]' : ''}${a.customerExpiry ? ` (hạn ${formatDateVN(a.customerExpiry)})` : ''}`,
+          `${a.customerName}${isAssignmentUnpaid(a) ? ' [Chờ thanh toán]' : ''}${a.customerExpiry ? ` (hạn ${formatDateVN(a.customerExpiry)})` : ''}`,
       )
       .join('; ')
     return [

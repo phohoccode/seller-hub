@@ -124,8 +124,8 @@ export function WarrantyModal({
           await onRestoreFaulty(item.id)
           toast.success('Đã khôi phục sản phẩm về kho.')
         } else {
-          await onMarkFaulty(item.id, reason || 'Lỗi / Die')
-          toast.success('Đã đánh dấu Lỗi / Die.')
+          await onMarkFaulty(item.id, reason || 'Bị lỗi / Hỏng')
+          toast.success('Đã đánh dấu Bị lỗi / Hỏng.')
         }
         onOpenChange(false)
       } else if (mode === 'replace') {
@@ -149,7 +149,7 @@ export function WarrantyModal({
           return
         }
         await onRefund(item.id, targetAsg.id, parsedRefund, markSourceFaulty, reason || 'Hoàn tiền bảo hành')
-        toast.success(`Đã hoàn ${formatVND(parsedRefund)} & ghi vào Tổng Chi hôm nay.`)
+        toast.success(`Đã hoàn ${formatVND(parsedRefund)} & ghi vào Sổ Thu & Chi hôm nay.`)
         onOpenChange(false)
       }
     } catch (err) {
@@ -180,7 +180,7 @@ export function WarrantyModal({
             options={[
               { value: 'replace', label: 'Đổi mới' },
               { value: 'refund', label: 'Hoàn tiền' },
-              { value: 'faulty', label: item.status === 'faulty' ? 'Gỡ lỗi' : 'Báo Lỗi / Die' },
+              { value: 'faulty', label: item.status === 'faulty' ? 'Gỡ lỗi' : 'Báo lỗi / Hỏng' },
             ]}
           />
 
@@ -206,7 +206,7 @@ export function WarrantyModal({
                 </p>
               ) : (
                 <AppSelect
-                  label="Chọn Acc / Key mới để cấp thay thế"
+                  label="Chọn Tài khoản / Key mới để cấp thay thế"
                   options={replacementOptions}
                   value={replacementId}
                   onValueChange={(v) => v && setReplacementId(v)}
@@ -215,12 +215,12 @@ export function WarrantyModal({
               <AppCheckbox
                 checked={markSourceFaulty}
                 onChange={setMarkSourceFaulty}
-                label="Đánh dấu sản phẩm cũ là Lỗi / Die"
+                label="Đánh dấu sản phẩm cũ là Bị lỗi / Hỏng"
                 color="bg-rose-600 border-rose-600"
               />
               {isTargetUnpaid && (
                 <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                  Khách đang kiểm tra chưa thanh toán — acc mới cấp đổi vẫn tiếp tục giữ trạng thái Chờ TT (
+                  Khách đang kiểm tra chưa thanh toán — tài khoản mới cấp đổi vẫn giữ trạng thái Chờ thanh toán (
                   {formatVND(targetAsg?.soldPrice ?? 0)}).
                 </p>
               )}
@@ -233,7 +233,7 @@ export function WarrantyModal({
                 <p className="text-xs opacity-65">Sản phẩm này chưa có khách hàng đang sử dụng.</p>
               ) : isTargetUnpaid ? (
                 <p className="rounded-xl bg-amber-500/12 px-3.5 py-2.5 text-xs font-medium text-amber-700 dark:text-amber-300">
-                  Đơn này đang ở trạng thái Chờ thanh toán (khách chưa chuyển tiền) nên không thể hoàn tiền. Nếu khách không lấy, hãy bấm Thu hồi về kho ở Đơn & BH.
+                  Đơn này đang ở trạng thái Chờ thanh toán (khách chưa chuyển tiền) nên không thể hoàn tiền. Nếu khách không lấy, hãy bấm Thu hồi về kho ở mục Đơn hàng.
                 </p>
               ) : (
                 <>
@@ -252,7 +252,7 @@ export function WarrantyModal({
                   <AppCheckbox
                     checked={markSourceFaulty}
                     onChange={setMarkSourceFaulty}
-                    label="Đồng thời đánh dấu sản phẩm là Lỗi / Die"
+                    label="Đồng thời đánh dấu sản phẩm là Bị lỗi / Hỏng"
                     color="bg-rose-600 border-rose-600"
                   />
                 </>
@@ -266,7 +266,7 @@ export function WarrantyModal({
               <AppInput
                 value={reason}
                 onValueChange={setReason}
-                placeholder="VD: Acc mất Plus, key báo đã redeem..."
+                placeholder="VD: Tài khoản mất gói Pro, key báo đã kích hoạt..."
                 clearLabel="Xóa"
                 className="w-full"
               />
@@ -294,7 +294,7 @@ export function WarrantyModal({
                     ? `Hoàn ${formatVND(parsedRefund)}`
                     : item.status === 'faulty'
                       ? 'Khôi phục về kho'
-                      : 'Đánh dấu Lỗi / Die'}
+                      : 'Đánh dấu Bị lỗi / Hỏng'}
             </AppButton>
           </AppDialogFooter>
         </form>

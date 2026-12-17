@@ -139,7 +139,7 @@ export function UpgradeMailModal({
             Lên gói tài khoản ({targetMails.length} mail)
           </AppDialogTitle>
           <AppDialogDescription>
-            Chuyển mail chưa sử dụng thành tài khoản bán trong Kho hàng & liên kết đồng bộ 2 chiều.
+            Chuyển mail chưa sử dụng thành tài khoản bán trong Kho hàng và tự động đồng bộ giữa hai kho.
           </AppDialogDescription>
         </AppDialogHeader>
 
@@ -149,7 +149,7 @@ export function UpgradeMailModal({
               <div className="rounded-2xl border border-black/8 bg-black/[0.025] px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/[0.03]">
                 <div className="mb-1 flex items-center justify-between font-medium opacity-70">
                   <span>Mail được chọn ({targetMails.length})</span>
-                  <span className="font-mono">Vốn mail TB: {formatVND(avgMailCost)}</span>
+                  <span className="font-mono">Giá nhập mail TB: {formatVND(avgMailCost)}</span>
                 </div>
                 <div className="max-h-20 space-y-0.5 overflow-y-auto font-mono text-[11px] text-neutral-900 dark:text-neutral-200">
                   {targetMails.map((m) => (
@@ -171,7 +171,7 @@ export function UpgradeMailModal({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-xs font-medium opacity-70">Phí nâng thêm / mail (VNĐ)</span>
+                <span className="text-xs font-medium opacity-70">Chi phí nâng thêm / mail (VNĐ)</span>
                 <AppInput
                   type="number"
                   min={0}
@@ -185,11 +185,11 @@ export function UpgradeMailModal({
 
               <div className="flex flex-col justify-center gap-0.5 px-1 text-xs">
                 <div className="flex justify-between opacity-65">
-                  <span>Vốn mail + Phí nâng</span>
+                  <span>Giá mail + Phí nâng</span>
                   <span className="font-mono">{formatVND(avgMailCost)} + {formatVND(parsedUpgradeCost)}</span>
                 </div>
                 <div className="flex justify-between font-semibold">
-                  <span>Giá vốn Acc trong Kho</span>
+                  <span>Tổng giá vốn trong Kho</span>
                   <span className="font-mono text-[#007aff]">{formatVND(totalCombinedUnitCost)}</span>
                 </div>
               </div>
@@ -197,17 +197,17 @@ export function UpgradeMailModal({
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-xs font-medium opacity-70">Hạn gốc trong kho</span>
+                <span className="text-xs font-medium opacity-70">Hạn dùng trong kho</span>
                 <AppDatePicker
                   surface="dialog"
                   value={originExpiry}
                   onChange={setOriginExpiry}
-                  label="Chọn hạn gốc"
+                  label="Chọn hạn dùng trong kho"
                   className="w-full justify-start"
                 />
               </div>
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-xs font-medium opacity-70">Nguồn / NCC nâng gói</span>
+                <span className="text-xs font-medium opacity-70">Nhà cung cấp nâng gói</span>
                 <AppInput
                   value={source}
                   onValueChange={setSource}

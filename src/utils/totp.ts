@@ -39,7 +39,7 @@ function isLikelyBase32Secret(token: string): boolean {
 export function decodeBase32(secret: string): Uint8Array {
   const cleaned = cleanBase32(secret)
   if (cleaned.length === 0) {
-    throw new Error('Secret Key không được để trống.')
+    throw new Error('Mã bí mật 2FA không được để trống.')
   }
 
   let bits = 0
@@ -49,7 +49,7 @@ export function decodeBase32(secret: string): Uint8Array {
   for (let i = 0; i < cleaned.length; i++) {
     const idx = BASE32_ALPHABET.indexOf(cleaned[i])
     if (idx === -1) {
-      throw new Error('Secret Key không hợp lệ (chỉ chấp nhận ký tự Base32 A–Z và 2–7).')
+      throw new Error('Mã bí mật 2FA không hợp lệ (chỉ gồm chữ cái A–Z và số 2–7).')
     }
     value = (value << 5) | idx
     bits += 5
@@ -60,7 +60,7 @@ export function decodeBase32(secret: string): Uint8Array {
   }
 
   if (bytes.length === 0) {
-    throw new Error('Secret Key quá ngắn để tạo mã 2FA.')
+    throw new Error('Mã bí mật 2FA quá ngắn để tạo mã xác thực.')
   }
   return new Uint8Array(bytes)
 }
@@ -258,7 +258,7 @@ export function generateTotp(
 ): { ok: true; data: TotpResult } | { ok: false; error: string } {
   const spec = parseTotpInput(rawInput)
   if (!spec) {
-    return { ok: false, error: 'Vui lòng nhập Secret Key.' }
+    return { ok: false, error: 'Vui lòng nhập mã bí mật 2FA.' }
   }
 
   let keyBytes: Uint8Array
@@ -267,7 +267,7 @@ export function generateTotp(
   } catch (err) {
     return {
       ok: false,
-      error: err instanceof Error ? err.message : 'Secret Key không hợp lệ.',
+      error: err instanceof Error ? err.message : 'Mã bí mật 2FA không hợp lệ.',
     }
   }
 

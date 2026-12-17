@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DashboardView } from '@/components/DashboardView'
 import { FinanceView } from '@/components/FinanceView'
 import { AppToaster } from '@/components/ui'
@@ -29,12 +29,7 @@ import type {
   SlotAssignment,
   TransactionType,
 } from '@/types/seller'
-import {
-  getActiveAssignments,
-  getExpiryState,
-  getRemainingSlots,
-  todayDateStr,
-} from '@/utils/format'
+import { todayDateStr } from '@/utils/format'
 
 export function App() {
   const store = useSellerStore()
@@ -91,22 +86,6 @@ export function App() {
     subtitle?: string
     message: string
   }>({ open: false, title: 'Tin nhắn giao khách', message: '' })
-
-  const alertCount = useMemo(() => {
-    let count = 0
-    for (const item of store.items) {
-      if (item.status === 'faulty') continue
-      if (item.originExpiry && getRemainingSlots(item) > 0) {
-        const st = getExpiryState(item.originExpiry, store.settings.expiryWarningDays)
-        if (st === 'soon' || st === 'expired') count++
-      }
-      for (const asg of getActiveAssignments(item)) {
-        const st = getExpiryState(asg.customerExpiry, store.settings.expiryWarningDays)
-        if (st === 'soon' || st === 'expired') count++
-      }
-    }
-    return count
-  }, [store.items, store.settings.expiryWarningDays])
 
   const openAddItem = (catId?: string) => {
     setEditingItem(null)
@@ -186,7 +165,6 @@ export function App() {
         settings={store.settings}
         onOpenBackup={() => setActiveTab('settings')}
         cloudSync={cloudSync}
-        alertCount={alertCount}
         canInstallPwa={pwa.canInstall}
         onInstallPwa={() => {
           void pwa.promptInstall()
@@ -209,7 +187,6 @@ export function App() {
             })
           }
           onQuickSell={() => openQuickSell()}
-          alertCount={alertCount}
           canInstallPwa={pwa.canInstall}
           onInstallPwa={() => {
             void pwa.promptInstall()
