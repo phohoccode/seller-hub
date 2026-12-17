@@ -12,16 +12,20 @@ import {
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import {
-  AppAccordion,
-  AppAccordionContent,
-  AppAccordionItem,
-  AppAccordionTrigger,
   AppActionMenuTrigger,
   AppButton,
   AppButtonGroup,
   AppButtonGroupItem,
   AppButtonGroupSeparator,
   AppConfirmAlert,
+  AppDialog,
+  AppDialogBody,
+  AppDialogClose,
+  AppDialogContent,
+  AppDialogDescription,
+  AppDialogFooter,
+  AppDialogHeader,
+  AppDialogTitle,
   AppInput,
   AppMenu,
   AppMenuContent,
@@ -192,428 +196,476 @@ export function SettingsView({
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Header */}
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-[28px] dark:text-white">
           Cài đặt
         </h1>
         <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-          Quản lý danh mục sản phẩm, mẫu tin nhắn giao khách, ngưỡng cảnh báo và sao lưu cục bộ.
+          Quản lý danh mục sản phẩm, mẫu tin nhắn giao khách, hiển thị và sao lưu cục bộ.
         </p>
       </div>
 
-      <AppAccordion
-        multiple
-        defaultValue={['categories', 'appearance', 'backup']}
-        className="w-full"
-      >
-        {/* Tile 1: Product Categories & Delivery Templates */}
-        <AppAccordionItem value="categories">
-          <AppAccordionTrigger>
-            Danh mục sản phẩm & Mẫu tin giao khách ({categories.length})
-          </AppAccordionTrigger>
-          <AppAccordionContent>
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs opacity-70">
-                  Cấu hình giá mặc định và mẫu tin nhắn 1-click Copy cho từng loại sản phẩm.
-                </p>
-                <AppButton
-                  size="md"
-                  variant="primary"
-                  onClick={openNewCat}
-                  icon={<Plus />}
-                  iconPosition="start"
-                >
-                  Thêm sản phẩm
-                </AppButton>
-              </div>
+      {/* Section 1: Product Categories & Delivery Templates */}
+      <section className="grid grid-cols-1 gap-5 border-t border-black/[0.08] pt-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 dark:border-white/[0.08]">
+        <div className="flex flex-col items-start gap-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-neutral-900 dark:text-white">
+              Danh mục sản phẩm ({categories.length})
+            </h2>
+            <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+              Cấu hình giá nhập/bán mặc định, hạn bảo hành và mẫu tin 1-click Copy cho từng loại sản phẩm.
+            </p>
+          </div>
+          <AppButton
+            size="md"
+            variant="primary"
+            onClick={openNewCat}
+            icon={<Plus />}
+            iconPosition="start"
+          >
+            Thêm sản phẩm
+          </AppButton>
+        </div>
 
-              <div className="divide-y divide-black/[0.06] border-y border-black/[0.06] dark:divide-white/[0.08] dark:border-white/[0.08]">
-                {categories.map((cat) => {
-                  const count = items.filter((i) => i.categoryId === cat.id).length
-                  return (
-                    <div
-                      key={cat.id}
-                      className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div>
-                        <div className="text-sm font-semibold">{cat.name}</div>
-                        <div className="mt-0.5 text-xs opacity-65">
-                          {cat.kind === 'key' ? 'Key' : 'Tài khoản'} · Nhập{' '}
-                          {formatVND(cat.defaultCost)} · Bán {formatVND(cat.defaultPrice)} · BH{' '}
-                          {cat.defaultWarrantyDays} ngày · {count} mục trong kho
-                        </div>
-                      </div>
-                      <AppButtonGroup aria-label={cat.name}>
-                        <AppButtonGroupItem onClick={() => openEditCat(cat)} className="gap-1.5 px-3.5">
-                          <Edit3 />
-                          <span>Sửa & Mẫu</span>
-                        </AppButtonGroupItem>
-                        <AppButtonGroupSeparator />
-                        <AppButtonGroupItem
-                          onClick={() => requestDeleteCat(cat)}
-                          aria-label={`Xóa ${cat.name}`}
-                          className="text-rose-500"
-                        >
-                          <Trash2 />
-                        </AppButtonGroupItem>
-                      </AppButtonGroup>
-                    </div>
-                  )
-                })}
-              </div>
-
-              {showCatEditor && (
-                <form
-                  onSubmit={handleSaveCat}
-                  className="flex flex-col gap-4 border-t border-black/10 pt-4 dark:border-white/12"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-semibold">
-                      {editingCatId ? `Chỉnh sửa: ${catForm.name}` : 'Tạo sản phẩm mới'}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => setShowCatEditor(false)}
-                      className="cursor-pointer text-xs opacity-65 hover:opacity-100"
-                    >
-                      Đóng
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-medium opacity-70">Tên sản phẩm *</span>
-                      <AppInput
-                        required
-                        value={catForm.name}
-                        onValueChange={(v) => setCatForm((p) => ({ ...p, name: v }))}
-                        placeholder="VD: Claude Pro (Acc 1-1)"
-                        clearLabel="Xóa"
-                        className="w-full"
-                      />
-                    </div>
-                    <AppSelect
-                      label="Loại sản phẩm"
-                      options={KIND_OPTIONS}
-                      value={catForm.kind}
-                      onValueChange={(v) => v && setCatForm((p) => ({ ...p, kind: v as ProductKind }))}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-medium opacity-70">Giá nhập (VNĐ)</span>
-                      <AppInput
-                        type="number"
-                        min={0}
-                        step={1000}
-                        clearable={false}
-                        value={String(catForm.defaultCost)}
-                        onValueChange={(v) =>
-                          setCatForm((p) => ({ ...p, defaultCost: Math.max(0, Number(v) || 0) }))
-                        }
-                        className="w-full"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-medium opacity-70">Giá bán (VNĐ)</span>
-                      <AppInput
-                        type="number"
-                        min={0}
-                        step={1000}
-                        clearable={false}
-                        value={String(catForm.defaultPrice)}
-                        onValueChange={(v) =>
-                          setCatForm((p) => ({ ...p, defaultPrice: Math.max(0, Number(v) || 0) }))
-                        }
-                        className="w-full"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-medium opacity-70">Bảo hành (ngày)</span>
-                      <AppInput
-                        type="number"
-                        min={1}
-                        clearable={false}
-                        value={String(catForm.defaultWarrantyDays)}
-                        onValueChange={(v) =>
-                          setCatForm((p) => ({
-                            ...p,
-                            defaultWarrantyDays: Math.max(1, Number(v) || 30),
-                          }))
-                        }
-                        className="w-full"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <span className="text-xs font-medium opacity-70">Báo sắp hết ≤</span>
-                      <AppInput
-                        type="number"
-                        min={0}
-                        clearable={false}
-                        value={String(catForm.lowStockThreshold)}
-                        onValueChange={(v) =>
-                          setCatForm((p) => ({
-                            ...p,
-                            lowStockThreshold: Math.max(0, Number(v) || 0),
-                          }))
-                        }
-                        className="w-full"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-xs font-medium opacity-70">
-                      Mẫu tin giao khách (Biến: <code>{'{{product}}'}</code>, <code>{'{{email}}'}</code>,{' '}
-                      <code>{'{{password}}'}</code>, <code>{'{{twoFactor}}'}</code>, <code>{'{{keyCode}}'}</code>,{' '}
-                      <code>{'{{customerName}}'}</code>, <code>{'{{customerExpiry}}'}</code>)
+        <div className="divide-y divide-black/[0.07] border-y border-black/[0.07] dark:divide-white/[0.08] dark:border-white/[0.08]">
+          {categories.map((cat) => {
+            const count = items.filter((i) => i.categoryId === cat.id).length
+            return (
+              <div
+                key={cat.id}
+                className="flex flex-col gap-2.5 py-3.5 transition-colors sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-neutral-900 dark:text-white">
+                      {cat.name}
                     </span>
-                    <textarea
-                      rows={4}
-                      value={catForm.deliveryTemplate}
-                      onChange={(e) => setCatForm((p) => ({ ...p, deliveryTemplate: e.target.value }))}
-                      className="w-full rounded-2xl border border-black/10 bg-black/[0.03] p-3 font-mono text-base outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
-                    />
+                    <span className="inline-flex items-center rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-medium text-neutral-600 dark:bg-white/[0.08] dark:text-neutral-300">
+                      {cat.kind === 'key' ? 'Key' : 'Tài khoản'}
+                    </span>
                   </div>
-
-                  <div className="flex justify-end gap-2">
-                    <AppButton size="md" onClick={() => setShowCatEditor(false)}>
-                      Hủy
-                    </AppButton>
-                    <AppButton
-                      size="md"
-                      type="submit"
-                      variant="primary"
-                      icon={<Save />}
-                      iconPosition="start"
+                  <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                    Nhập <span className="font-mono text-neutral-700 dark:text-neutral-300">{formatVND(cat.defaultCost)}</span> · Bán{' '}
+                    <span className="font-mono text-neutral-700 dark:text-neutral-300">{formatVND(cat.defaultPrice)}</span> · BH{' '}
+                    {cat.defaultWarrantyDays} ngày · {count} mục trong kho
+                  </div>
+                </div>
+                <div className="shrink-0">
+                  <AppButtonGroup aria-label={cat.name}>
+                    <AppButtonGroupItem onClick={() => openEditCat(cat)} className="gap-1.5 px-3.5">
+                      <Edit3 />
+                      <span>Sửa & Mẫu</span>
+                    </AppButtonGroupItem>
+                    <AppButtonGroupSeparator />
+                    <AppButtonGroupItem
+                      onClick={() => requestDeleteCat(cat)}
+                      aria-label={`Xóa ${cat.name}`}
+                      className="text-rose-500"
                     >
-                      Lưu danh mục
-                    </AppButton>
-                  </div>
-                </form>
-              )}
-            </div>
-          </AppAccordionContent>
-        </AppAccordionItem>
-
-        {/* Tile 2: Display, Privacy & Expiry Warning */}
-        <AppAccordionItem value="appearance">
-          <AppAccordionTrigger>Giao diện, Riêng tư & Cảnh báo hạn dùng</AppAccordionTrigger>
-          <AppAccordionContent>
-            <div className="flex flex-col gap-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <AppSwitch
-                  checked={settings.theme === 'dark'}
-                  onChange={(isDark) => onUpdateSettings({ theme: isDark ? 'dark' : 'light' })}
-                  label="Giao diện Tối (Dark Mode)"
-                  description="Tắt để chuyển sang nền trắng ngà chuẩn Apple (#F5F5F7)"
-                />
-                <AppSwitch
-                  checked={settings.privacyMode}
-                  onChange={(privacyMode) => onUpdateSettings({ privacyMode })}
-                  label="Chế độ riêng tư (Privacy Blur)"
-                  description="Làm mờ toàn bộ doanh thu, giá vốn và mật khẩu"
-                />
+                      <Trash2 />
+                    </AppButtonGroupItem>
+                  </AppButtonGroup>
+                </div>
               </div>
+            )
+          })}
+        </div>
+      </section>
 
-              <div className="grid grid-cols-1 gap-6 border-t border-black/[0.06] pt-4 sm:grid-cols-2 dark:border-white/[0.08]">
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium opacity-70">Tên cửa hàng hiển thị</span>
-                  <div className="flex items-center gap-2">
-                    <AppInput
-                      value={shopNameDraft}
-                      onValueChange={setShopNameDraft}
-                      placeholder="SellerHub"
-                      clearLabel="Xóa"
-                      className="flex-1"
-                    />
-                    <AppButton
-                      size="md"
-                      variant="primary"
-                      onClick={async () => {
-                        await onUpdateSettings({ shopName: shopNameDraft.trim() || 'SellerHub' })
-                        toast.success('Đã lưu tên cửa hàng.')
+      {/* Section 2: Appearance, Privacy & Expiry Alerts */}
+      <section className="grid grid-cols-1 gap-5 border-t border-black/[0.08] pt-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 dark:border-white/[0.08]">
+        <div>
+          <h2 className="text-[15px] font-semibold text-neutral-900 dark:text-white">
+            Hiển thị & Riêng tư
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+            Tùy chỉnh giao diện sáng/tối, làm mờ số liệu khi chia sẻ màn hình, ngưỡng báo hết hạn và ứng dụng PWA.
+          </p>
+        </div>
+
+        <div className="divide-y divide-black/[0.07] border-y border-black/[0.07] dark:divide-white/[0.08] dark:border-white/[0.08]">
+          <AppSwitch
+            flat
+            checked={settings.theme === 'dark'}
+            onChange={(isDark) => onUpdateSettings({ theme: isDark ? 'dark' : 'light' })}
+            label="Giao diện Tối (Dark Mode)"
+            description="Tắt để dùng nền sáng trắng ngà chuẩn Apple (#F5F5F7)"
+          />
+
+          <AppSwitch
+            flat
+            checked={settings.privacyMode}
+            onChange={(privacyMode) => onUpdateSettings({ privacyMode })}
+            label="Chế độ riêng tư (Privacy Blur)"
+            description="Làm mờ doanh thu, giá vốn, email và mật khẩu; di chuột hoặc nhấn giữ để xem tạm"
+          />
+
+          <div className="flex flex-col gap-2.5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="text-sm font-medium text-neutral-900 dark:text-white">
+                Tên cửa hàng hiển thị
+              </div>
+              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                Hiển thị trên thanh bên và tiêu đề ứng dụng
+              </p>
+            </div>
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <AppInput
+                surface="page"
+                value={shopNameDraft}
+                onValueChange={setShopNameDraft}
+                placeholder="SellerHub"
+                clearLabel="Xóa"
+                className="w-full sm:w-52"
+              />
+              <AppButton
+                size="md"
+                variant="primary"
+                onClick={async () => {
+                  await onUpdateSettings({ shopName: shopNameDraft.trim() || 'SellerHub' })
+                  toast.success('Đã lưu tên cửa hàng.')
+                }}
+              >
+                Lưu
+              </AppButton>
+            </div>
+          </div>
+
+          <div className="py-4">
+            <AppSlider
+              min={1}
+              max={30}
+              step={1}
+              value={settings.expiryWarningDays}
+              onChange={(days) => onUpdateSettings({ expiryWarningDays: days })}
+              label="Báo sắp hết hạn trước"
+              unit=" ngày"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div className="flex items-start gap-2.5">
+              <Smartphone className="mt-0.5 size-4 shrink-0 text-[#007aff]" />
+              <div>
+                <div className="text-sm font-medium text-neutral-900 dark:text-white">
+                  Ứng dụng PWA & Hoạt động Offline
+                </div>
+                <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                  {pwa.isInstalled
+                    ? 'Đang chạy ở chế độ ứng dụng độc lập (PWA) và lưu toàn bộ dữ liệu offline.'
+                    : pwa.isIosSafari
+                      ? 'Trên iPhone/iPad: bấm Chia sẻ (Share) → Thêm vào Màn hình chính (Add to Home Screen).'
+                      : 'Hỗ trợ cài đặt trực tiếp thành ứng dụng trên điện thoại/máy tính và chạy không cần Internet.'}
+                </p>
+              </div>
+            </div>
+            {pwa.isInstalled ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                <CheckCircle2 className="size-3.5" />
+                Đã cài đặt PWA
+              </span>
+            ) : pwa.canInstall ? (
+              <AppButton
+                size="md"
+                variant="primary"
+                onClick={async () => {
+                  const accepted = await pwa.promptInstall()
+                  if (accepted) toast.success('Đã cài SellerHub thành công!')
+                }}
+                icon={<Download />}
+                iconPosition="start"
+              >
+                Cài đặt ứng dụng
+              </AppButton>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3: Local Backup & Data Management */}
+      <section className="grid grid-cols-1 gap-5 border-t border-black/[0.08] pt-6 pb-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10 dark:border-white/[0.08]">
+        <div>
+          <h2 className="text-[15px] font-semibold text-neutral-900 dark:text-white">
+            Sao lưu & Dữ liệu
+          </h2>
+          <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+            Dữ liệu lưu cục bộ trên trình duyệt (IndexedDB). Xuất bản sao lưu JSON định kỳ hoặc tải báo cáo CSV.
+          </p>
+        </div>
+
+        <div className="divide-y divide-black/[0.07] border-y border-black/[0.07] dark:divide-white/[0.08] dark:border-white/[0.08]">
+          <div className="flex flex-wrap items-center justify-between gap-2 py-4 text-xs text-neutral-500 dark:text-neutral-400">
+            <span>
+              Đang lưu:{' '}
+              <b className="text-neutral-900 dark:text-white">{categories.length}</b> danh mục ·{' '}
+              <b className="text-neutral-900 dark:text-white">{items.length}</b> mục kho ·{' '}
+              <b className="text-neutral-900 dark:text-white">{mails.length}</b> mail ·{' '}
+              <b className="text-neutral-900 dark:text-white">{transactions.length}</b> phiếu thu/chi
+            </span>
+            <span>
+              Sao lưu gần nhất:{' '}
+              <b className="text-neutral-900 dark:text-white">
+                {settings.lastBackupAt ? formatDateTimeVN(settings.lastBackupAt) : 'Chưa sao lưu'}
+              </b>
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 py-4">
+            <div>
+              <div className="text-sm font-medium text-neutral-900 dark:text-white">
+                Sao lưu & Xuất báo cáo
+              </div>
+              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                Tải file JSON toàn bộ dữ liệu hoặc xuất CSV / khôi phục / đặt lại kho
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <AppButton
+                size="md"
+                variant="primary"
+                onClick={handleBackupDownload}
+                icon={<Download />}
+                iconPosition="start"
+              >
+                Sao lưu JSON
+              </AppButton>
+
+              <AppMenu>
+                <AppActionMenuTrigger label="Thao tác" />
+                <AppMenuContent align="end">
+                  <AppMenuGroup>
+                    <AppMenuGroupLabel>Khôi phục</AppMenuGroupLabel>
+                    <AppMenuItem onSelect={() => fileInputRef.current?.click()}>
+                      <AppMenuItemIcon>
+                        <Upload />
+                      </AppMenuItemIcon>
+                      <span>Khôi phục từ file JSON</span>
+                    </AppMenuItem>
+                  </AppMenuGroup>
+                  <AppMenuSeparator />
+                  <AppMenuGroup>
+                    <AppMenuGroupLabel>Xuất Excel CSV</AppMenuGroupLabel>
+                    <AppMenuItem
+                      onSelect={() => {
+                        exportInventoryCSV(items, categories)
+                        toast.success('Đã xuất CSV Kho hàng.')
                       }}
                     >
-                      Lưu
-                    </AppButton>
-                  </div>
-                </div>
+                      <AppMenuItemIcon>
+                        <FileSpreadsheet />
+                      </AppMenuItemIcon>
+                      <span>Xuất CSV Kho hàng</span>
+                    </AppMenuItem>
+                    <AppMenuItem
+                      onSelect={() => {
+                        exportMailsCSV(mails, items, categories)
+                        toast.success('Đã xuất CSV Kho Mail.')
+                      }}
+                    >
+                      <AppMenuItemIcon>
+                        <FileSpreadsheet />
+                      </AppMenuItemIcon>
+                      <span>Xuất CSV Kho Mail</span>
+                    </AppMenuItem>
+                    <AppMenuItem
+                      onSelect={() => {
+                        exportTransactionsCSV(transactions)
+                        toast.success('Đã xuất CSV Sổ Thu/Chi.')
+                      }}
+                    >
+                      <AppMenuItemIcon>
+                        <FileSpreadsheet />
+                      </AppMenuItemIcon>
+                      <span>Xuất CSV Sổ Thu/Chi</span>
+                    </AppMenuItem>
+                  </AppMenuGroup>
+                  <AppMenuSeparator />
+                  <AppMenuGroup>
+                    <AppMenuGroupLabel>Quản lý dữ liệu</AppMenuGroupLabel>
+                    <AppMenuItem onSelect={() => setConfirmDemoOpen(true)}>
+                      <AppMenuItemIcon>
+                        <RotateCcw />
+                      </AppMenuItemIcon>
+                      <span>Nạp lại dữ liệu mẫu</span>
+                    </AppMenuItem>
+                    <AppMenuItem
+                      destructive
+                      onSelect={() => setConfirmCleanOpen(true)}
+                    >
+                      <AppMenuItemIcon>
+                        <Trash2 />
+                      </AppMenuItemIcon>
+                      <span>Xóa sạch dữ liệu</span>
+                    </AppMenuItem>
+                  </AppMenuGroup>
+                </AppMenuContent>
+              </AppMenu>
 
-                <div className="py-1">
-                  <AppSlider
-                    min={1}
-                    max={30}
-                    step={1}
-                    value={settings.expiryWarningDays}
-                    onChange={(days) => onUpdateSettings({ expiryWarningDays: days })}
-                    label="Báo sắp hết hạn trước (ngày)"
-                    unit=" ngày"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-black/[0.06] pt-4 dark:border-white/[0.08]">
-                <div className="flex items-start gap-2.5 text-xs">
-                  <Smartphone className="mt-0.5 size-4 shrink-0 text-[#007aff]" />
-                  <div>
-                    <div className="font-semibold text-neutral-900 dark:text-white">
-                      Ứng dụng PWA & Hoạt động Offline
-                    </div>
-                    <p className="mt-0.5 text-neutral-500 dark:text-neutral-400">
-                      {pwa.isInstalled
-                        ? 'Đang chạy ở chế độ ứng dụng độc lập (PWA) và lưu toàn bộ dữ liệu offline.'
-                        : pwa.isIosSafari
-                          ? 'Trên iPhone/iPad: bấm Chia sẻ (Share) → Thêm vào Màn hình chính (Add to Home Screen).'
-                          : 'Hỗ trợ cài đặt trực tiếp thành ứng dụng trên điện thoại/máy tính và chạy không cần Internet.'}
-                    </p>
-                  </div>
-                </div>
-                {pwa.isInstalled ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    <CheckCircle2 className="size-3.5" />
-                    Đã cài đặt PWA
-                  </span>
-                ) : pwa.canInstall ? (
-                  <AppButton
-                    size="md"
-                    variant="primary"
-                    onClick={async () => {
-                      const accepted = await pwa.promptInstall()
-                      if (accepted) toast.success('Đã cài SellerHub thành công!')
-                    }}
-                    icon={<Download />}
-                    iconPosition="start"
-                  >
-                    Cài đặt ứng dụng
-                  </AppButton>
-                ) : null}
-              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={handleFileImport}
+                className="hidden"
+              />
             </div>
-          </AppAccordionContent>
-        </AppAccordionItem>
+          </div>
 
-        {/* Tile 3: Local IndexedDB Backup, CSV & Clean Reset */}
-        <AppAccordionItem value="backup">
-          <AppAccordionTrigger>Sao lưu cục bộ (JSON / CSV) & Quản lý dữ liệu</AppAccordionTrigger>
-          <AppAccordionContent>
-            <div className="flex flex-col gap-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="opacity-70">
-                  Lưu cục bộ trên trình duyệt: <b>{categories.length}</b> danh mục · <b>{items.length}</b> mục kho ·{' '}
-                  <b>{mails.length}</b> mail · <b>{transactions.length}</b> phiếu thu/chi
-                </span>
-                <span className="opacity-70">
-                  Sao lưu gần nhất:{' '}
-                  <b>{settings.lastBackupAt ? formatDateTimeVN(settings.lastBackupAt) : 'Chưa sao lưu'}</b>
-                </span>
+          <div className="flex flex-col gap-2.5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="text-sm font-medium text-neutral-900 dark:text-white">
+                Chế độ khi khôi phục JSON
               </div>
+              <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                Chọn ghi đè toàn bộ hoặc gộp thêm khi nhập file sao lưu
+              </p>
+            </div>
+            <div className="w-full sm:w-64">
+              <AppSelect
+                surface="page"
+                options={IMPORT_MODE_OPTIONS}
+                value={importMode}
+                onValueChange={(v) => v && setImportMode(v as 'replace' | 'merge')}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
 
-              <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <AppButton
-                    size="md"
-                    variant="primary"
-                    onClick={handleBackupDownload}
-                    icon={<Download />}
-                    iconPosition="start"
-                  >
-                    Sao lưu JSON
-                  </AppButton>
+      {/* Responsive Dialog: Add / Edit Product Category & Delivery Template */}
+      <AppDialog
+        open={showCatEditor}
+        onOpenChange={setShowCatEditor}
+        snapPoints={[0.78, 0.94]}
+        defaultSnapPoint={0.78}
+      >
+        <AppDialogContent className="md:max-w-xl">
+          <AppDialogHeader>
+            <AppDialogTitle>
+              {editingCatId ? `Chỉnh sửa: ${catForm.name}` : 'Tạo sản phẩm mới'}
+            </AppDialogTitle>
+            <AppDialogDescription>
+              Cấu hình đơn giá mặc định, thời hạn bảo hành và mẫu tin nhắn 1-click Copy giao khách.
+            </AppDialogDescription>
+          </AppDialogHeader>
 
-                  <AppMenu>
-                    <AppActionMenuTrigger label="Thao tác" />
-                    <AppMenuContent align="start">
-                      <AppMenuGroup>
-                        <AppMenuGroupLabel>Khôi phục</AppMenuGroupLabel>
-                        <AppMenuItem onSelect={() => fileInputRef.current?.click()}>
-                          <AppMenuItemIcon>
-                            <Upload />
-                          </AppMenuItemIcon>
-                          <span>Khôi phục từ file JSON</span>
-                        </AppMenuItem>
-                      </AppMenuGroup>
-                      <AppMenuSeparator />
-                      <AppMenuGroup>
-                        <AppMenuGroupLabel>Xuất Excel CSV</AppMenuGroupLabel>
-                        <AppMenuItem
-                          onSelect={() => {
-                            exportInventoryCSV(items, categories)
-                            toast.success('Đã xuất CSV Kho hàng.')
-                          }}
-                        >
-                          <AppMenuItemIcon>
-                            <FileSpreadsheet />
-                          </AppMenuItemIcon>
-                          <span>Xuất CSV Kho hàng</span>
-                        </AppMenuItem>
-                        <AppMenuItem
-                          onSelect={() => {
-                            exportMailsCSV(mails, items, categories)
-                            toast.success('Đã xuất CSV Kho Mail.')
-                          }}
-                        >
-                          <AppMenuItemIcon>
-                            <FileSpreadsheet />
-                          </AppMenuItemIcon>
-                          <span>Xuất CSV Kho Mail</span>
-                        </AppMenuItem>
-                        <AppMenuItem
-                          onSelect={() => {
-                            exportTransactionsCSV(transactions)
-                            toast.success('Đã xuất CSV Sổ Thu/Chi.')
-                          }}
-                        >
-                          <AppMenuItemIcon>
-                            <FileSpreadsheet />
-                          </AppMenuItemIcon>
-                          <span>Xuất CSV Sổ Thu/Chi</span>
-                        </AppMenuItem>
-                      </AppMenuGroup>
-                      <AppMenuSeparator />
-                      <AppMenuGroup>
-                        <AppMenuGroupLabel>Quản lý dữ liệu</AppMenuGroupLabel>
-                        <AppMenuItem onSelect={() => setConfirmDemoOpen(true)}>
-                          <AppMenuItemIcon>
-                            <RotateCcw />
-                          </AppMenuItemIcon>
-                          <span>Nạp lại dữ liệu mẫu</span>
-                        </AppMenuItem>
-                        <AppMenuItem
-                          destructive
-                          onSelect={() => setConfirmCleanOpen(true)}
-                        >
-                          <AppMenuItemIcon>
-                            <Trash2 />
-                          </AppMenuItemIcon>
-                          <span>Xóa sạch dữ liệu</span>
-                        </AppMenuItem>
-                      </AppMenuGroup>
-                    </AppMenuContent>
-                  </AppMenu>
-
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={handleFileImport}
-                    className="hidden"
+          <form onSubmit={handleSaveCat} className="flex min-h-0 flex-1 flex-col">
+            <AppDialogBody className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium opacity-70">Tên sản phẩm *</span>
+                  <AppInput
+                    required
+                    value={catForm.name}
+                    onValueChange={(v) => setCatForm((p) => ({ ...p, name: v }))}
+                    placeholder="VD: Claude Pro (Acc 1-1)"
+                    clearLabel="Xóa"
+                    className="w-full"
                   />
                 </div>
-
                 <AppSelect
-                  label="Chế độ khi khôi phục JSON"
-                  options={IMPORT_MODE_OPTIONS}
-                  value={importMode}
-                  onValueChange={(v) => v && setImportMode(v as 'replace' | 'merge')}
+                  label="Loại sản phẩm"
+                  options={KIND_OPTIONS}
+                  value={catForm.kind}
+                  onValueChange={(v) => v && setCatForm((p) => ({ ...p, kind: v as ProductKind }))}
                 />
               </div>
-            </div>
-          </AppAccordionContent>
-        </AppAccordionItem>
-      </AppAccordion>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium opacity-70">Giá nhập (VNĐ)</span>
+                  <AppInput
+                    type="number"
+                    min={0}
+                    step={1000}
+                    clearable={false}
+                    value={String(catForm.defaultCost)}
+                    onValueChange={(v) =>
+                      setCatForm((p) => ({ ...p, defaultCost: Math.max(0, Number(v) || 0) }))
+                    }
+                    className="w-full"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium opacity-70">Giá bán (VNĐ)</span>
+                  <AppInput
+                    type="number"
+                    min={0}
+                    step={1000}
+                    clearable={false}
+                    value={String(catForm.defaultPrice)}
+                    onValueChange={(v) =>
+                      setCatForm((p) => ({ ...p, defaultPrice: Math.max(0, Number(v) || 0) }))
+                    }
+                    className="w-full"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium opacity-70">Bảo hành (ngày)</span>
+                  <AppInput
+                    type="number"
+                    min={1}
+                    clearable={false}
+                    value={String(catForm.defaultWarrantyDays)}
+                    onValueChange={(v) =>
+                      setCatForm((p) => ({
+                        ...p,
+                        defaultWarrantyDays: Math.max(1, Number(v) || 30),
+                      }))
+                    }
+                    className="w-full"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-medium opacity-70">Báo sắp hết ≤</span>
+                  <AppInput
+                    type="number"
+                    min={0}
+                    clearable={false}
+                    value={String(catForm.lowStockThreshold)}
+                    onValueChange={(v) =>
+                      setCatForm((p) => ({
+                        ...p,
+                        lowStockThreshold: Math.max(0, Number(v) || 0),
+                      }))
+                    }
+                    className="w-full"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">
+                  Mẫu tin giao khách (Biến: <code>{'{{product}}'}</code>, <code>{'{{email}}'}</code>,{' '}
+                  <code>{'{{password}}'}</code>, <code>{'{{twoFactor}}'}</code>, <code>{'{{keyCode}}'}</code>,{' '}
+                  <code>{'{{customerName}}'}</code>, <code>{'{{customerExpiry}}'}</code>)
+                </span>
+                <textarea
+                  rows={5}
+                  value={catForm.deliveryTemplate}
+                  onChange={(e) => setCatForm((p) => ({ ...p, deliveryTemplate: e.target.value }))}
+                  className="w-full rounded-2xl border border-black/10 bg-black/[0.03] p-3 font-mono text-base outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
+                />
+              </div>
+            </AppDialogBody>
+
+            <AppDialogFooter>
+              <AppDialogClose variant="quiet">Hủy</AppDialogClose>
+              <AppButton
+                size="md"
+                type="submit"
+                variant="primary"
+                icon={<Save />}
+                iconPosition="start"
+                className="px-5"
+              >
+                Lưu danh mục
+              </AppButton>
+            </AppDialogFooter>
+          </form>
+        </AppDialogContent>
+      </AppDialog>
 
       <AppConfirmAlert
         open={Boolean(deleteCatTarget)}

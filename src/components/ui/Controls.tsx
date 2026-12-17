@@ -68,15 +68,23 @@ export function AppSwitch({
   label,
   description,
   disabled = false,
+  flat = false,
 }: {
   checked: boolean
   onChange: (checked: boolean) => void
   label: string
   description?: string
   disabled?: boolean
+  flat?: boolean
 }) {
   return (
-    <Field className="flex items-center justify-between gap-4 rounded-2xl border border-black/[0.07] bg-black/[0.02] px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.03]">
+    <Field
+      className={
+        flat
+          ? 'flex items-center justify-between gap-4 py-4'
+          : 'flex items-center justify-between gap-4 rounded-2xl border border-black/[0.07] bg-black/[0.02] px-4 py-3 dark:border-white/[0.08] dark:bg-white/[0.03]'
+      }
+    >
       <div className="flex flex-col">
         <FieldLabel className="cursor-pointer text-sm font-medium text-neutral-900 select-none dark:text-white">
           {label}
