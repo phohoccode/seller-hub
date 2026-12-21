@@ -322,7 +322,13 @@ export function resolveMailViewState(
     (linkedItem ? categoriesById.get(linkedItem.categoryId) : undefined) ??
     (mail.linkedCategoryId ? categoriesById.get(mail.linkedCategoryId) : undefined)
 
-  if (mail.status === 'faulty' || linkedItem?.status === 'faulty') {
+  const isFaulty =
+    mail.status === 'faulty' ||
+    linkedItem?.status === 'faulty' ||
+    Boolean(mail.faultReason?.trim()) ||
+    Boolean(linkedItem?.faultReason?.trim())
+
+  if (isFaulty) {
     return {
       state: 'faulty',
       linkedItem,

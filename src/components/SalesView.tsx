@@ -256,11 +256,19 @@ export function SalesView({
   const reclaimSlot = async (sale: FlattenedSale) => {
     if (isAssignmentUnpaid(sale.assignment)) {
       await onCancelUnpaid(sale.item.id, sale.assignment.id)
-      toast.success('Đã thu hồi — tài khoản trở về Sẵn sàng trong kho.')
+      toast.success(
+        sale.item.status === 'faulty'
+          ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+          : 'Đã thu hồi — tài khoản trở về Sẵn sàng trong kho.',
+      )
       return
     }
     await onUpdateAssignment(sale.item.id, sale.assignment.id, { status: 'expired' })
-    toast.success('Đã thu hồi — sản phẩm sẵn sàng bán lại cho khách mới.')
+    toast.success(
+      sale.item.status === 'faulty'
+        ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+        : 'Đã thu hồi — sản phẩm sẵn sàng bán lại cho khách mới.',
+    )
   }
 
   const handleConfirmPaid = async (sale: FlattenedSale) => {
@@ -359,6 +367,14 @@ export function SalesView({
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
                         <span>{category?.name ?? 'Sản phẩm'}</span>
+                        {item.status === 'faulty' && (
+                          <span
+                            title={item.faultReason}
+                            className="inline-flex items-center rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-400"
+                          >
+                            Bị lỗi / Hỏng
+                          </span>
+                        )}
                         {unpaid && (
                           <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
                             Chờ thanh toán (Khách đang kiểm tra)

@@ -93,8 +93,10 @@ export function QuickSellModal({
   } | null>(null)
   const [copied, setCopied] = useState(false)
 
+  const safePreselected =
+    preselectedItem && getRemainingSlots(preselectedItem) > 0 ? preselectedItem : null
   const activeItem =
-    preselectedItem ??
+    safePreselected ??
     sellableItems.find((it) => it.id === selectedItemId) ??
     sellableItems[0] ??
     null
@@ -102,7 +104,7 @@ export function QuickSellModal({
 
   useEffect(() => {
     if (!open) return
-    const target = preselectedItem ?? sellableItems[0] ?? null
+    const target = safePreselected ?? sellableItems[0] ?? null
     const today = todayDateStr()
     setSelectedItemId(target?.id ?? '')
     const cat = target ? catMap.get(target.categoryId) : undefined
@@ -263,7 +265,7 @@ export function QuickSellModal({
             ) : (
               <form onSubmit={handleConfirmSell} className="flex min-h-0 flex-1 flex-col">
                 <AppDialogBody className="space-y-3.5">
-                {!preselectedItem ? (
+                {!safePreselected ? (
                   <AppSelect
                     label={`Chọn Tài khoản / Key xuất kho${activeCat ? ` (${activeCat.name})` : ''}`}
                     options={sellableOptions}

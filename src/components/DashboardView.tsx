@@ -740,6 +740,14 @@ export function DashboardView({
                             >
                               {formatVND(entry.soldPrice)}
                             </span>
+                            {entry.kind === 'account' && entry.item.status === 'faulty' && (
+                              <span
+                                title={entry.item.faultReason}
+                                className="inline-flex items-center rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-400"
+                              >
+                                Bị lỗi
+                              </span>
+                            )}
                           </div>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 dark:text-neutral-400">
                             <span className={`truncate font-mono ${blurClass}`}>
@@ -755,7 +763,11 @@ export function DashboardView({
                             onClick={async () => {
                               if (entry.kind === 'account') {
                                 await onCancelUnpaid(entry.item.id, entry.assignment.id)
-                                toast.success('Đã thu hồi tài khoản về kho Sẵn sàng.')
+                                toast.success(
+                                  entry.item.status === 'faulty'
+                                    ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+                                    : 'Đã thu hồi tài khoản về kho Sẵn sàng.',
+                                )
                               } else {
                                 await onCancelUnpaidDirectMail(entry.mail.id)
                                 toast.success('Đã thu hồi mail về Chưa sử dụng.')

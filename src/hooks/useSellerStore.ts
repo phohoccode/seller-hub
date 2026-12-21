@@ -106,19 +106,229 @@ async function unlinkMailsForDeletedItems(itemIds: string[], now: string) {
   )
 }
 
-async function linkMatchingMailToItem(item: InventoryItem, now: string) {
-  if (item.kind !== 'account' || !item.email) return
+async function findLinkedMailsForItem(item: InventoryItem): Promise<MailEntry[]> {
+  const norm = item.kind === 'account' && item.email ? item.email.trim().toLowerCase() : null
+  return db.mails
+    .filter(
+      (m) =>
+        m.linkedItemId === item.id ||
+        Boolean(norm && m.email.trim().toLowerCase() === norm),
+    )
+    .toArray()
+}
+
+async function syncLinkedMailsFaultState(
+  item: InventoryItem,
+  faulty: boolean,
+  faultReason: string | undefined,
+  now: string,
+) {
+  const linkedMails = await findLinkedMailsForItem(item)
+  if (linkedMails.length === 0) return
+
+  const cleanReason = faultReason?.trim()
+  const updates: MailEntry[] = []
+
+  for (const m of linkedMails) {
+    if (faulty) {
+      updates.push({
+        ...m,
+        status: 'faulty',
+        faultReason: cleanReason || m.faultReason || 'Bị lỗi / Hỏng',
+        linkedItemId: item.id,
+        linkedCategoryId: item.categoryId,
+        upgradedAt: m.upgradedAt ?? item.createdAt,
+        updatedAt: now,
+      })
+    } else if (m.status === 'faulty' || m.faultReason) {
+      updates.push({
+        ...m,
+        status: 'upgraded',
+        faultReason: undefined,
+        linkedItemId: item.id,
+        linkedCategoryId: item.categoryId,
+        upgradedAt: m.upgradedAt ?? item.createdAt,
+        updatedAt: now,
+      })
+    }
+  }
+
+  if (updates.length > 0) {
+    await db.mails.bulkPut(updates)
+  }
+}
+
+async function syncLinkedItemFaultState(
+  mail: MailEntry,
+  faulty: boolean,
+  faultReason: string | undefined,
+  now: string,
+) {
+  const norm = mail.email.trim().toLowerCase()
+  const linkedItem =
+    (mail.linkedItemId ? await db.items.get(mail.linkedItemId) : undefined) ??
+    (await db.items
+      .filter((it) => it.kind === 'account' && it.email?.trim().toLowerCase() === norm)
+      .first())
+  if (!linkedItem) return
+
+  const cleanReason = faultReason?.trim()
+  if (faulty) {
+    await db.items.put({
+      ...linkedItem,
+      status: 'faulty',
+      faultReason: cleanReason || linkedItem.faultReason || 'Bị lỗi / Hỏng',
+      updatedAt: now,
+    })
+  } else if (linkedItem.status === 'faulty' || linkedItem.faultReason) {
+    const temp: InventoryItem = {
+      ...linkedItem,
+      status: 'available',
+      faultReason: undefined,
+      updatedAt: now,
+    }
+    temp.status = computeItemStatus(temp)
+    await db.items.put(temp)
+  }
+}
+
+async function linkMatchingMailToItem(item: InventoryItem, now: string): Promise<InventoryItem> {
+  if (item.kind !== 'account' || !item.email) return item
   const norm = item.email.trim().toLowerCase()
   const matched = await db.mails.filter((m) => m.email.trim().toLowerCase() === norm).first()
-  if (!matched || matched.linkedItemId || matched.status === 'faulty') return
-  await db.mails.put({
-    ...matched,
-    status: 'upgraded',
-    linkedItemId: item.id,
-    linkedCategoryId: item.categoryId,
-    upgradedAt: matched.upgradedAt ?? now,
-    updatedAt: now,
+  if (!matched) return item
+
+  const isMailFaulty = matched.status === 'faulty' || Boolean(matched.faultReason?.trim())
+  const isItemFaulty = item.status === 'faulty' || Boolean(item.faultReason?.trim())
+  const bothFaulty = isMailFaulty || isItemFaulty
+  const sharedReason =
+    item.faultReason?.trim() ||
+    matched.faultReason?.trim() ||
+    (bothFaulty ? 'Bị lỗi / Hỏng' : undefined)
+
+  if (!matched.linkedItemId || bothFaulty) {
+    await db.mails.put({
+      ...matched,
+      status: bothFaulty ? 'faulty' : 'upgraded',
+      faultReason: bothFaulty ? sharedReason : matched.faultReason,
+      linkedItemId: item.id,
+      linkedCategoryId: item.categoryId,
+      upgradedAt: matched.upgradedAt ?? now,
+      updatedAt: now,
+    })
+  }
+
+  if (bothFaulty && (item.status !== 'faulty' || !item.faultReason)) {
+    const healedItem: InventoryItem = {
+      ...item,
+      status: 'faulty',
+      faultReason: sharedReason,
+      updatedAt: now,
+    }
+    await db.items.put(healedItem)
+    return healedItem
+  }
+
+  return item
+}
+
+async function reconcileFaultyStates(): Promise<boolean> {
+  let changed = false
+  const now = new Date().toISOString()
+
+  await db.transaction('rw', db.items, db.mails, async () => {
+    const [allItems, allMails] = await Promise.all([db.items.toArray(), db.mails.toArray()])
+    const itemUpdates = new Map<string, InventoryItem>()
+    const mailUpdates = new Map<string, MailEntry>()
+
+    const getItem = (it: InventoryItem) => itemUpdates.get(it.id) ?? it
+    const getMail = (m: MailEntry) => mailUpdates.get(m.id) ?? m
+
+    for (const rawItem of allItems) {
+      const it = getItem(rawItem)
+      if (it.status !== 'faulty' && it.faultReason?.trim()) {
+        itemUpdates.set(it.id, { ...it, status: 'faulty', updatedAt: now })
+      }
+    }
+
+    for (const rawMail of allMails) {
+      const m = getMail(rawMail)
+      if (m.status !== 'faulty' && m.faultReason?.trim()) {
+        mailUpdates.set(m.id, { ...m, status: 'faulty', updatedAt: now })
+      }
+    }
+
+    const mailsByLinkedId = new Map<string, MailEntry[]>()
+    const mailsByEmail = new Map<string, MailEntry[]>()
+    for (const rawMail of allMails) {
+      const m = getMail(rawMail)
+      if (m.linkedItemId) {
+        const list = mailsByLinkedId.get(m.linkedItemId) ?? []
+        list.push(m)
+        mailsByLinkedId.set(m.linkedItemId, list)
+      }
+      const norm = m.email.trim().toLowerCase()
+      const byEmail = mailsByEmail.get(norm) ?? []
+      byEmail.push(m)
+      mailsByEmail.set(norm, byEmail)
+    }
+
+    for (const rawItem of allItems) {
+      const it = getItem(rawItem)
+      const matchedSet = new Map<string, MailEntry>()
+      for (const m of mailsByLinkedId.get(it.id) ?? []) matchedSet.set(m.id, getMail(m))
+      if (it.kind === 'account' && it.email) {
+        for (const m of mailsByEmail.get(it.email.trim().toLowerCase()) ?? []) {
+          matchedSet.set(m.id, getMail(m))
+        }
+      }
+      const matchedMails = Array.from(matchedSet.values())
+      if (matchedMails.length === 0) continue
+
+      const itemFaulty = it.status === 'faulty'
+      const mailFaulty = matchedMails.some((m) => m.status === 'faulty')
+      if (!itemFaulty && !mailFaulty) continue
+
+      const sharedReason =
+        it.faultReason?.trim() ||
+        matchedMails.find((m) => m.faultReason?.trim())?.faultReason?.trim() ||
+        'Bị lỗi / Hỏng'
+
+      if (it.status !== 'faulty' || it.faultReason !== sharedReason) {
+        itemUpdates.set(it.id, {
+          ...it,
+          status: 'faulty',
+          faultReason: sharedReason,
+          updatedAt: now,
+        })
+      }
+
+      for (const m of matchedMails) {
+        if (m.status !== 'faulty' || m.faultReason !== sharedReason || !m.linkedItemId) {
+          mailUpdates.set(m.id, {
+            ...m,
+            status: 'faulty',
+            faultReason: sharedReason,
+            linkedItemId: m.linkedItemId ?? it.id,
+            linkedCategoryId: m.linkedCategoryId ?? it.categoryId,
+            upgradedAt: m.upgradedAt ?? it.createdAt,
+            updatedAt: now,
+          })
+        }
+      }
+    }
+
+    if (itemUpdates.size > 0) {
+      await db.items.bulkPut(Array.from(itemUpdates.values()))
+      changed = true
+    }
+    if (mailUpdates.size > 0) {
+      await db.mails.bulkPut(Array.from(mailUpdates.values()))
+      changed = true
+    }
   })
+
+  return changed
 }
 
 function applyHtmlTheme(theme: 'dark' | 'light') {
@@ -177,8 +387,9 @@ export function useSellerStore() {
     ;(async () => {
       try {
         await ensureInitialized()
+        const healed = await reconcileFaultyStates()
         if (active) {
-          await refresh({ markDirty: false })
+          await refresh({ markDirty: healed })
         }
       } finally {
         if (active) setLoading(false)
@@ -234,9 +445,10 @@ export function useSellerStore() {
         updatedAt: now,
       }
 
+      let savedItem = item
       await db.transaction('rw', db.items, db.transactions, db.mails, async () => {
         await db.items.put(item)
-        await linkMatchingMailToItem(item, now)
+        savedItem = await linkMatchingMailToItem(item, now)
         if (recordExpenseToday && item.costPrice > 0) {
           const tx: CashTransaction = {
             id: createId('tx'),
@@ -254,7 +466,7 @@ export function useSellerStore() {
       })
 
       await refresh()
-      return item
+      return savedItem
     },
     [categories, refresh],
   )
@@ -387,16 +599,18 @@ export function useSellerStore() {
     async (ids: string[], reason: string) => {
       if (ids.length === 0) return
       const now = new Date().toISOString()
-      await db.transaction('rw', db.items, async () => {
+      await db.transaction('rw', db.items, db.transactions, db.mails, async () => {
         for (const id of ids) {
           const item = await db.items.get(id)
           if (!item) continue
-          await db.items.put({
+          const updated: InventoryItem = {
             ...item,
             status: 'faulty',
             faultReason: reason.trim() || 'Đánh dấu lỗi hàng loạt',
             updatedAt: now,
-          })
+          }
+          await db.items.put(updated)
+          await syncLinkedMailsFaultState(updated, true, updated.faultReason, now)
         }
       })
       await refresh()
@@ -573,20 +787,26 @@ export function useSellerStore() {
             }
           : a,
       )
+      const shouldBeFaulty = Boolean(options?.markFaulty) || item.status === 'faulty'
       const nextItem: InventoryItem = {
         ...item,
         assignments: nextAssignments,
-        status: options?.markFaulty ? 'faulty' : 'available',
+        status: shouldBeFaulty ? 'faulty' : 'available',
         faultReason: options?.markFaulty
           ? reason || 'Acc lỗi khi khách kiểm tra'
           : item.faultReason,
         updatedAt: now,
       }
-      if (!options?.markFaulty) {
+      if (!shouldBeFaulty) {
         nextItem.status = computeItemStatus(nextItem)
       }
 
-      await db.items.put(nextItem)
+      await db.transaction('rw', db.items, db.mails, async () => {
+        await db.items.put(nextItem)
+        if (shouldBeFaulty) {
+          await syncLinkedMailsFaultState(nextItem, true, nextItem.faultReason, now)
+        }
+      })
       await refresh()
     },
     [refresh],
@@ -615,11 +835,16 @@ export function useSellerStore() {
     async (itemId: string, faultReason: string) => {
       const item = await db.items.get(itemId)
       if (!item) return
-      await db.items.put({
+      const now = new Date().toISOString()
+      const updated: InventoryItem = {
         ...item,
         status: 'faulty',
         faultReason: faultReason.trim() || 'Đánh dấu bị lỗi / hỏng',
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
+      }
+      await db.transaction('rw', db.items, db.mails, async () => {
+        await db.items.put(updated)
+        await syncLinkedMailsFaultState(updated, true, updated.faultReason, now)
       })
       await refresh()
     },
@@ -630,14 +855,18 @@ export function useSellerStore() {
     async (itemId: string) => {
       const item = await db.items.get(itemId)
       if (!item) return
+      const now = new Date().toISOString()
       const temp: InventoryItem = {
         ...item,
         status: 'available',
         faultReason: undefined,
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
       }
       temp.status = computeItemStatus(temp)
-      await db.items.put(temp)
+      await db.transaction('rw', db.items, db.mails, async () => {
+        await db.items.put(temp)
+        await syncLinkedMailsFaultState(temp, false, undefined, now)
+      })
       await refresh()
     },
     [refresh],
@@ -698,9 +927,12 @@ export function useSellerStore() {
       }
       nextReplacement.status = computeItemStatus(nextReplacement)
 
-      await db.transaction('rw', db.items, async () => {
+      await db.transaction('rw', db.items, db.mails, async () => {
         await db.items.put(nextSource)
         await db.items.put(nextReplacement)
+        if (markSourceFaulty) {
+          await syncLinkedMailsFaultState(nextSource, true, nextSource.faultReason, now)
+        }
       })
 
       await refresh()
@@ -759,8 +991,11 @@ export function useSellerStore() {
         relatedAssignmentId: asg.id,
       }
 
-      await db.transaction('rw', db.items, db.transactions, async () => {
+      await db.transaction('rw', db.items, db.transactions, db.mails, async () => {
         await db.items.put(nextItem)
+        if (markFaulty) {
+          await syncLinkedMailsFaultState(nextItem, true, nextItem.faultReason, now)
+        }
         if (tx.amount > 0) {
           await db.transactions.put(tx)
         }
@@ -838,6 +1073,7 @@ export function useSellerStore() {
   const applyCloudSnapshot = useCallback(
     async (payload: BackupPayload) => {
       await restoreFullBackup(payload, 'replace')
+      await reconcileFaultyStates()
       await refresh({ markDirty: false })
     },
     [refresh],
@@ -865,6 +1101,10 @@ export function useSellerStore() {
         .filter((it) => it.kind === 'account' && it.email?.trim().toLowerCase() === norm)
         .first()
 
+      const existingFaulty =
+        existingAccount &&
+        (existingAccount.status === 'faulty' || Boolean(existingAccount.faultReason?.trim()))
+
       const entry: MailEntry = {
         id: createId('mail'),
         email,
@@ -875,11 +1115,8 @@ export function useSellerStore() {
         source: input.source?.trim() || undefined,
         costPrice: Math.max(0, Math.round(input.costPrice || 0)),
         importDate,
-        status: existingAccount
-          ? existingAccount.status === 'faulty'
-            ? 'faulty'
-            : 'upgraded'
-          : 'unused',
+        status: existingAccount ? (existingFaulty ? 'faulty' : 'upgraded') : 'unused',
+        faultReason: existingFaulty ? existingAccount.faultReason || 'Bị lỗi / Hỏng' : undefined,
         linkedItemId: existingAccount?.id,
         linkedCategoryId: existingAccount?.categoryId,
         upgradedAt: existingAccount ? existingAccount.createdAt : undefined,
@@ -888,8 +1125,16 @@ export function useSellerStore() {
         updatedAt: now,
       }
 
-      await db.transaction('rw', db.mails, db.transactions, async () => {
+      await db.transaction('rw', db.mails, db.transactions, db.items, async () => {
         await db.mails.put(entry)
+        if (existingFaulty && existingAccount && existingAccount.status !== 'faulty') {
+          await db.items.put({
+            ...existingAccount,
+            status: 'faulty',
+            faultReason: existingAccount.faultReason || 'Bị lỗi / Hỏng',
+            updatedAt: now,
+          })
+        }
         if (recordExpenseToday && entry.costPrice > 0) {
           await db.transactions.put({
             id: createId('tx'),
@@ -942,6 +1187,8 @@ export function useSellerStore() {
         const ts = new Date(baseTime + idx).toISOString()
         const email = row.email.trim()
         const matched = accByEmail.get(email.toLowerCase())
+        const matchedFaulty =
+          matched && (matched.status === 'faulty' || Boolean(matched.faultReason?.trim()))
         return {
           id: createId('mail'),
           email,
@@ -952,11 +1199,8 @@ export function useSellerStore() {
           source: common.source?.trim() || undefined,
           costPrice: Math.max(0, Math.round(common.costPricePerMail || 0)),
           importDate,
-          status: matched
-            ? matched.status === 'faulty'
-              ? 'faulty'
-              : 'upgraded'
-            : 'unused',
+          status: matched ? (matchedFaulty ? 'faulty' : 'upgraded') : 'unused',
+          faultReason: matchedFaulty ? matched.faultReason || 'Bị lỗi / Hỏng' : undefined,
           linkedItemId: matched?.id,
           linkedCategoryId: matched?.categoryId,
           upgradedAt: matched ? matched.createdAt : undefined,
@@ -1031,23 +1275,14 @@ export function useSellerStore() {
         for (const id of ids) {
           const mail = await db.mails.get(id)
           if (!mail) continue
-          await db.mails.put({
+          const updatedMail: MailEntry = {
             ...mail,
             status: 'faulty',
             faultReason: cleanReason,
             updatedAt: now,
-          })
-          if (mail.linkedItemId) {
-            const linked = await db.items.get(mail.linkedItemId)
-            if (linked && linked.status === 'available') {
-              await db.items.put({
-                ...linked,
-                status: 'faulty',
-                faultReason: cleanReason,
-                updatedAt: now,
-              })
-            }
           }
+          await db.mails.put(updatedMail)
+          await syncLinkedItemFaultState(updatedMail, true, cleanReason, now)
         }
       })
       await refresh()
@@ -1059,11 +1294,16 @@ export function useSellerStore() {
     async (id: string) => {
       const mail = await db.mails.get(id)
       if (!mail) return
-      await db.mails.put({
+      const now = new Date().toISOString()
+      const restored: MailEntry = {
         ...mail,
         status: mail.linkedItemId ? 'upgraded' : 'unused',
         faultReason: undefined,
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
+      }
+      await db.transaction('rw', db.mails, db.items, async () => {
+        await db.mails.put(restored)
+        await syncLinkedItemFaultState(restored, false, undefined, now)
       })
       await refresh()
     },
@@ -1281,6 +1521,7 @@ export function useSellerStore() {
     )
     const now = new Date().toISOString()
     const toWrite: MailEntry[] = []
+    const itemFixes: InventoryItem[] = []
 
     for (const acc of allAccounts) {
       if (!acc.email) continue
@@ -1297,6 +1538,7 @@ export function useSellerStore() {
           source: acc.source,
           costPrice: acc.costPrice,
           status: acc.status === 'faulty' ? 'faulty' : 'upgraded',
+          faultReason: acc.status === 'faulty' ? acc.faultReason : undefined,
           linkedItemId: acc.id,
           linkedCategoryId: acc.categoryId,
           upgradedAt: acc.createdAt,
@@ -1304,20 +1546,41 @@ export function useSellerStore() {
           createdAt: acc.createdAt,
           updatedAt: now,
         })
-      } else if (!curMail.linkedItemId) {
+      } else if (
+        !curMail.linkedItemId ||
+        (acc.status === 'faulty' && curMail.status !== 'faulty') ||
+        (curMail.status === 'faulty' && acc.status !== 'faulty')
+      ) {
+        const bothFaulty = acc.status === 'faulty' || curMail.status === 'faulty'
+        const reason =
+          acc.faultReason?.trim() ||
+          curMail.faultReason?.trim() ||
+          (bothFaulty ? 'Bị lỗi / Hỏng' : undefined)
         toWrite.push({
           ...curMail,
-          status: acc.status === 'faulty' ? 'faulty' : 'upgraded',
+          status: bothFaulty ? 'faulty' : 'upgraded',
+          faultReason: bothFaulty ? reason : curMail.faultReason,
           linkedItemId: acc.id,
           linkedCategoryId: acc.categoryId,
           upgradedAt: curMail.upgradedAt ?? acc.createdAt,
           updatedAt: now,
         })
+        if (bothFaulty && acc.status !== 'faulty') {
+          itemFixes.push({
+            ...acc,
+            status: 'faulty',
+            faultReason: reason,
+            updatedAt: now,
+          })
+        }
       }
     }
 
-    if (toWrite.length > 0) {
-      await db.mails.bulkPut(toWrite)
+    if (toWrite.length > 0 || itemFixes.length > 0) {
+      await db.transaction('rw', db.mails, db.items, async () => {
+        if (toWrite.length > 0) await db.mails.bulkPut(toWrite)
+        if (itemFixes.length > 0) await db.items.bulkPut(itemFixes)
+      })
       await refresh()
     }
     return toWrite.length

@@ -80,6 +80,7 @@ export function InventoryView({
   onEditItem,
   onSellItem,
   onWarrantyItem,
+  onRestoreFaulty,
   onDeleteItem,
   onBulkDelete,
   onBulkMarkFaulty,
@@ -96,6 +97,7 @@ export function InventoryView({
   onEditItem: (item: InventoryItem) => void
   onSellItem: (item: InventoryItem) => void
   onWarrantyItem: (item: InventoryItem) => void
+  onRestoreFaulty: (itemId: string) => Promise<void>
   onDeleteItem: (item: InventoryItem) => Promise<void>
   onBulkDelete: (ids: string[]) => Promise<void>
   onBulkMarkFaulty: (ids: string[], reason: string) => Promise<void>
@@ -573,8 +575,15 @@ export function InventoryView({
                     </td>
 
                     <td className="py-3 pr-2.5 align-middle whitespace-nowrap xl:pr-4">
-                      <div className="flex items-center gap-1.5 xl:gap-2">
-                        {activeAssignments.length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-1.5 xl:gap-2">
+                        {(item.status === 'faulty' || activeAssignments.length === 0) && (
+                          <span
+                            className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}
+                          >
+                            {statusMeta.label}
+                          </span>
+                        )}
+                        {activeAssignments.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5">
                             <AppPopover>
                               <AppPopoverTrigger className="inline-flex h-8 max-w-[110px] cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.08] bg-white px-2.5 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] xl:max-w-none xl:px-3 dark:border-white/[0.12] dark:bg-zinc-900 dark:text-neutral-200 dark:hover:bg-zinc-800">
@@ -631,7 +640,11 @@ export function InventoryView({
                                               type="button"
                                               onClick={async () => {
                                                 await onCancelUnpaid(item.id, asg.id)
-                                                toast.success('Đã thu hồi tài khoản về trạng thái Sẵn sàng.')
+                                                toast.success(
+                                                  item.status === 'faulty'
+                                                    ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+                                                    : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
+                                                )
                                               }}
                                               className="cursor-pointer rounded-full border border-black/10 px-2.5 py-1 text-[11px] font-medium text-neutral-600 transition hover:bg-black/[0.05] dark:border-white/15 dark:text-neutral-300 dark:hover:bg-white/[0.08]"
                                             >
@@ -661,12 +674,6 @@ export function InventoryView({
                               </span>
                             )}
                           </div>
-                        ) : (
-                          <span
-                            className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}
-                          >
-                            {statusMeta.label}
-                          </span>
                         )}
                       </div>
                     </td>
@@ -702,7 +709,28 @@ export function InventoryView({
                       <div className="inline-flex justify-end">
                         <AppMenu>
                           <AppButtonGroup aria-label="Thao tác sản phẩm">
-                            {remaining > 0 ? (
+                            {item.status === 'faulty' ? (
+                              activeAssignments.length > 0 ? (
+                                <AppButtonGroupItem
+                                  onClick={() => onWarrantyItem(item)}
+                                  className="gap-1 px-2.5 text-rose-600 xl:gap-1.5 xl:px-3.5 dark:text-rose-400"
+                                >
+                                  <ShieldAlert />
+                                  <span>Bảo hành</span>
+                                </AppButtonGroupItem>
+                              ) : (
+                                <AppButtonGroupItem
+                                  onClick={async () => {
+                                    await onRestoreFaulty(item.id)
+                                    toast.success('Đã khôi phục sản phẩm về kho.')
+                                  }}
+                                  className="gap-1 px-2.5 xl:gap-1.5 xl:px-3.5"
+                                >
+                                  <RotateCcw />
+                                  <span>Khôi phục</span>
+                                </AppButtonGroupItem>
+                              )
+                            ) : remaining > 0 ? (
                               <AppButtonGroupItem
                                 onClick={() => onSellItem(item)}
                                 className="gap-1 px-2.5 text-[#007aff] xl:gap-1.5 xl:px-3.5"
@@ -748,7 +776,11 @@ export function InventoryView({
                                   onSelect={async () => {
                                     const target = unpaidAssignments[0]
                                     await onCancelUnpaid(item.id, target.id)
-                                    toast.success('Đã thu hồi tài khoản về trạng thái Sẵn sàng.')
+                                    toast.success(
+                                      item.status === 'faulty'
+                                        ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+                                        : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
+                                    )
                                   }}
                                 >
                                   <AppMenuItemIcon>
@@ -773,12 +805,14 @@ export function InventoryView({
                               </AppMenuItemIcon>
                               <span>Chỉnh sửa</span>
                             </AppMenuItem>
-                            <AppMenuItem onSelect={() => onWarrantyItem(item)}>
-                              <AppMenuItemIcon>
-                                <ShieldAlert />
-                              </AppMenuItemIcon>
-                              <span>{item.status === 'faulty' ? 'Gỡ trạng thái lỗi' : 'Đổi bảo hành / Báo lỗi'}</span>
-                            </AppMenuItem>
+                            {item.status !== 'faulty' && (
+                              <AppMenuItem onSelect={() => onWarrantyItem(item)}>
+                                <AppMenuItemIcon>
+                                  <ShieldAlert />
+                                </AppMenuItemIcon>
+                                <span>Đổi bảo hành / Báo lỗi</span>
+                              </AppMenuItem>
+                            )}
                             <AppMenuSeparator />
                             <AppMenuItem
                               destructive

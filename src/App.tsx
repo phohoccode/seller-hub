@@ -223,6 +223,7 @@ export function App() {
             onEditItem={openEditItem}
             onSellItem={(it) => openQuickSell(it)}
             onWarrantyItem={(it) => openWarranty(it)}
+            onRestoreFaulty={store.restoreItemFromFaulty}
             onDeleteItem={(it) => store.deleteItem(it.id)}
             onBulkDelete={store.bulkDeleteItems}
             onBulkMarkFaulty={store.bulkMarkFaulty}

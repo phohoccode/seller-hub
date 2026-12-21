@@ -227,6 +227,7 @@ export function MailView({
         mail.source,
         mail.note,
         mail.faultReason,
+        info.linkedItem?.faultReason,
         MAIL_PROVIDER_LABELS[mail.provider],
         info.linkedCategory?.name,
         info.customerName,
@@ -673,13 +674,13 @@ export function MailView({
                         )}
                       </div>
 
-                      {(mail.source || mail.faultReason) && (
+                      {(mail.source || mail.faultReason || info.linkedItem?.faultReason) && (
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 dark:text-neutral-400">
                           {mail.source && <span>{mail.source}</span>}
-                          {mail.faultReason && (
+                          {(mail.faultReason || info.linkedItem?.faultReason) && (
                             <span className="font-medium text-rose-500">
                               {mail.source ? '· ' : ''}
-                              {mail.faultReason}
+                              {mail.faultReason || info.linkedItem?.faultReason}
                             </span>
                           )}
                         </div>
@@ -828,7 +829,11 @@ export function MailView({
                                       info.linkedItem!.id,
                                       info.activeAssignment!.id,
                                     )
-                                    toast.success('Đã thu hồi tài khoản về trạng thái Sẵn sàng.')
+                                    toast.success(
+                                      info.linkedItem?.status === 'faulty'
+                                        ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+                                        : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
+                                    )
                                   }}
                                 >
                                   <AppMenuItemIcon>
