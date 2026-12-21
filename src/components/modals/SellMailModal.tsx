@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   AppButton,
+  AppDatePicker,
   AppDialog,
   AppDialogBody,
   AppDialogClose,
@@ -15,7 +16,7 @@ import {
 } from '@/components/ui'
 import type { SellDirectMailInput } from '@/hooks/useSellerStore'
 import type { MailEntry, PaymentStatus } from '@/types/seller'
-import { formatVND } from '@/utils/format'
+import { formatVND, todayDateStr } from '@/utils/format'
 
 export function SellMailModal({
   open,
@@ -31,6 +32,7 @@ export function SellMailModal({
   const [soldPrice, setSoldPrice] = useState('35000')
   const [customerName, setCustomerName] = useState('')
   const [customerContact, setCustomerContact] = useState('')
+  const [saleDate, setSaleDate] = useState(todayDateStr())
   const [note, setNote] = useState('')
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('paid')
   const [submitting, setSubmitting] = useState(false)
@@ -40,6 +42,7 @@ export function SellMailModal({
     setSoldPrice(String(Math.max(mail.costPrice + 15000, 35000)))
     setCustomerName('')
     setCustomerContact('')
+    setSaleDate(todayDateStr())
     setNote('')
     setPaymentStatus('paid')
   }, [open, mail])
@@ -56,6 +59,7 @@ export function SellMailModal({
         customerName: customerName.trim() || 'Khách lẻ',
         customerContact: customerContact.trim() || undefined,
         soldPrice: parsedPrice,
+        saleDate: saleDate || undefined,
         note: note.trim() || undefined,
         paymentStatus,
       })
@@ -138,7 +142,31 @@ export function SellMailModal({
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">Ngày xuất / Ngày bán</span>
+                <AppDatePicker
+                  surface="dialog"
+                  value={saleDate}
+                  onChange={setSaleDate}
+                  label="Chọn ngày xuất hàng"
+                  className="w-full justify-start"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">Ghi chú</span>
+                <AppInput
+                  value={note}
+                  onValueChange={setNote}
+                  placeholder="VD: Đã giao mail chưa kích hoạt..."
+                  clearLabel="Xóa"
+                  className="w-full"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5 pb-2">
               <span className="text-xs font-medium opacity-70">Trạng thái thanh toán</span>
               <AppTabs
                 aria-label="Trạng thái thanh toán mail lẻ"
@@ -150,17 +178,6 @@ export function SellMailModal({
                   { value: 'paid', label: 'Đã thanh toán' },
                   { value: 'unpaid', label: 'Chờ thanh toán (Khách kiểm tra)' },
                 ]}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5 pb-2">
-              <span className="text-xs font-medium opacity-70">Ghi chú</span>
-              <AppInput
-                value={note}
-                onValueChange={setNote}
-                placeholder="VD: Đã giao mail chưa kích hoạt..."
-                clearLabel="Xóa"
-                className="w-full"
               />
             </div>
           </AppDialogBody>

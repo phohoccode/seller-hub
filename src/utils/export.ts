@@ -11,7 +11,11 @@ import {
   TX_CATEGORY_LABELS,
   formatDateVN,
   getActiveAssignments,
+  getAssignmentSaleDate,
+  getItemImportDate,
   getItemPrimaryLabel,
+  getMailImportDate,
+  getMailSaleDate,
   isAssignmentUnpaid,
   resolveMailViewState,
   todayDateStr,
@@ -61,6 +65,7 @@ export function exportInventoryCSV(items: InventoryItem[], categories: ProductCa
     'Khách đang dùng',
     'Ghi chú',
     'Ngày nhập',
+    'Ngày xuất',
   ]
 
   const rows = items.map((item) => {
@@ -71,6 +76,7 @@ export function exportInventoryCSV(items: InventoryItem[], categories: ProductCa
           `${a.customerName}${isAssignmentUnpaid(a) ? ' [Chờ thanh toán]' : ''}${a.customerExpiry ? ` (hạn ${formatDateVN(a.customerExpiry)})` : ''}`,
       )
       .join('; ')
+    const saleDates = active.map((a) => formatDateVN(getAssignmentSaleDate(a))).join('; ')
     return [
       item.id,
       catMap.get(item.categoryId) ?? '',
@@ -87,7 +93,8 @@ export function exportInventoryCSV(items: InventoryItem[], categories: ProductCa
       item.originExpiry ? formatDateVN(item.originExpiry) : '',
       customers,
       item.note ?? '',
-      formatDateVN(item.createdAt),
+      formatDateVN(getItemImportDate(item)),
+      saleDates,
     ]
   })
 
@@ -158,10 +165,16 @@ export function exportMailsCSV(
     'Nguồn nhập',
     'Ghi chú',
     'Ngày nhập',
+    'Ngày xuất',
   ]
 
   const rows = mails.map((mail) => {
     const info = resolveMailViewState(mail, itemsById, itemsByEmail, catMap)
+    const saleDate = info.activeAssignment
+      ? formatDateVN(getAssignmentSaleDate(info.activeAssignment))
+      : info.isSold
+        ? formatDateVN(getMailSaleDate(mail))
+        : ''
     return [
       mail.email,
       mail.password ?? '',
@@ -175,7 +188,8 @@ export function exportMailsCSV(
       mail.upgradeCost ?? 0,
       mail.source ?? '',
       mail.note ?? '',
-      formatDateVN(mail.createdAt),
+      formatDateVN(getMailImportDate(mail)),
+      saleDate,
     ]
   })
 

@@ -49,7 +49,9 @@ import {
   formatExpiryLabel,
   formatVND,
   getActiveAssignments,
+  getAssignmentSaleDate,
   getExpiryState,
+  getItemImportDate,
   getItemPrimaryLabel,
   getRemainingSlots,
   getUnpaidAssignments,
@@ -437,7 +439,7 @@ export function InventoryView({
 
                     <td className="py-3 pr-2.5 align-middle xl:pr-4">
                       <div className="flex items-center gap-1.5">
-                        <span className={`max-w-[115px] truncate font-mono text-[13px] font-medium text-neutral-900 sm:max-w-[118px] xl:max-w-[270px] dark:text-white ${blurClass}`}>
+                        <span className={`max-w-[155px] truncate font-mono text-[13px] font-medium text-neutral-900 sm:max-w-[220px] xl:max-w-[280px] dark:text-white ${blurClass}`}>
                           {item.kind === 'key' ? maskSecret(item.keyCode, 6) : item.email}
                         </span>
                         <button
@@ -476,13 +478,13 @@ export function InventoryView({
                             <div className="space-y-2 text-xs">
                               {item.kind === 'key' ? (
                                 <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                  <span className={`truncate font-mono font-semibold ${blurClass}`}>
+                                  <span className={`min-w-0 flex-1 truncate font-mono font-semibold ${blurClass}`}>
                                     {item.keyCode}
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => copyText(`${item.id}-k`, item.keyCode ?? '', 'Mã Key')}
-                                    className="cursor-pointer font-medium text-[#007aff] hover:underline"
+                                    className="shrink-0 cursor-pointer font-medium text-[#007aff] hover:underline"
                                   >
                                     Copy
                                   </button>
@@ -529,14 +531,26 @@ export function InventoryView({
                                     </>
                                   )}
                                   {item.recoveryEmail && (
-                                    <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                      <span className="opacity-65">Khôi phục</span>
-                                      <span className="truncate font-mono">{item.recoveryEmail}</span>
+                                    <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                      <span className="shrink-0 opacity-65">Khôi phục</span>
+                                      <span className="min-w-0 truncate font-mono">{item.recoveryEmail}</span>
                                     </div>
                                   )}
                                 </>
                               )}
-                              {item.note && <p className="pt-1 opacity-70">Ghi chú: {item.note}</p>}
+                              <div className="space-y-1 border-t border-black/[0.06] pt-2 text-[11px] opacity-75 dark:border-white/[0.08]">
+                                <div>
+                                  Nhập: {formatDateVN(getItemImportDate(item))}
+                                  {activeAssignments.length > 0
+                                    ? ` · Xuất: ${formatDateVN(getAssignmentSaleDate(activeAssignments[activeAssignments.length - 1]))}`
+                                    : ''}
+                                </div>
+                                {item.note && (
+                                  <p className="break-words [overflow-wrap:anywhere]">
+                                    Ghi chú: {item.note}
+                                  </p>
+                                )}
+                              </div>
                             </div>
                           </AppPopoverContent>
                         </AppPopover>
@@ -548,7 +562,7 @@ export function InventoryView({
                         )}
                       </div>
 
-                      <div className="mt-0.5 flex max-w-[190px] flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 xl:max-w-none dark:text-neutral-400">
+                      <div className="mt-0.5 flex max-w-[240px] flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 break-words [overflow-wrap:anywhere] sm:max-w-[300px] xl:max-w-none dark:text-neutral-400">
                         <span>{cat?.name ?? (item.kind === 'key' ? 'Key' : 'Tài khoản')}</span>
                         {item.planLabel && <span>· {item.planLabel}</span>}
                         {item.source && <span>· {item.source}</span>}
@@ -577,7 +591,7 @@ export function InventoryView({
                                 side="bottom"
                                 align="start"
                                 sideOffset={6}
-                                className="w-80 space-y-2.5"
+                                className="w-[min(25rem,calc(100vw-2rem))] space-y-2.5"
                               >
                                 <AppPopoverTitle>
                                   Khách đang sử dụng ({activeAssignments.length})
@@ -600,9 +614,11 @@ export function InventoryView({
                                                   </span>
                                               )}
                                             </div>
-                                            {asg.customerContact && (
-                                              <div className="truncate opacity-65">{asg.customerContact}</div>
-                                            )}
+                                            <div className="truncate opacity-65">
+                                              {asg.customerContact
+                                                ? `${asg.customerContact} · Xuất ${formatDateVN(getAssignmentSaleDate(asg))}`
+                                                : `Xuất: ${formatDateVN(getAssignmentSaleDate(asg))}`}
+                                            </div>
                                           </div>
                                           <div className="shrink-0 text-right opacity-80">
                                             <div>{asg.customerExpiry ? formatDateVN(asg.customerExpiry) : 'Không hạn'}</div>

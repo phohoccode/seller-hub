@@ -131,6 +131,22 @@ export function getItemPrimaryLabel(item: InventoryItem): string {
   return item.email || '(Chưa có email)'
 }
 
+export function getItemImportDate(item: Pick<InventoryItem, 'importDate' | 'createdAt'>): string {
+  return item.importDate || item.createdAt.slice(0, 10)
+}
+
+export function getMailImportDate(mail: Pick<MailEntry, 'importDate' | 'createdAt'>): string {
+  return mail.importDate || mail.createdAt.slice(0, 10)
+}
+
+export function getAssignmentSaleDate(asg: Pick<SlotAssignment, 'saleDate' | 'soldAt'>): string {
+  return asg.saleDate || asg.soldAt.slice(0, 10)
+}
+
+export function getMailSaleDate(mail: Pick<MailEntry, 'directSaleDate' | 'directSoldAt' | 'updatedAt'>): string {
+  return mail.directSaleDate || (mail.directSoldAt ?? mail.updatedAt).slice(0, 10)
+}
+
 export function maskSecret(value?: string, visibleChars = 3): string {
   if (!value) return '—'
   if (value.length <= visibleChars + 2) return '••••••••'

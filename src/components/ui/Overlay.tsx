@@ -54,7 +54,7 @@ export function AppPopoverContent({
   return (
     <PopoverContent
       sideOffset={sideOffset}
-      className={`z-50 origin-(--transform-origin) rounded-2xl border border-black/[0.1] bg-white/95 p-4 text-sm text-neutral-900 shadow-lg backdrop-blur-xl outline-none transition-[opacity,scale] duration-150 ease-out data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 dark:border-white/[0.12] dark:bg-neutral-900/95 dark:text-white ${className}`}
+      className={`z-50 max-w-[calc(100vw-2rem)] origin-(--transform-origin) rounded-2xl border border-black/[0.1] bg-white/95 p-4 text-sm text-neutral-900 shadow-lg backdrop-blur-xl outline-none transition-[opacity,scale] duration-150 ease-out data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 dark:border-white/[0.12] dark:bg-neutral-900/95 dark:text-white ${className}`}
       {...rest}
     >
       {children}

@@ -451,7 +451,7 @@ export function FinanceView({
                       </div>
                     </td>
                     <td className="py-3.5 pr-4 align-middle">
-                      <div className="font-medium text-neutral-900 dark:text-white">
+                      <div className="break-words [overflow-wrap:anywhere] font-medium text-neutral-900 dark:text-white">
                         {tx.title}
                       </div>
                       {(tx.customerName || (tx.cogs !== undefined && tx.cogs > 0) || tx.note) && (
@@ -462,7 +462,9 @@ export function FinanceView({
                               Vốn {formatVND(tx.cogs)} · Lãi {formatVND(tx.amount - tx.cogs)}
                             </span>
                           )}
-                          {tx.note && <span>{tx.note}</span>}
+                          {tx.note && (
+                            <span className="break-words [overflow-wrap:anywhere]">{tx.note}</span>
+                          )}
                         </div>
                       )}
                     </td>

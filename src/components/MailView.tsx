@@ -57,6 +57,9 @@ import {
   type ResolvedMailInfo,
   formatDateVN,
   formatVND,
+  getAssignmentSaleDate,
+  getMailImportDate,
+  getMailSaleDate,
   resolveMailViewState,
 } from '@/utils/format'
 
@@ -559,7 +562,7 @@ export function MailView({
                     <td className="py-3 pr-3 align-middle">
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`max-w-[165px] truncate font-mono text-[13px] font-medium text-neutral-900 xl:max-w-[270px] dark:text-white ${blurClass}`}
+                          className={`max-w-[165px] truncate font-mono text-[13px] font-medium text-neutral-900 sm:max-w-[220px] xl:max-w-[270px] dark:text-white ${blurClass}`}
                         >
                           {mail.email}
                         </span>
@@ -631,22 +634,33 @@ export function MailView({
                                 </>
                               )}
                               {mail.recoveryEmail && (
-                                <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                  <span className="opacity-65">Khôi phục</span>
-                                  <span className="truncate font-mono">{mail.recoveryEmail}</span>
+                                <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                  <span className="shrink-0 opacity-65">Khôi phục</span>
+                                  <span className="min-w-0 truncate font-mono">{mail.recoveryEmail}</span>
                                 </div>
                               )}
                               <div className="space-y-1 border-t border-black/[0.06] pt-2 text-[11px] opacity-75 dark:border-white/[0.08]">
                                 <div>
-                                  Loại: {MAIL_PROVIDER_LABELS[mail.provider]}
-                                  {mail.upgradedAt ? ` · Lên gói ${formatDateVN(mail.upgradedAt)}` : ''}
+                                  Loại: {MAIL_PROVIDER_LABELS[mail.provider]} · Nhập:{' '}
+                                  {formatDateVN(getMailImportDate(mail))}
+                                  {info.activeAssignment
+                                    ? ` · Xuất: ${formatDateVN(getAssignmentSaleDate(info.activeAssignment))}`
+                                    : info.isSold
+                                      ? ` · Xuất: ${formatDateVN(getMailSaleDate(mail))}`
+                                      : mail.upgradedAt
+                                        ? ` · Lên gói ${formatDateVN(mail.upgradedAt)}`
+                                        : ''}
                                 </div>
                                 {mail.upgradeCost !== undefined && mail.upgradeCost > 0 && (
                                   <div className={`font-mono ${blurClass}`}>
                                     Vốn mail {formatVND(mail.costPrice)} + Phí nâng {formatVND(mail.upgradeCost)}
                                   </div>
                                 )}
-                                {mail.note && <div>Ghi chú: {mail.note}</div>}
+                                {mail.note && (
+                                  <div className="break-words [overflow-wrap:anywhere]">
+                                    Ghi chú: {mail.note}
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </AppPopoverContent>

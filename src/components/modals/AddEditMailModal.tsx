@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   AppButton,
   AppCheckbox,
+  AppDatePicker,
   AppDialog,
   AppDialogBody,
   AppDialogClose,
@@ -16,7 +17,14 @@ import {
 } from '@/components/ui'
 import type { NewMailInput } from '@/hooks/useSellerStore'
 import type { MailEntry, MailProvider } from '@/types/seller'
-import { MAIL_PROVIDER_LABELS, formatVND, inferMailProvider } from '@/utils/format'
+import {
+  MAIL_PROVIDER_LABELS,
+  formatDateVN,
+  formatVND,
+  getMailImportDate,
+  inferMailProvider,
+  todayDateStr,
+} from '@/utils/format'
 
 const PROVIDER_OPTIONS = (Object.keys(MAIL_PROVIDER_LABELS) as MailProvider[]).map((key) => ({
   value: key,
@@ -44,6 +52,7 @@ export function AddEditMailModal({
   const [provider, setProvider] = useState<MailProvider>('gmail')
   const [providerTouched, setProviderTouched] = useState(false)
   const [costPrice, setCostPrice] = useState('12000')
+  const [importDate, setImportDate] = useState(todayDateStr())
   const [source, setSource] = useState('')
   const [note, setNote] = useState('')
   const [recordExpense, setRecordExpense] = useState(true)
@@ -59,6 +68,7 @@ export function AddEditMailModal({
       setProvider(editingMail.provider)
       setProviderTouched(true)
       setCostPrice(String(editingMail.costPrice))
+      setImportDate(getMailImportDate(editingMail))
       setSource(editingMail.source ?? '')
       setNote(editingMail.note ?? '')
       setRecordExpense(false)
@@ -70,6 +80,7 @@ export function AddEditMailModal({
       setProvider('gmail')
       setProviderTouched(false)
       setCostPrice('12000')
+      setImportDate(todayDateStr())
       setSource('')
       setNote('')
       setRecordExpense(true)
@@ -101,6 +112,7 @@ export function AddEditMailModal({
           recoveryEmail: recoveryEmail.trim() || undefined,
           provider,
           costPrice: parsedCost,
+          importDate: importDate || undefined,
           source: source.trim() || undefined,
           note: note.trim() || undefined,
         })
@@ -114,6 +126,7 @@ export function AddEditMailModal({
             recoveryEmail,
             provider,
             costPrice: parsedCost,
+            importDate: importDate || undefined,
             source,
             note,
           },
@@ -190,7 +203,7 @@ export function AddEditMailModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <AppSelect
                 label="Loại Mail"
                 options={PROVIDER_OPTIONS}
@@ -212,6 +225,16 @@ export function AddEditMailModal({
                   value={costPrice}
                   onValueChange={setCostPrice}
                   className="w-full"
+                />
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">Ngày nhập hàng</span>
+                <AppDatePicker
+                  surface="dialog"
+                  value={importDate}
+                  onChange={setImportDate}
+                  label="Chọn ngày nhập hàng"
+                  className="w-full justify-start"
                 />
               </div>
               <div className="flex min-w-0 flex-col gap-1.5">
@@ -242,7 +265,7 @@ export function AddEditMailModal({
                 <AppCheckbox
                   checked={recordExpense}
                   onChange={setRecordExpense}
-                  label={`Ghi nhận Chi nhập mail hôm nay (${formatVND(parsedCost)})`}
+                  label={`Ghi nhận Chi nhập mail (${formatDateVN(importDate)} · ${formatVND(parsedCost)})`}
                   description="Bỏ chọn nếu đây là mail cũ bạn đã thanh toán từ trước."
                 />
               </div>

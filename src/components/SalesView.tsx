@@ -38,10 +38,10 @@ import type {
 import {
   addDaysToDate,
   daysUntil,
-  formatDateTimeVN,
   formatDateVN,
   formatExpiryLabel,
   formatVND,
+  getAssignmentSaleDate,
   getExpiryState,
   getItemPrimaryLabel,
   isAssignmentUnpaid,
@@ -320,8 +320,8 @@ export function SalesView({
           Chưa có đơn hàng nào trong mục này.
         </div>
       ) : (
-        <div className="overflow-x-auto border-y border-black/[0.07] lg:overflow-x-visible dark:border-white/[0.08]">
-          <table className="w-full border-collapse text-left text-sm">
+        <div className="overflow-x-auto border-y border-black/[0.07] dark:border-white/[0.08]">
+          <table className="w-full min-w-[680px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-black/[0.06] text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
                 <th className="py-3 pr-3">Khách hàng</th>
@@ -347,7 +347,9 @@ export function SalesView({
                         {assignment.customerName}
                       </div>
                       <div className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-                        {assignment.customerContact || formatDateTimeVN(assignment.soldAt)}
+                        {assignment.customerContact
+                          ? `${assignment.customerContact} · Xuất ${formatDateVN(getAssignmentSaleDate(assignment))}`
+                          : `Xuất: ${formatDateVN(getAssignmentSaleDate(assignment))}`}
                       </div>
                     </td>
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   AppButton,
   AppCheckbox,
+  AppDatePicker,
   AppDialog,
   AppDialogBody,
   AppDialogClose,
@@ -15,7 +16,7 @@ import {
 } from '@/components/ui'
 import type { MailEntry, MailProvider } from '@/types/seller'
 import { parseBulkMails } from '@/utils/bulkParser'
-import { MAIL_PROVIDER_LABELS, formatVND } from '@/utils/format'
+import { MAIL_PROVIDER_LABELS, formatDateVN, formatVND, todayDateStr } from '@/utils/format'
 
 const PROVIDER_FILTER_OPTIONS = [
   { value: 'auto', label: 'Tự nhận diện theo đuôi mail' },
@@ -46,6 +47,7 @@ export function BulkMailModal({
       provider?: MailProvider
       costPricePerMail: number
       source?: string
+      importDate?: string
       note?: string
     },
     recordExpenseToday: boolean,
@@ -54,6 +56,7 @@ export function BulkMailModal({
   const [rawText, setRawText] = useState('')
   const [providerMode, setProviderMode] = useState('auto')
   const [costPrice, setCostPrice] = useState('12000')
+  const [importDate, setImportDate] = useState(todayDateStr())
   const [source, setSource] = useState('')
   const [skipDuplicates, setSkipDuplicates] = useState(true)
   const [recordExpense, setRecordExpense] = useState(true)
@@ -64,6 +67,7 @@ export function BulkMailModal({
     setRawText('')
     setProviderMode('auto')
     setCostPrice('12000')
+    setImportDate(todayDateStr())
     setSource('')
     setSkipDuplicates(true)
     setRecordExpense(true)
@@ -108,6 +112,7 @@ export function BulkMailModal({
         {
           provider: providerMode === 'auto' ? undefined : (providerMode as MailProvider),
           costPricePerMail: unitCost,
+          importDate: importDate || undefined,
           source,
         },
         recordExpense,
@@ -187,7 +192,7 @@ export function BulkMailModal({
               </div>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <AppSelect
                 label="Loại Mail"
                 options={PROVIDER_FILTER_OPTIONS}
@@ -204,6 +209,16 @@ export function BulkMailModal({
                   value={costPrice}
                   onValueChange={setCostPrice}
                   className="w-full"
+                />
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">Ngày nhập hàng</span>
+                <AppDatePicker
+                  surface="dialog"
+                  value={importDate}
+                  onChange={setImportDate}
+                  label="Chọn ngày nhập hàng"
+                  className="w-full justify-start"
                 />
               </div>
               <div className="flex min-w-0 flex-col gap-1.5">
@@ -227,7 +242,7 @@ export function BulkMailModal({
               <AppCheckbox
                 checked={recordExpense}
                 onChange={setRecordExpense}
-                label={`Ghi nhận Chi nhập lô mail hôm nay (${formatVND(totalCost)})`}
+                label={`Ghi nhận Chi nhập lô mail (${formatDateVN(importDate)} · ${formatVND(totalCost)})`}
               />
             </div>
           </AppDialogBody>

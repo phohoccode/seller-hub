@@ -16,7 +16,7 @@ import {
 } from '@/components/ui'
 import type { InventoryItem, ProductCategory } from '@/types/seller'
 import { parseBulkLines } from '@/utils/bulkParser'
-import { addDaysToDate, formatVND, todayDateStr } from '@/utils/format'
+import { addDaysToDate, formatDateVN, formatVND, todayDateStr } from '@/utils/format'
 
 export function BulkImportModal({
   open,
@@ -46,6 +46,7 @@ export function BulkImportModal({
       totalSlots: number
       costPricePerItem: number
       source?: string
+      importDate?: string
       originExpiry?: string
       planLabel?: string
       note?: string
@@ -57,7 +58,9 @@ export function BulkImportModal({
   const [rawText, setRawText] = useState('')
   const [costPrice, setCostPrice] = useState('0')
   const [source, setSource] = useState('')
+  const [importDate, setImportDate] = useState(todayDateStr())
   const [originExpiry, setOriginExpiry] = useState('')
+  const [expiryTouched, setExpiryTouched] = useState(false)
   const [planLabel, setPlanLabel] = useState('')
   const [skipDuplicates, setSkipDuplicates] = useState(true)
   const [recordExpense, setRecordExpense] = useState(true)
@@ -72,11 +75,14 @@ export function BulkImportModal({
   useEffect(() => {
     if (!open) return
     const cat = categories.find((c) => c.id === initialCategoryId) ?? categories[0]
+    const today = todayDateStr()
     setCategoryId(cat?.id ?? '')
     setRawText('')
     setCostPrice(String(cat?.defaultCost ?? 0))
     setSource('')
-    setOriginExpiry(addDaysToDate(todayDateStr(), cat?.defaultWarrantyDays ?? 30))
+    setImportDate(today)
+    setOriginExpiry(addDaysToDate(today, cat?.defaultWarrantyDays ?? 30))
+    setExpiryTouched(false)
     setPlanLabel(cat?.kind === 'key' ? 'Gemini Pro 12 tháng' : '')
     setSkipDuplicates(true)
     setRecordExpense(true)
@@ -88,8 +94,16 @@ export function BulkImportModal({
     const cat = categories.find((c) => c.id === nextId)
     if (cat) {
       setCostPrice(String(cat.defaultCost))
-      setOriginExpiry(addDaysToDate(todayDateStr(), cat.defaultWarrantyDays))
+      setOriginExpiry(addDaysToDate(importDate || todayDateStr(), cat.defaultWarrantyDays))
+      setExpiryTouched(false)
       setPlanLabel(cat.kind === 'key' ? 'Gemini Pro 12 tháng' : '')
+    }
+  }
+
+  const handleImportDateChange = (nextDate: string) => {
+    setImportDate(nextDate)
+    if (!expiryTouched && selectedCat) {
+      setOriginExpiry(addDaysToDate(nextDate, selectedCat.defaultWarrantyDays))
     }
   }
 
@@ -135,6 +149,7 @@ export function BulkImportModal({
           totalSlots: 1,
           costPricePerItem: parsedCost,
           source,
+          importDate: importDate || undefined,
           originExpiry,
           planLabel,
         },
@@ -226,7 +241,7 @@ export function BulkImportModal({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-1.5">
               <span className="text-xs font-medium opacity-70">Giá nhập / mục</span>
               <AppInput
@@ -240,16 +255,6 @@ export function BulkImportModal({
               />
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-xs font-medium opacity-70">Hạn dùng trong kho</span>
-              <AppDatePicker
-                surface="dialog"
-                value={originExpiry}
-                onChange={setOriginExpiry}
-                label="Chọn hạn dùng trong kho"
-                className="w-full justify-start"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
               <span className="text-xs font-medium opacity-70">Nguồn nhập</span>
               <AppInput
                 value={source}
@@ -257,6 +262,29 @@ export function BulkImportModal({
                 placeholder="Nhà cung cấp..."
                 clearLabel="Xóa"
                 className="w-full"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-xs font-medium opacity-70">Ngày nhập hàng</span>
+              <AppDatePicker
+                surface="dialog"
+                value={importDate}
+                onChange={handleImportDateChange}
+                label="Chọn ngày nhập hàng"
+                className="w-full justify-start"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-xs font-medium opacity-70">Hạn dùng trong kho</span>
+              <AppDatePicker
+                surface="dialog"
+                value={originExpiry}
+                onChange={(d) => {
+                  setOriginExpiry(d)
+                  setExpiryTouched(true)
+                }}
+                label="Chọn hạn dùng trong kho"
+                className="w-full justify-start"
               />
             </div>
           </div>
@@ -283,7 +311,7 @@ export function BulkImportModal({
             <AppCheckbox
               checked={recordExpense}
               onChange={setRecordExpense}
-              label={`Ghi nhận Chi nhập lô hôm nay (${formatVND(totalBatchCost)})`}
+              label={`Ghi nhận Chi nhập lô (${formatDateVN(importDate)} · ${formatVND(totalBatchCost)})`}
             />
           </div>
           </AppDialogBody>

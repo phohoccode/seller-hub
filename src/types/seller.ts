@@ -26,6 +26,7 @@ export interface SlotAssignment {
   customerContact?: string
   soldPrice: number
   soldAt: string // ISO datetime
+  saleDate?: string // Local YYYY-MM-DD (export / sale date)
   customerExpiry?: string // YYYY-MM-DD
   note?: string
   status: AssignmentStatus
@@ -54,6 +55,7 @@ export interface InventoryItem {
   assignments: SlotAssignment[]
   source?: string
   costPrice: number
+  importDate?: string // Local YYYY-MM-DD
   originExpiry?: string // YYYY-MM-DD
   status: ItemStatus
   faultReason?: string
@@ -114,6 +116,7 @@ export interface MailEntry {
   provider: MailProvider
   source?: string
   costPrice: number
+  importDate?: string // Local YYYY-MM-DD
   status: MailStatus
   faultReason?: string
   // Two-way link when promoted into an InventoryItem (Gemini Pro / ChatGPT Plus / Ultra)
@@ -126,6 +129,7 @@ export interface MailEntry {
   directCustomerContact?: string
   directSoldPrice?: number
   directSoldAt?: string
+  directSaleDate?: string // Local YYYY-MM-DD
   directPaymentStatus?: PaymentStatus
   directTransactionId?: string
   note?: string

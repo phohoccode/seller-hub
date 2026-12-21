@@ -42,6 +42,7 @@ export interface NewItemInput {
   totalSlots: number
   source?: string
   costPrice: number
+  importDate?: string
   originExpiry?: string
   note?: string
 }
@@ -74,6 +75,7 @@ export interface NewMailInput {
   provider?: MailProvider
   source?: string
   costPrice: number
+  importDate?: string
   note?: string
 }
 
@@ -81,6 +83,7 @@ export interface SellDirectMailInput {
   customerName: string
   customerContact?: string
   soldPrice: number
+  saleDate?: string
   note?: string
   paymentStatus?: PaymentStatus
 }
@@ -208,6 +211,7 @@ export function useSellerStore() {
       const cat = categories.find((c) => c.id === input.categoryId)
       if (!cat) throw new Error('Không tìm thấy danh mục sản phẩm.')
       const now = new Date().toISOString()
+      const importDate = input.importDate || todayDateStr()
       const item: InventoryItem = {
         id: createId(cat.kind === 'account' ? 'acc' : 'key'),
         categoryId: cat.id,
@@ -222,6 +226,7 @@ export function useSellerStore() {
         assignments: [],
         source: input.source?.trim() || undefined,
         costPrice: Math.max(0, Math.round(input.costPrice || 0)),
+        importDate,
         originExpiry: input.originExpiry || undefined,
         status: 'available',
         note: input.note?.trim() || undefined,
@@ -238,7 +243,7 @@ export function useSellerStore() {
             type: 'expense',
             category: 'stock_import',
             amount: item.costPrice,
-            date: todayDateStr(),
+            date: importDate,
             timestamp: now,
             title: `Nhập 1 ${cat.name} — ${getItemPrimaryLabel(item)}`,
             note: item.source ? `Nguồn: ${item.source}` : undefined,
@@ -270,6 +275,7 @@ export function useSellerStore() {
         totalSlots: number
         costPricePerItem: number
         source?: string
+        importDate?: string
         originExpiry?: string
         planLabel?: string
         note?: string
@@ -281,6 +287,7 @@ export function useSellerStore() {
       if (rows.length === 0) return []
 
       const baseTime = Date.now()
+      const importDate = common.importDate || todayDateStr()
       const newItems: InventoryItem[] = rows.map((row, index) => {
         const ts = new Date(baseTime + index).toISOString()
         return {
@@ -297,6 +304,7 @@ export function useSellerStore() {
           assignments: [],
           source: common.source?.trim() || undefined,
           costPrice: Math.max(0, Math.round(common.costPricePerItem || 0)),
+          importDate,
           originExpiry: common.originExpiry || undefined,
           status: 'available',
           note: row.note?.trim() || common.note?.trim() || undefined,
@@ -319,7 +327,7 @@ export function useSellerStore() {
             type: 'expense',
             category: 'stock_import',
             amount: totalCost,
-            date: todayDateStr(),
+            date: importDate,
             timestamp: new Date().toISOString(),
             title: `Nhập lô ${newItems.length} ${cat.name}${common.source ? ` (${common.source})` : ''}`,
             note: `Đơn giá nhập: ${common.costPricePerItem.toLocaleString('vi-VN')} ₫ × ${newItems.length}`,
@@ -415,6 +423,8 @@ export function useSellerStore() {
       const cat = categories.find((c) => c.id === item.categoryId)
       const now = new Date().toISOString()
       const saleDate = input.saleDate || todayDateStr()
+      const soldAtIso =
+        saleDate === todayDateStr() ? now : new Date(`${saleDate}T12:00:00`).toISOString()
       const txId = isUnpaid ? undefined : createId('tx')
       const assignmentId = createId('asg')
       const soldPrice = Math.max(0, Math.round(input.soldPrice))
@@ -425,12 +435,13 @@ export function useSellerStore() {
         customerName: input.customerName.trim() || 'Khách lẻ',
         customerContact: input.customerContact?.trim() || undefined,
         soldPrice,
-        soldAt: now,
+        soldAt: soldAtIso,
+        saleDate,
         customerExpiry: input.customerExpiry || undefined,
         note: input.note?.trim() || undefined,
         status: 'active',
         paymentStatus: isUnpaid ? 'unpaid' : 'paid',
-        paidAt: isUnpaid ? undefined : now,
+        paidAt: isUnpaid ? undefined : soldAtIso,
         transactionId: txId,
       }
 
@@ -849,6 +860,7 @@ export function useSellerStore() {
       if (duplicate) throw new Error(`Email ${email} đã tồn tại trong Kho Mail.`)
 
       const now = new Date().toISOString()
+      const importDate = input.importDate || todayDateStr()
       const existingAccount = await db.items
         .filter((it) => it.kind === 'account' && it.email?.trim().toLowerCase() === norm)
         .first()
@@ -862,6 +874,7 @@ export function useSellerStore() {
         provider: input.provider ?? inferMailProvider(email),
         source: input.source?.trim() || undefined,
         costPrice: Math.max(0, Math.round(input.costPrice || 0)),
+        importDate,
         status: existingAccount
           ? existingAccount.status === 'faulty'
             ? 'faulty'
@@ -883,7 +896,7 @@ export function useSellerStore() {
             type: 'expense',
             category: 'stock_import',
             amount: entry.costPrice,
-            date: todayDateStr(),
+            date: importDate,
             timestamp: now,
             title: `Nhập 1 Mail — ${entry.email}`,
             note: entry.source ? `Nguồn: ${entry.source}` : undefined,
@@ -910,12 +923,14 @@ export function useSellerStore() {
         provider?: MailProvider
         costPricePerMail: number
         source?: string
+        importDate?: string
         note?: string
       },
       recordExpenseToday: boolean,
     ) => {
       if (rows.length === 0) return []
       const baseTime = Date.now()
+      const importDate = common.importDate || todayDateStr()
       const allAccounts = await db.items.where('kind').equals('account').toArray()
       const accByEmail = new Map(
         allAccounts
@@ -936,6 +951,7 @@ export function useSellerStore() {
           provider: common.provider ?? inferMailProvider(email),
           source: common.source?.trim() || undefined,
           costPrice: Math.max(0, Math.round(common.costPricePerMail || 0)),
+          importDate,
           status: matched
             ? matched.status === 'faulty'
               ? 'faulty'
@@ -959,7 +975,7 @@ export function useSellerStore() {
             type: 'expense',
             category: 'stock_import',
             amount: totalCost,
-            date: todayDateStr(),
+            date: importDate,
             timestamp: new Date().toISOString(),
             title: `Nhập lô ${newMails.length} Mail${common.source ? ` (${common.source})` : ''}`,
             note: `Đơn giá nhập: ${common.costPricePerMail.toLocaleString('vi-VN')} ₫ × ${newMails.length}`,
@@ -1101,6 +1117,7 @@ export function useSellerStore() {
             assignments: [],
             source: options.source?.trim() || mail.source,
             costPrice: mail.costPrice + upgradeFee,
+            importDate: todayDateStr(),
             originExpiry: options.originExpiry || undefined,
             status: 'available',
             note: options.note?.trim() || mail.note,
@@ -1153,7 +1170,9 @@ export function useSellerStore() {
       }
 
       const now = new Date().toISOString()
-      const saleDate = todayDateStr()
+      const saleDate = input.saleDate || todayDateStr()
+      const soldAtIso =
+        saleDate === todayDateStr() ? now : new Date(`${saleDate}T12:00:00`).toISOString()
       const soldPrice = Math.max(0, Math.round(input.soldPrice))
       const isUnpaid = input.paymentStatus === 'unpaid'
       const txId = isUnpaid ? undefined : createId('tx')
@@ -1164,7 +1183,8 @@ export function useSellerStore() {
         directCustomerName: input.customerName.trim() || 'Khách lẻ',
         directCustomerContact: input.customerContact?.trim() || undefined,
         directSoldPrice: soldPrice,
-        directSoldAt: now,
+        directSoldAt: soldAtIso,
+        directSaleDate: saleDate,
         directPaymentStatus: isUnpaid ? 'unpaid' : 'paid',
         directTransactionId: txId,
         note: input.note?.trim() || mail.note,

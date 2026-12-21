@@ -79,7 +79,9 @@ export function QuickSellModal({
   const [soldPrice, setSoldPrice] = useState('0')
   const [customerName, setCustomerName] = useState('')
   const [customerContact, setCustomerContact] = useState('')
+  const [saleDate, setSaleDate] = useState(todayDateStr())
   const [customerExpiry, setCustomerExpiry] = useState('')
+  const [expiryTouched, setExpiryTouched] = useState(false)
   const [note, setNote] = useState('')
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>('paid')
   const [submitting, setSubmitting] = useState(false)
@@ -87,6 +89,7 @@ export function QuickSellModal({
   const [submittedResult, setSubmittedResult] = useState<{
     paymentStatus: PaymentStatus
     price: number
+    saleDate: string
   } | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -100,12 +103,15 @@ export function QuickSellModal({
   useEffect(() => {
     if (!open) return
     const target = preselectedItem ?? sellableItems[0] ?? null
+    const today = todayDateStr()
     setSelectedItemId(target?.id ?? '')
     const cat = target ? catMap.get(target.categoryId) : undefined
     setSoldPrice(String(cat?.defaultPrice ?? 0))
     setCustomerName('')
     setCustomerContact('')
-    setCustomerExpiry(addDaysToDate(todayDateStr(), cat?.defaultWarrantyDays ?? 30))
+    setSaleDate(today)
+    setCustomerExpiry(addDaysToDate(today, cat?.defaultWarrantyDays ?? 30))
+    setExpiryTouched(false)
     setNote('')
     setPaymentStatus('paid')
     setDeliveryMsg(null)
@@ -121,7 +127,15 @@ export function QuickSellModal({
     const cat = target ? catMap.get(target.categoryId) : undefined
     if (cat) {
       setSoldPrice(String(cat.defaultPrice))
-      setCustomerExpiry(addDaysToDate(todayDateStr(), cat.defaultWarrantyDays))
+      setCustomerExpiry(addDaysToDate(saleDate || todayDateStr(), cat.defaultWarrantyDays))
+      setExpiryTouched(false)
+    }
+  }
+
+  const handleSaleDateChange = (nextDate: string) => {
+    setSaleDate(nextDate)
+    if (!expiryTouched) {
+      setCustomerExpiry(addDaysToDate(nextDate, activeCat?.defaultWarrantyDays ?? 30))
     }
   }
 
@@ -140,15 +154,21 @@ export function QuickSellModal({
     }
     setSubmitting(true)
     try {
+      const chosenDate = saleDate || todayDateStr()
       const res = await onSell(activeItem.id, {
         customerName: customerName.trim() || 'Khách lẻ',
         customerContact: customerContact.trim() || undefined,
         soldPrice: parsedPrice,
+        saleDate: chosenDate,
         customerExpiry: customerExpiry || undefined,
         note: note.trim() || undefined,
         paymentStatus: effectivePaymentStatus,
       })
-      setSubmittedResult({ paymentStatus: effectivePaymentStatus, price: parsedPrice })
+      setSubmittedResult({
+        paymentStatus: effectivePaymentStatus,
+        price: parsedPrice,
+        saleDate: chosenDate,
+      })
       setDeliveryMsg(res.deliveryMessage)
       toast.success(
         effectivePaymentStatus === 'unpaid'
@@ -193,7 +213,7 @@ export function QuickSellModal({
               <AppDialogDescription>
                 {submittedResult?.paymentStatus === 'unpaid'
                   ? `Đã giữ chỗ trong kho & chưa cộng vào doanh thu (Chờ khách chuyển ${formatVND(submittedResult.price)}).`
-                  : `Đã cập nhật tồn kho & cộng ${formatVND(submittedResult?.price ?? parsedPrice)} vào Doanh thu hôm nay.`}
+                  : `Đã cập nhật tồn kho & cộng ${formatVND(submittedResult?.price ?? parsedPrice)} vào Doanh thu (${formatDateVN(submittedResult?.saleDate ?? saleDate)}).`}
               </AppDialogDescription>
             </AppDialogHeader>
 
@@ -314,29 +334,48 @@ export function QuickSellModal({
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
-                    <span className="font-medium opacity-70">Hạn gói / Bảo hành khách</span>
-                    <div className="flex shrink-0 items-center gap-1">
-                      {EXPIRY_PRESETS.map((p) => (
-                        <button
-                          key={p.days}
-                          type="button"
-                          onClick={() => setCustomerExpiry(addDaysToDate(todayDateStr(), p.days))}
-                          className="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium text-[#007aff] transition hover:bg-[#007aff]/10"
-                        >
-                          {p.label}
-                        </button>
-                      ))}
-                    </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <span className="text-xs font-medium opacity-70">Ngày xuất / Ngày bán</span>
+                    <AppDatePicker
+                      surface="dialog"
+                      value={saleDate}
+                      onChange={handleSaleDateChange}
+                      label="Chọn ngày xuất hàng"
+                      className="w-full justify-start"
+                    />
                   </div>
-                  <AppDatePicker
-                    surface="dialog"
-                    value={customerExpiry}
-                    onChange={setCustomerExpiry}
-                    label="Chọn hạn bảo hành khách"
-                    className="w-full justify-start"
-                  />
+
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+                      <span className="font-medium opacity-70">Hạn bảo hành khách</span>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {EXPIRY_PRESETS.map((p) => (
+                          <button
+                            key={p.days}
+                            type="button"
+                            onClick={() => {
+                              setCustomerExpiry(addDaysToDate(saleDate || todayDateStr(), p.days))
+                              setExpiryTouched(true)
+                            }}
+                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium text-[#007aff] transition hover:bg-[#007aff]/10"
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <AppDatePicker
+                      surface="dialog"
+                      value={customerExpiry}
+                      onChange={(d) => {
+                        setCustomerExpiry(d)
+                        setExpiryTouched(true)
+                      }}
+                      label="Chọn hạn bảo hành khách"
+                      className="w-full justify-start"
+                    />
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-1.5 pb-2">

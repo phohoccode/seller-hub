@@ -17,7 +17,7 @@ import {
 } from '@/components/ui'
 import type { NewItemInput } from '@/hooks/useSellerStore'
 import type { InventoryItem, ProductCategory } from '@/types/seller'
-import { addDaysToDate, formatVND, todayDateStr } from '@/utils/format'
+import { addDaysToDate, formatDateVN, formatVND, getItemImportDate, todayDateStr } from '@/utils/format'
 
 export function AddEditItemModal({
   open,
@@ -46,7 +46,9 @@ export function AddEditItemModal({
   const [planLabel, setPlanLabel] = useState('')
   const [costPrice, setCostPrice] = useState('0')
   const [source, setSource] = useState('')
+  const [importDate, setImportDate] = useState(todayDateStr())
   const [originExpiry, setOriginExpiry] = useState('')
+  const [expiryTouched, setExpiryTouched] = useState(false)
   const [note, setNote] = useState('')
   const [recordExpense, setRecordExpense] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -69,11 +71,14 @@ export function AddEditItemModal({
       setPlanLabel(editingItem.planLabel ?? '')
       setCostPrice(String(editingItem.costPrice))
       setSource(editingItem.source ?? '')
+      setImportDate(getItemImportDate(editingItem))
       setOriginExpiry(editingItem.originExpiry ?? '')
+      setExpiryTouched(true)
       setNote(editingItem.note ?? '')
       setRecordExpense(false)
     } else {
       const cat = categories.find((c) => c.id === initialCategoryId) ?? categories[0]
+      const today = todayDateStr()
       setCategoryId(cat?.id ?? '')
       setEmail('')
       setPassword('')
@@ -83,7 +88,9 @@ export function AddEditItemModal({
       setPlanLabel(cat?.kind === 'key' ? 'Gemini Pro 12 tháng' : '')
       setCostPrice(String(cat?.defaultCost ?? 0))
       setSource('')
-      setOriginExpiry(addDaysToDate(todayDateStr(), cat?.defaultWarrantyDays ?? 30))
+      setImportDate(today)
+      setOriginExpiry(addDaysToDate(today, cat?.defaultWarrantyDays ?? 30))
+      setExpiryTouched(false)
       setNote('')
       setRecordExpense(true)
     }
@@ -96,9 +103,17 @@ export function AddEditItemModal({
       const cat = categories.find((c) => c.id === nextCatId)
       if (cat) {
         setCostPrice(String(cat.defaultCost))
-        setOriginExpiry(addDaysToDate(todayDateStr(), cat.defaultWarrantyDays))
+        setOriginExpiry(addDaysToDate(importDate || todayDateStr(), cat.defaultWarrantyDays))
+        setExpiryTouched(false)
         if (cat.kind === 'key' && !planLabel) setPlanLabel('Gemini Pro 12 tháng')
       }
+    }
+  }
+
+  const handleImportDateChange = (nextDate: string) => {
+    setImportDate(nextDate)
+    if (!isEdit && !expiryTouched && selectedCat) {
+      setOriginExpiry(addDaysToDate(nextDate, selectedCat.defaultWarrantyDays))
     }
   }
 
@@ -131,6 +146,7 @@ export function AddEditItemModal({
           totalSlots: 1,
           costPrice: parsedCost,
           source: source.trim() || undefined,
+          importDate: importDate || undefined,
           originExpiry: originExpiry || undefined,
           note: note.trim() || undefined,
         })
@@ -148,6 +164,7 @@ export function AddEditItemModal({
             totalSlots: 1,
             costPrice: parsedCost,
             source,
+            importDate: importDate || undefined,
             originExpiry,
             note,
           },
@@ -265,7 +282,7 @@ export function AddEditItemModal({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="flex min-w-0 flex-col gap-1.5">
               <span className="text-xs font-medium opacity-70">Giá nhập (VNĐ)</span>
               <AppInput
@@ -279,11 +296,24 @@ export function AddEditItemModal({
               />
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
+              <span className="text-xs font-medium opacity-70">Ngày nhập hàng</span>
+              <AppDatePicker
+                surface="dialog"
+                value={importDate}
+                onChange={handleImportDateChange}
+                label="Chọn ngày nhập hàng"
+                className="w-full justify-start"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
               <span className="text-xs font-medium opacity-70">Hạn dùng trong kho</span>
               <AppDatePicker
                 surface="dialog"
                 value={originExpiry}
-                onChange={setOriginExpiry}
+                onChange={(d) => {
+                  setOriginExpiry(d)
+                  setExpiryTouched(true)
+                }}
                 label="Chọn hạn dùng trong kho"
                 className="w-full justify-start"
               />
@@ -318,7 +348,7 @@ export function AddEditItemModal({
               <AppCheckbox
                 checked={recordExpense}
                 onChange={setRecordExpense}
-                label={`Ghi nhận Chi nhập hàng hôm nay (${formatVND(parsedCost)})`}
+                label={`Ghi nhận Chi nhập hàng (${formatDateVN(importDate)} · ${formatVND(parsedCost)})`}
                 description="Bỏ chọn nếu đây là hàng tồn cũ đã thanh toán từ trước."
               />
             </div>
