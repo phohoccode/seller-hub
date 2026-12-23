@@ -2,6 +2,29 @@ export type ProductKind = 'account' | 'key'
 
 export type AccentColor = 'emerald' | 'sky' | 'violet' | 'amber' | 'rose' | 'cyan'
 
+export type AccountFieldType = 'text' | 'secret' | '2fa' | 'url' | 'multiline'
+
+export type AccountImportDelimiter = 'auto' | '|' | ':' | ';' | '\t' | ','
+
+export type AccountFormatPresetId =
+  | 'mail_2fa'
+  | 'username_pass'
+  | 'share_profile'
+  | 'token_cookie'
+  | 'link_redeem'
+  | 'key_license'
+  | 'custom'
+
+export interface AccountFieldDef {
+  id: string
+  key: string
+  label: string
+  type: AccountFieldType
+  required?: boolean
+  isPrimary?: boolean
+  placeholder?: string
+}
+
 export interface ProductCategory {
   id: string
   name: string
@@ -13,6 +36,9 @@ export interface ProductCategory {
   lowStockThreshold: number
   color: AccentColor
   deliveryTemplate: string
+  formatPreset?: AccountFormatPresetId
+  fields?: AccountFieldDef[]
+  importDelimiter?: AccountImportDelimiter
   createdAt: string
 }
 
@@ -50,6 +76,8 @@ export interface InventoryItem {
   // Key fields
   keyCode?: string
   planLabel?: string
+  // Custom & extended account format fields (username, pin, profile, region, token, link, ...)
+  customFields?: Record<string, string>
   // Inventory & slot fields
   totalSlots: number
   assignments: SlotAssignment[]

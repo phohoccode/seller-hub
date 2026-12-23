@@ -66,10 +66,12 @@ export function QuickSellModal({
   const sellableOptions = useMemo(
     () =>
       sellableItems.map((it) => {
-        const catName = catMap.get(it.categoryId)?.name
+        const cat = catMap.get(it.categoryId)
+        const slotsLeft = getRemainingSlots(it)
+        const slotNote = it.totalSlots > 1 ? ` · còn ${slotsLeft}/${it.totalSlots} slot` : ''
         return {
           value: it.id,
-          label: `${getItemPrimaryLabel(it)}${catName ? ` · ${catName}` : ''}`,
+          label: `${getItemPrimaryLabel(it, cat)}${cat?.name ? ` · ${cat.name}` : ''}${slotNote}`,
         }
       }),
     [sellableItems, catMap],
@@ -277,7 +279,7 @@ export function QuickSellModal({
                     <div className="min-w-0">
                       <div className="text-xs opacity-60">{activeCat?.name}</div>
                       <div className="truncate font-mono text-sm font-semibold">
-                        {getItemPrimaryLabel(activeItem)}
+                        {getItemPrimaryLabel(activeItem, activeCat)}
                       </div>
                     </div>
                     <div className="shrink-0 text-right text-xs opacity-70">

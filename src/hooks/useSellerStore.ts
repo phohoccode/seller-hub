@@ -22,6 +22,7 @@ import type {
   TransactionCategory,
   TransactionType,
 } from '@/types/seller'
+import { buildItemFieldStorage } from '@/utils/accountFormats'
 import {
   computeItemStatus,
   createId,
@@ -39,6 +40,7 @@ export interface NewItemInput {
   recoveryEmail?: string
   keyCode?: string
   planLabel?: string
+  customFields?: Record<string, string>
   totalSlots: number
   source?: string
   costPrice: number
@@ -423,17 +425,21 @@ export function useSellerStore() {
       if (!cat) throw new Error('Không tìm thấy danh mục sản phẩm.')
       const now = new Date().toISOString()
       const importDate = input.importDate || todayDateStr()
+      const storedFields = buildItemFieldStorage({
+        ...(input.customFields ?? {}),
+        email: input.email ?? input.customFields?.email,
+        password: input.password ?? input.customFields?.password,
+        twoFactor: input.twoFactor ?? input.customFields?.twoFactor,
+        recoveryEmail: input.recoveryEmail ?? input.customFields?.recoveryEmail,
+        keyCode: input.keyCode ?? input.customFields?.keyCode,
+        planLabel: input.planLabel ?? input.customFields?.planLabel,
+      })
       const item: InventoryItem = {
         id: createId(cat.kind === 'account' ? 'acc' : 'key'),
         categoryId: cat.id,
         kind: cat.kind,
-        email: input.email?.trim() || undefined,
-        password: input.password?.trim() || undefined,
-        twoFactor: input.twoFactor?.trim() || undefined,
-        recoveryEmail: input.recoveryEmail?.trim() || undefined,
-        keyCode: input.keyCode?.trim() || undefined,
-        planLabel: input.planLabel?.trim() || undefined,
-        totalSlots: Math.max(1, Math.round(input.totalSlots || 1)),
+        ...storedFields,
+        totalSlots: Math.max(1, Math.round(input.totalSlots || cat.defaultSlots || 1)),
         assignments: [],
         source: input.source?.trim() || undefined,
         costPrice: Math.max(0, Math.round(input.costPrice || 0)),
@@ -457,7 +463,7 @@ export function useSellerStore() {
             amount: item.costPrice,
             date: importDate,
             timestamp: now,
-            title: `Nhập 1 ${cat.name} — ${getItemPrimaryLabel(item)}`,
+            title: `Nhập 1 ${cat.name} — ${getItemPrimaryLabel(item, cat)}`,
             note: item.source ? `Nguồn: ${item.source}` : undefined,
             relatedItemId: item.id,
           }
@@ -480,6 +486,7 @@ export function useSellerStore() {
         recoveryEmail?: string
         keyCode?: string
         planLabel?: string
+        fieldValues?: Record<string, string>
         note?: string
       }>,
       common: {
@@ -502,24 +509,28 @@ export function useSellerStore() {
       const importDate = common.importDate || todayDateStr()
       const newItems: InventoryItem[] = rows.map((row, index) => {
         const ts = new Date(baseTime + index).toISOString()
+        const storedFields = buildItemFieldStorage({
+          ...(row.fieldValues ?? {}),
+          email: row.email ?? row.fieldValues?.email,
+          password: row.password ?? row.fieldValues?.password,
+          twoFactor: row.twoFactor ?? row.fieldValues?.twoFactor,
+          recoveryEmail: row.recoveryEmail ?? row.fieldValues?.recoveryEmail,
+          keyCode: row.keyCode ?? row.fieldValues?.keyCode,
+          planLabel: row.planLabel ?? row.fieldValues?.planLabel ?? common.planLabel,
+        })
         return {
           id: createId(cat.kind === 'account' ? 'acc' : 'key'),
           categoryId: cat.id,
           kind: cat.kind,
-          email: row.email?.trim() || undefined,
-          password: row.password?.trim() || undefined,
-          twoFactor: row.twoFactor?.trim() || undefined,
-          recoveryEmail: row.recoveryEmail?.trim() || undefined,
-          keyCode: row.keyCode?.trim() || undefined,
-          planLabel: row.planLabel?.trim() || common.planLabel?.trim() || undefined,
-          totalSlots: Math.max(1, Math.round(common.totalSlots || 1)),
+          ...storedFields,
+          totalSlots: Math.max(1, Math.round(common.totalSlots || cat.defaultSlots || 1)),
           assignments: [],
           source: common.source?.trim() || undefined,
           costPrice: Math.max(0, Math.round(common.costPricePerItem || 0)),
           importDate,
           originExpiry: common.originExpiry || undefined,
           status: 'available',
-          note: row.note?.trim() || common.note?.trim() || undefined,
+          note: row.note?.trim() || row.fieldValues?.note?.trim() || common.note?.trim() || undefined,
           createdAt: ts,
           updatedAt: ts,
         }
@@ -677,7 +688,7 @@ export function useSellerStore() {
             cogs: proportionalCogs,
             date: saleDate,
             timestamp: now,
-            title: `Bán ${cat?.name ?? 'Sản phẩm'} — ${getItemPrimaryLabel(item)}`,
+            title: `Bán ${cat?.name ?? 'Sản phẩm'} — ${getItemPrimaryLabel(item, cat)}`,
             customerName: assignment.customerName,
             note: assignment.customerContact || assignment.note,
             relatedItemId: item.id,
@@ -740,7 +751,7 @@ export function useSellerStore() {
         cogs: proportionalCogs,
         date: paidDate,
         timestamp: now,
-        title: `Thu tiền ${cat?.name ?? 'Sản phẩm'} — ${getItemPrimaryLabel(item)}`,
+        title: `Thu tiền ${cat?.name ?? 'Sản phẩm'} — ${getItemPrimaryLabel(item, cat)}`,
         customerName: asg.customerName,
         note: asg.customerContact || asg.note,
         relatedItemId: item.id,
@@ -891,6 +902,7 @@ export function useSellerStore() {
         ? sourceItem.assignments.find((a) => a.id === assignmentId)
         : sourceItem.assignments.find((a) => a.status === 'active')
 
+      const sourceCat = categories.find((c) => c.id === sourceItem.categoryId)
       const wasUnpaid = origAsg?.paymentStatus === 'unpaid'
       const newAsg: SlotAssignment = {
         id: createId('asg'),
@@ -899,7 +911,7 @@ export function useSellerStore() {
         soldPrice: wasUnpaid ? origAsg.soldPrice : 0,
         soldAt: now,
         customerExpiry: origAsg?.customerExpiry,
-        note: `Đổi bảo hành từ ${getItemPrimaryLabel(sourceItem)}${reason ? ` (${reason})` : ''}`,
+        note: `Đổi bảo hành từ ${getItemPrimaryLabel(sourceItem, sourceCat)}${reason ? ` (${reason})` : ''}`,
         status: 'active',
         paymentStatus: wasUnpaid ? 'unpaid' : 'paid',
       }
@@ -977,6 +989,7 @@ export function useSellerStore() {
         nextItem.status = computeItemStatus(nextItem)
       }
 
+      const itemCat = categories.find((c) => c.id === item.categoryId)
       const tx: CashTransaction = {
         id: createId('tx'),
         type: 'expense',
@@ -984,7 +997,7 @@ export function useSellerStore() {
         amount: Math.max(0, Math.round(refundAmount)),
         date: todayDateStr(),
         timestamp: now,
-        title: `Hoàn tiền cho ${asg.customerName} — ${getItemPrimaryLabel(item)}`,
+        title: `Hoàn tiền cho ${asg.customerName} — ${getItemPrimaryLabel(item, itemCat)}`,
         customerName: asg.customerName,
         note: reason.trim() || 'Hoàn tiền bảo hành',
         relatedItemId: item.id,
@@ -1003,7 +1016,7 @@ export function useSellerStore() {
 
       await refresh()
     },
-    [refresh],
+    [categories, refresh],
   )
 
   const addManualTransaction = useCallback(

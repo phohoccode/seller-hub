@@ -42,6 +42,7 @@ import {
   toast,
 } from '@/components/ui'
 import type { AppSettings, InventoryItem, ProductCategory } from '@/types/seller'
+import { getItemFieldEntries, getItemTwoFactorSecret } from '@/utils/accountFormats'
 import { exportInventoryCSV } from '@/utils/export'
 import {
   ITEM_STATUS_META,
@@ -53,6 +54,7 @@ import {
   getExpiryState,
   getItemImportDate,
   getItemPrimaryLabel,
+  getItemSearchText,
   getRemainingSlots,
   getUnpaidAssignments,
   isAssignmentUnpaid,
@@ -146,20 +148,7 @@ export function InventoryView({
         if (origState !== 'soon' && origState !== 'expired' && !hasCustExpiring) return false
       }
       if (!q) return true
-      const haystack = [
-        item.email,
-        item.keyCode,
-        item.planLabel,
-        item.source,
-        item.note,
-        item.faultReason,
-        catMap.get(item.categoryId)?.name,
-        ...item.assignments.map((a) => `${a.customerName} ${a.customerContact ?? ''}`),
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-      return haystack.includes(q)
+      return getItemSearchText(item, catMap.get(item.categoryId)).includes(q)
     })
   }, [items, categoryFilter, statusFilter, search, catMap, settings.expiryWarningDays])
 
@@ -219,7 +208,7 @@ export function InventoryView({
       cat,
       latest,
     )
-    onShowDelivery(msg, 'Tin nhắn giao khách', `${cat?.name ?? ''} · ${getItemPrimaryLabel(item)}`)
+    onShowDelivery(msg, 'Tin nhắn giao khách', `${cat?.name ?? ''} · ${getItemPrimaryLabel(item, cat)}`)
   }
 
   const selectedArray = useMemo(
@@ -420,6 +409,9 @@ export function InventoryView({
                 const unpaidAssignments = activeAssignments.filter(isAssignmentUnpaid)
                 const hasUnpaid = unpaidAssignments.length > 0
                 const remaining = getRemainingSlots(item)
+                const primaryLabel = getItemPrimaryLabel(item, cat)
+                const fieldEntries = getItemFieldEntries(item, cat)
+                const twoFactorSecret = getItemTwoFactorSecret(item, cat)
                 const originState = getExpiryState(item.originExpiry, settings.expiryWarningDays)
                 const isSelected = selectedIds.has(item.id)
 
@@ -442,15 +434,15 @@ export function InventoryView({
                     <td className="py-3 pr-2.5 align-middle xl:pr-4">
                       <div className="flex items-center gap-1.5">
                         <span className={`max-w-[155px] truncate font-mono text-[13px] font-medium text-neutral-900 sm:max-w-[220px] xl:max-w-[280px] dark:text-white ${blurClass}`}>
-                          {item.kind === 'key' ? maskSecret(item.keyCode, 6) : item.email}
+                          {item.kind === 'key' && item.keyCode ? maskSecret(primaryLabel, 6) : primaryLabel}
                         </span>
                         <button
                           type="button"
                           onClick={() =>
                             copyText(
                               `${item.id}-id`,
-                              getItemPrimaryLabel(item),
-                              item.kind === 'key' ? 'Mã Key' : 'Email',
+                              primaryLabel,
+                              'thông tin chính',
                             )
                           }
                           title="Sao chép nhanh"
@@ -475,76 +467,48 @@ export function InventoryView({
                             className="w-[min(25rem,calc(100vw-2rem))] space-y-2.5"
                           >
                             <AppPopoverTitle>
-                              {item.kind === 'key' ? 'Chi tiết Mã Key' : 'Thông tin đăng nhập'}
+                              {cat?.name ? `Chi tiết · ${cat.name}` : item.kind === 'key' ? 'Chi tiết Key / Voucher' : 'Thông tin tài khoản'}
                             </AppPopoverTitle>
                             <div className="space-y-2 text-xs">
-                              {item.kind === 'key' ? (
-                                <div className="flex items-center justify-between gap-2 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                  <span className={`min-w-0 flex-1 truncate font-mono font-semibold ${blurClass}`}>
-                                    {item.keyCode}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => copyText(`${item.id}-k`, item.keyCode ?? '', 'Mã Key')}
-                                    className="shrink-0 cursor-pointer font-medium text-[#007aff] hover:underline"
-                                  >
-                                    Copy
-                                  </button>
-                                </div>
+                              {fieldEntries.length === 0 ? (
+                                <p className="py-1 opacity-60">Chưa có thông tin chi tiết.</p>
                               ) : (
-                                <>
-                                  <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                    <span className="shrink-0 opacity-65">Email</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => copyText(`${item.id}-e`, item.email ?? '', 'Email')}
-                                      className={`min-w-0 truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
-                                    >
-                                      {item.email}
-                                    </button>
-                                  </div>
-                                  <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                    <span className="shrink-0 opacity-65">Mật khẩu</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => copyText(`${item.id}-p`, item.password ?? '', 'Mật khẩu')}
-                                      className={`min-w-0 truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
-                                    >
-                                      {item.password || '—'}
-                                    </button>
-                                  </div>
-                                  {item.twoFactor && (
-                                    <>
-                                      <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                        <span className="shrink-0 opacity-65">2FA</span>
+                                fieldEntries.map(({ field, value }) => {
+                                  const isSecret = field.type === 'secret' || field.type === '2fa'
+                                  const isLong = field.type === 'multiline' || field.type === 'url'
+                                  return (
+                                    <div key={field.key} className="space-y-1.5">
+                                      <div className="flex items-start justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                        <span className="shrink-0 opacity-65">{field.label}</span>
                                         <button
                                           type="button"
-                                          onClick={() => copyText(`${item.id}-2fa`, item.twoFactor!, '2FA')}
-                                          className={`min-w-0 truncate cursor-pointer font-mono font-medium hover:text-[#007aff] ${blurClass}`}
+                                          onClick={() => copyText(`${item.id}-${field.key}`, value, field.label)}
+                                          className={`min-w-0 cursor-pointer text-right font-mono font-medium hover:text-[#007aff] ${
+                                            isLong ? 'break-all' : 'truncate'
+                                          } ${isSecret ? blurClass : ''}`}
                                         >
-                                          {item.twoFactor}
+                                          {value}
                                         </button>
                                       </div>
-                                      <LiveTotpRow
-                                        secret={item.twoFactor}
-                                        blurClass={blurClass}
-                                        onOpenFull={() => onOpenGet2FA(item.twoFactor, item.email)}
-                                      />
-                                    </>
-                                  )}
-                                  {item.recoveryEmail && (
-                                    <div className="flex items-center justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
-                                      <span className="shrink-0 opacity-65">Khôi phục</span>
-                                      <span className="min-w-0 truncate font-mono">{item.recoveryEmail}</span>
+                                      {field.type === '2fa' && (
+                                        <LiveTotpRow
+                                          secret={value}
+                                          blurClass={blurClass}
+                                          onOpenFull={() => onOpenGet2FA(value, primaryLabel)}
+                                        />
+                                      )}
                                     </div>
-                                  )}
-                                </>
+                                  )
+                                })
                               )}
                               <div className="space-y-1 border-t border-black/[0.06] pt-2 text-[11px] opacity-75 dark:border-white/[0.08]">
                                 <div>
                                   Nhập: {formatDateVN(getItemImportDate(item))}
                                   {activeAssignments.length > 0
                                     ? ` · Xuất: ${formatDateVN(getAssignmentSaleDate(activeAssignments[activeAssignments.length - 1]))}`
+                                    : ''}
+                                  {item.totalSlots > 1
+                                    ? ` · Slot: ${remaining}/${item.totalSlots} trống`
                                     : ''}
                                 </div>
                                 {item.note && (
@@ -557,7 +521,7 @@ export function InventoryView({
                           </AppPopoverContent>
                         </AppPopover>
 
-                        {item.kind === 'account' && item.twoFactor && (
+                        {twoFactorSecret && (
                           <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-[#007aff]/10 px-2 text-[10px] font-semibold text-[#007aff]">
                             2FA
                           </span>
@@ -567,6 +531,11 @@ export function InventoryView({
                       <div className="mt-0.5 flex max-w-[240px] flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 break-words [overflow-wrap:anywhere] sm:max-w-[300px] xl:max-w-none dark:text-neutral-400">
                         <span>{cat?.name ?? (item.kind === 'key' ? 'Key' : 'Tài khoản')}</span>
                         {item.planLabel && <span>· {item.planLabel}</span>}
+                        {item.totalSlots > 1 && (
+                          <span className="font-medium text-sky-600 dark:text-sky-400">
+                            · {remaining}/{item.totalSlots} slot trống
+                          </span>
+                        )}
                         {item.source && <span>· {item.source}</span>}
                         {item.faultReason && (
                           <span className="font-medium text-rose-500">· Lỗi: {item.faultReason}</span>
@@ -857,7 +826,7 @@ export function InventoryView({
             <>
               Bạn chắc chắn muốn xóa{' '}
               <span className="font-mono font-semibold text-neutral-900 dark:text-white">
-                {getItemPrimaryLabel(deleteTarget.item)}
+                {getItemPrimaryLabel(deleteTarget.item, catMap.get(deleteTarget.item.categoryId))}
               </span>{' '}
               khỏi Kho hàng?
               {getActiveAssignments(deleteTarget.item).length > 0

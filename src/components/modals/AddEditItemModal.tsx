@@ -17,7 +17,18 @@ import {
 } from '@/components/ui'
 import type { NewItemInput } from '@/hooks/useSellerStore'
 import type { InventoryItem, ProductCategory } from '@/types/seller'
-import { addDaysToDate, formatDateVN, formatVND, getItemImportDate, todayDateStr } from '@/utils/format'
+import {
+  buildItemFieldStorage,
+  getCategoryFields,
+  readItemFieldValue,
+} from '@/utils/accountFormats'
+import {
+  addDaysToDate,
+  formatDateVN,
+  formatVND,
+  getItemImportDate,
+  todayDateStr,
+} from '@/utils/format'
 
 export function AddEditItemModal({
   open,
@@ -38,12 +49,8 @@ export function AddEditItemModal({
 }) {
   const isEdit = Boolean(editingItem)
   const [categoryId, setCategoryId] = useState('')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [twoFactor, setTwoFactor] = useState('')
-  const [recoveryEmail, setRecoveryEmail] = useState('')
-  const [keyCode, setKeyCode] = useState('')
-  const [planLabel, setPlanLabel] = useState('')
+  const [fieldValues, setFieldValues] = useState<Record<string, string>>({})
+  const [totalSlots, setTotalSlots] = useState('1')
   const [costPrice, setCostPrice] = useState('0')
   const [source, setSource] = useState('')
   const [importDate, setImportDate] = useState(todayDateStr())
@@ -58,17 +65,20 @@ export function AddEditItemModal({
     () => categories.map((c) => ({ value: c.id, label: c.name })),
     [categories],
   )
+  const activeFields = useMemo(() => getCategoryFields(selectedCat), [selectedCat])
 
   useEffect(() => {
     if (!open) return
     if (editingItem) {
+      const cat = categories.find((c) => c.id === editingItem.categoryId) ?? categories[0]
+      const fields = getCategoryFields(cat)
+      const initialVals: Record<string, string> = {}
+      for (const f of fields) {
+        initialVals[f.key] = readItemFieldValue(editingItem, f.key)
+      }
       setCategoryId(editingItem.categoryId)
-      setEmail(editingItem.email ?? '')
-      setPassword(editingItem.password ?? '')
-      setTwoFactor(editingItem.twoFactor ?? '')
-      setRecoveryEmail(editingItem.recoveryEmail ?? '')
-      setKeyCode(editingItem.keyCode ?? '')
-      setPlanLabel(editingItem.planLabel ?? '')
+      setFieldValues(initialVals)
+      setTotalSlots(String(Math.max(1, editingItem.totalSlots || 1)))
       setCostPrice(String(editingItem.costPrice))
       setSource(editingItem.source ?? '')
       setImportDate(getItemImportDate(editingItem))
@@ -79,13 +89,14 @@ export function AddEditItemModal({
     } else {
       const cat = categories.find((c) => c.id === initialCategoryId) ?? categories[0]
       const today = todayDateStr()
+      const fields = getCategoryFields(cat)
+      const initialVals: Record<string, string> = {}
+      for (const f of fields) {
+        initialVals[f.key] = f.key === 'planLabel' && cat?.kind === 'key' ? 'Gemini Pro 12 tháng' : ''
+      }
       setCategoryId(cat?.id ?? '')
-      setEmail('')
-      setPassword('')
-      setTwoFactor('')
-      setRecoveryEmail('')
-      setKeyCode('')
-      setPlanLabel(cat?.kind === 'key' ? 'Gemini Pro 12 tháng' : '')
+      setFieldValues(initialVals)
+      setTotalSlots(String(Math.max(1, cat?.defaultSlots ?? 1)))
       setCostPrice(String(cat?.defaultCost ?? 0))
       setSource('')
       setImportDate(today)
@@ -103,9 +114,17 @@ export function AddEditItemModal({
       const cat = categories.find((c) => c.id === nextCatId)
       if (cat) {
         setCostPrice(String(cat.defaultCost))
+        setTotalSlots(String(Math.max(1, cat.defaultSlots ?? 1)))
         setOriginExpiry(addDaysToDate(importDate || todayDateStr(), cat.defaultWarrantyDays))
         setExpiryTouched(false)
-        if (cat.kind === 'key' && !planLabel) setPlanLabel('Gemini Pro 12 tháng')
+        const nextFields = getCategoryFields(cat)
+        setFieldValues((prev) => {
+          const next = { ...prev }
+          if (cat.kind === 'key' && nextFields.some((f) => f.key === 'planLabel') && !next.planLabel) {
+            next.planLabel = 'Gemini Pro 12 tháng'
+          }
+          return next
+        })
       }
     }
   }
@@ -118,18 +137,21 @@ export function AddEditItemModal({
   }
 
   const parsedCost = Math.max(0, Number(costPrice.replace(/[^\d]/g, '')) || 0)
+  const parsedSlots = Math.max(1, Math.round(Number(totalSlots.replace(/[^\d]/g, '')) || 1))
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedCat) return
-    if (selectedCat.kind === 'account' && !email.trim()) {
-      toast.error('Vui lòng nhập Email tài khoản.')
-      return
+
+    for (const field of activeFields) {
+      const val = (fieldValues[field.key] ?? '').trim()
+      if ((field.required || field.isPrimary) && !val) {
+        toast.error(`Vui lòng nhập ${field.label}.`)
+        return
+      }
     }
-    if (selectedCat.kind === 'key' && !keyCode.trim()) {
-      toast.error('Vui lòng nhập Mã Key.')
-      return
-    }
+
+    const storageFields = buildItemFieldStorage(fieldValues, editingItem ?? undefined)
 
     setSaving(true)
     try {
@@ -137,13 +159,8 @@ export function AddEditItemModal({
         await onUpdate(editingItem.id, {
           categoryId: selectedCat.id,
           kind: selectedCat.kind,
-          email: selectedCat.kind === 'account' ? email.trim() : undefined,
-          password: selectedCat.kind === 'account' ? password.trim() : undefined,
-          twoFactor: selectedCat.kind === 'account' ? twoFactor.trim() || undefined : undefined,
-          recoveryEmail: selectedCat.kind === 'account' ? recoveryEmail.trim() || undefined : undefined,
-          keyCode: selectedCat.kind === 'key' ? keyCode.trim() : undefined,
-          planLabel: selectedCat.kind === 'key' ? planLabel.trim() || undefined : undefined,
-          totalSlots: 1,
+          ...storageFields,
+          totalSlots: parsedSlots,
           costPrice: parsedCost,
           source: source.trim() || undefined,
           importDate: importDate || undefined,
@@ -155,13 +172,8 @@ export function AddEditItemModal({
         await onCreate(
           {
             categoryId: selectedCat.id,
-            email,
-            password,
-            twoFactor,
-            recoveryEmail,
-            keyCode,
-            planLabel,
-            totalSlots: 1,
+            ...storageFields,
+            totalSlots: parsedSlots,
             costPrice: parsedCost,
             source,
             importDate: importDate || undefined,
@@ -184,175 +196,158 @@ export function AddEditItemModal({
     }
   }
 
-  const isAccount = selectedCat?.kind === 'account'
-
   return (
-    <AppDialog open={open} onOpenChange={onOpenChange} snapPoints={[0.68, 0.94]} defaultSnapPoint={0.68}>
+    <AppDialog open={open} onOpenChange={onOpenChange} snapPoints={[0.72, 0.94]} defaultSnapPoint={0.72}>
       <AppDialogContent className="md:max-w-xl">
         <AppDialogHeader>
-          <AppDialogTitle>{isEdit ? 'Chỉnh sửa Tài khoản / Key' : 'Thêm vào kho'}</AppDialogTitle>
+          <AppDialogTitle>{isEdit ? 'Chỉnh sửa sản phẩm' : 'Thêm vào kho'}</AppDialogTitle>
         </AppDialogHeader>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <AppDialogBody className="space-y-3.5">
-          <AppSelect
-            label="Danh mục sản phẩm"
-            options={categoryOptions}
-            value={categoryId}
-            onValueChange={handleCategorySwitch}
-            placeholder="Chọn danh mục"
-          />
+            <AppSelect
+              label="Danh mục sản phẩm"
+              options={categoryOptions}
+              value={categoryId}
+              onValueChange={handleCategorySwitch}
+              placeholder="Chọn danh mục"
+            />
 
-          {isAccount ? (
-            <>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-xs font-medium opacity-70">Email đăng nhập *</span>
-                  <AppInput
-                    required
-                    value={email}
-                    onValueChange={setEmail}
-                    placeholder="user@domain.com"
-                    clearLabel="Xóa"
-                    className="w-full"
-                    inputClassName="font-mono"
-                  />
-                </div>
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-xs font-medium opacity-70">Mật khẩu *</span>
-                  <AppPasswordInput
-                    required
-                    value={password}
-                    onValueChange={setPassword}
-                    placeholder="Mật khẩu tài khoản"
-                    inputClassName="font-mono"
-                  />
-                </div>
-              </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {activeFields.map((field) => {
+                const value = fieldValues[field.key] ?? ''
+                const isReq = Boolean(field.required || field.isPrimary)
+                const isFullWidth = field.type === 'multiline' || field.type === 'url'
+                const setVal = (v: string) =>
+                  setFieldValues((prev) => ({
+                    ...prev,
+                    [field.key]: v,
+                  }))
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-xs font-medium opacity-70">Mã bí mật 2FA</span>
-                  <AppInput
-                    value={twoFactor}
-                    onValueChange={setTwoFactor}
-                    placeholder="JBSWY3DPEHPK3PXP"
-                    clearLabel="Xóa"
-                    className="w-full"
-                    inputClassName="font-mono"
-                  />
-                </div>
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <span className="text-xs font-medium opacity-70">Mail khôi phục</span>
-                  <AppInput
-                    value={recoveryEmail}
-                    onValueChange={setRecoveryEmail}
-                    placeholder="recovery@mail.com"
-                    clearLabel="Xóa"
-                    className="w-full"
-                    inputClassName="font-mono"
-                  />
-                </div>
+                return (
+                  <div
+                    key={field.id}
+                    className={`flex min-w-0 flex-col gap-1.5 ${isFullWidth ? 'sm:col-span-2' : ''}`}
+                  >
+                    <span className="text-xs font-medium opacity-70">
+                      {field.label}
+                      {isReq ? ' *' : ''}
+                    </span>
+                    {field.type === 'secret' ? (
+                      <AppPasswordInput
+                        required={isReq}
+                        value={value}
+                        onValueChange={setVal}
+                        placeholder={field.placeholder || `Nhập ${field.label.toLowerCase()}...`}
+                        inputClassName="font-mono"
+                      />
+                    ) : field.type === 'multiline' ? (
+                      <textarea
+                        rows={2}
+                        required={isReq}
+                        value={value}
+                        onChange={(e) => setVal(e.target.value)}
+                        placeholder={field.placeholder || `Dán ${field.label.toLowerCase()}...`}
+                        className="w-full resize-y rounded-2xl border border-black/10 bg-black/[0.03] px-3 py-2 font-mono text-base leading-relaxed outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
+                      />
+                    ) : (
+                      <AppInput
+                        required={isReq}
+                        value={value}
+                        onValueChange={setVal}
+                        placeholder={field.placeholder || `Nhập ${field.label.toLowerCase()}...`}
+                        clearLabel="Xóa"
+                        className="w-full"
+                        inputClassName="font-mono"
+                      />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">Giá nhập (VNĐ)</span>
+                <AppInput
+                  type="number"
+                  min={0}
+                  step={1000}
+                  clearable={false}
+                  value={costPrice}
+                  onValueChange={setCostPrice}
+                  className="w-full"
+                />
               </div>
-            </>
-          ) : (
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">Số slot</span>
+                <AppInput
+                  type="number"
+                  min={1}
+                  clearable={false}
+                  value={totalSlots}
+                  onValueChange={setTotalSlots}
+                  className="w-full"
+                />
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">Ngày nhập hàng</span>
+                <AppDatePicker
+                  surface="dialog"
+                  value={importDate}
+                  onChange={handleImportDateChange}
+                  label="Chọn ngày nhập hàng"
+                  className="w-full justify-start"
+                />
+              </div>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">Hạn dùng trong kho</span>
+                <AppDatePicker
+                  surface="dialog"
+                  value={originExpiry}
+                  onChange={(d) => {
+                    setOriginExpiry(d)
+                    setExpiryTouched(true)
+                  }}
+                  label="Chọn hạn dùng trong kho"
+                  className="w-full justify-start"
+                />
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-xs font-medium opacity-70">Mã Key nâng cấp *</span>
+                <span className="text-xs font-medium opacity-70">Nguồn nhập / Nhà cung cấp</span>
                 <AppInput
-                  required
-                  value={keyCode}
-                  onValueChange={setKeyCode}
-                  placeholder="GEMPRO-2026-XXXX-YYYY"
+                  value={source}
+                  onValueChange={setSource}
+                  placeholder="Kho Tổng SG..."
                   clearLabel="Xóa"
                   className="w-full"
-                  inputClassName="font-mono"
                 />
               </div>
               <div className="flex min-w-0 flex-col gap-1.5">
-                <span className="text-xs font-medium opacity-70">Loại gói (Pro / Ultra)</span>
+                <span className="text-xs font-medium opacity-70">Ghi chú</span>
                 <AppInput
-                  value={planLabel}
-                  onValueChange={setPlanLabel}
-                  placeholder="Gemini Pro 12 tháng / Ultra"
+                  value={note}
+                  onValueChange={setNote}
+                  placeholder="Ghi chú nội bộ..."
                   clearLabel="Xóa"
                   className="w-full"
                 />
               </div>
             </div>
-          )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-xs font-medium opacity-70">Giá nhập (VNĐ)</span>
-              <AppInput
-                type="number"
-                min={0}
-                step={1000}
-                clearable={false}
-                value={costPrice}
-                onValueChange={setCostPrice}
-                className="w-full"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-xs font-medium opacity-70">Ngày nhập hàng</span>
-              <AppDatePicker
-                surface="dialog"
-                value={importDate}
-                onChange={handleImportDateChange}
-                label="Chọn ngày nhập hàng"
-                className="w-full justify-start"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-xs font-medium opacity-70">Hạn dùng trong kho</span>
-              <AppDatePicker
-                surface="dialog"
-                value={originExpiry}
-                onChange={(d) => {
-                  setOriginExpiry(d)
-                  setExpiryTouched(true)
-                }}
-                label="Chọn hạn dùng trong kho"
-                className="w-full justify-start"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-xs font-medium opacity-70">Nguồn nhập / Nhà cung cấp</span>
-              <AppInput
-                value={source}
-                onValueChange={setSource}
-                placeholder="Kho Tổng SG..."
-                clearLabel="Xóa"
-                className="w-full"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="text-xs font-medium opacity-70">Ghi chú</span>
-              <AppInput
-                value={note}
-                onValueChange={setNote}
-                placeholder="Ghi chú nội bộ..."
-                clearLabel="Xóa"
-                className="w-full"
-              />
-            </div>
-          </div>
-
-          {!isEdit && (
-            <div className="pt-1 pb-2">
-              <AppCheckbox
-                checked={recordExpense}
-                onChange={setRecordExpense}
-                label={`Ghi nhận Chi nhập hàng (${formatDateVN(importDate)} · ${formatVND(parsedCost)})`}
-                description="Bỏ chọn nếu đây là hàng tồn cũ đã thanh toán từ trước."
-              />
-            </div>
-          )}
+            {!isEdit && (
+              <div className="pt-1 pb-2">
+                <AppCheckbox
+                  checked={recordExpense}
+                  onChange={setRecordExpense}
+                  label={`Ghi nhận Chi nhập hàng (${formatDateVN(importDate)} · ${formatVND(parsedCost)})`}
+                  description="Bỏ chọn nếu đây là hàng tồn cũ đã thanh toán từ trước."
+                />
+              </div>
+            )}
           </AppDialogBody>
 
           <AppDialogFooter>

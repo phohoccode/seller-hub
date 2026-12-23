@@ -47,17 +47,18 @@ function escapeCsvCell(val: string | number | undefined | null): string {
 }
 
 export function exportInventoryCSV(items: InventoryItem[], categories: ProductCategory[]) {
-  const catMap = new Map(categories.map((c) => [c.id, c.name]))
+  const catObjMap = new Map(categories.map((c) => [c.id, c]))
   const headers = [
     'ID',
     'Danh mục',
     'Loại',
-    'Email / Mã Key',
+    'Định danh chính (Email / User / Key / Link)',
     'Mật khẩu',
     '2FA / TOTP',
     'Mail khôi phục',
     'Gói',
-    'Đã bán',
+    'Thông tin mở rộng',
+    'Đã bán / Tổng slot',
     'Trạng thái',
     'Giá nhập (VNĐ)',
     'Nguồn nhập',
@@ -69,7 +70,13 @@ export function exportInventoryCSV(items: InventoryItem[], categories: ProductCa
   ]
 
   const rows = items.map((item) => {
+    const cat = catObjMap.get(item.categoryId)
     const active = getActiveAssignments(item)
+    const extraInfo = item.customFields
+      ? Object.entries(item.customFields)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(' | ')
+      : ''
     const customers = active
       .map(
         (a) =>
@@ -79,14 +86,15 @@ export function exportInventoryCSV(items: InventoryItem[], categories: ProductCa
     const saleDates = active.map((a) => formatDateVN(getAssignmentSaleDate(a))).join('; ')
     return [
       item.id,
-      catMap.get(item.categoryId) ?? '',
-      item.kind === 'account' ? 'Tài khoản' : 'Key',
-      getItemPrimaryLabel(item),
+      cat?.name ?? '',
+      item.kind === 'account' ? 'Tài khoản' : 'Key / Link',
+      getItemPrimaryLabel(item, cat),
       item.password ?? '',
       item.twoFactor ?? '',
       item.recoveryEmail ?? '',
       item.planLabel ?? '',
-      active.length,
+      extraInfo,
+      `${active.length}/${Math.max(1, item.totalSlots || 1)}`,
       ITEM_STATUS_META[item.status].label,
       item.costPrice,
       item.source ?? '',

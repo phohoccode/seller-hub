@@ -89,13 +89,15 @@ export function WarrantyModal({
     [activeAssignments],
   )
 
+  const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
+
   const replacementOptions = useMemo(
     () =>
       replacementCandidates.map((cand) => ({
         value: cand.id,
-        label: `${getItemPrimaryLabel(cand)}${cand.originExpiry ? ` · HSD ${formatDateVN(cand.originExpiry)}` : ''}`,
+        label: `${getItemPrimaryLabel(cand, catMap.get(cand.categoryId))}${cand.originExpiry ? ` · HSD ${formatDateVN(cand.originExpiry)}` : ''}`,
       })),
-    [replacementCandidates],
+    [replacementCandidates, catMap],
   )
 
   useEffect(() => {
@@ -165,7 +167,7 @@ export function WarrantyModal({
         <AppDialogHeader>
           <AppDialogTitle>Xử lý Lỗi / Bảo hành</AppDialogTitle>
           <AppDialogDescription className="truncate font-mono text-xs">
-            {getItemPrimaryLabel(item)}
+            {getItemPrimaryLabel(item, catMap.get(item.categoryId))}
           </AppDialogDescription>
         </AppDialogHeader>
 

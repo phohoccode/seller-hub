@@ -1,4 +1,6 @@
 import {
+  ArrowDown,
+  ArrowUp,
   Check,
   CheckCircle2,
   Cloud,
@@ -50,6 +52,10 @@ import {
 } from '@/components/ui'
 import type { CloudSyncController } from '@/hooks/useCloudSync'
 import type {
+  AccountFieldDef,
+  AccountFieldType,
+  AccountFormatPresetId,
+  AccountImportDelimiter,
   AppSettings,
   BackupPayload,
   CashTransaction,
@@ -59,6 +65,18 @@ import type {
   ProductKind,
 } from '@/types/seller'
 import {
+  ACCOUNT_FIELD_TYPE_LABELS,
+  ACCOUNT_FORMAT_PRESETS,
+  BUILTIN_FIELD_LIBRARY,
+  IMPORT_DELIMITER_OPTIONS,
+  buildDefaultDeliveryTemplate,
+  buildFormatExampleLine,
+  getCategoryFields,
+  getCategoryImportDelimiter,
+  getPresetById,
+  slugifyFieldKey,
+} from '@/utils/accountFormats'
+import {
   downloadBackupJSON,
   exportInventoryCSV,
   exportMailsCSV,
@@ -67,15 +85,29 @@ import {
 } from '@/utils/export'
 import { formatDateTimeVN, formatVND } from '@/utils/format'
 
+const FIELD_TYPE_OPTIONS = (Object.keys(ACCOUNT_FIELD_TYPE_LABELS) as AccountFieldType[]).map(
+  (value) => ({
+    value,
+    label: ACCOUNT_FIELD_TYPE_LABELS[value],
+  }),
+)
+
+const PRESET_OPTIONS = ACCOUNT_FORMAT_PRESETS.map((p) => ({
+  value: p.id,
+  label: p.label,
+}))
+
 const KIND_OPTIONS = [
-  { value: 'account', label: 'Tài khoản (Email / Pass / 2FA)' },
-  { value: 'key', label: 'Key nâng cấp (Mã Key)' },
+  { value: 'account', label: 'Tài khoản (Đăng nhập / Share)' },
+  { value: 'key', label: 'Key / Link / Voucher' },
 ]
 
 const IMPORT_MODE_OPTIONS = [
   { value: 'replace', label: 'Ghi đè toàn bộ dữ liệu cũ' },
   { value: 'merge', label: 'Gộp thêm vào dữ liệu hiện có' },
 ]
+
+const DEFAULT_PRESET = getPresetById('mail_2fa')!
 
 const EMPTY_CATEGORY: Omit<ProductCategory, 'id' | 'createdAt'> = {
   name: '',
@@ -86,8 +118,10 @@ const EMPTY_CATEGORY: Omit<ProductCategory, 'id' | 'createdAt'> = {
   defaultWarrantyDays: 30,
   lowStockThreshold: 3,
   color: 'sky',
-  deliveryTemplate:
-    '✅ Thông tin {{product}} của {{customerName}}:\n• Email/Key: {{email}}{{keyCode}}\n• Mật khẩu: {{password}}\n• 2FA: {{twoFactor}}\n• Bảo hành đến: {{customerExpiry}}',
+  formatPreset: 'mail_2fa',
+  fields: DEFAULT_PRESET.fields.map((f) => ({ ...f })),
+  importDelimiter: DEFAULT_PRESET.importDelimiter,
+  deliveryTemplate: buildDefaultDeliveryTemplate(DEFAULT_PRESET.fields, 'account'),
 }
 
 export function SettingsView({
@@ -158,14 +192,108 @@ export function SettingsView({
 
   const openNewCat = () => {
     setEditingCatId(null)
-    setCatForm(EMPTY_CATEGORY)
+    setCatForm({
+      ...EMPTY_CATEGORY,
+      fields: DEFAULT_PRESET.fields.map((f) => ({ ...f })),
+    })
     setShowCatEditor(true)
   }
 
   const openEditCat = (cat: ProductCategory) => {
     setEditingCatId(cat.id)
-    setCatForm({ ...cat })
+    setCatForm({
+      ...cat,
+      formatPreset: cat.formatPreset ?? (cat.kind === 'key' ? 'key_license' : 'mail_2fa'),
+      fields: getCategoryFields(cat),
+      importDelimiter: getCategoryImportDelimiter(cat),
+    })
     setShowCatEditor(true)
+  }
+
+  const activeCatFields = getCategoryFields(catForm)
+  const activeDelimiter = getCategoryImportDelimiter(catForm)
+
+  const handleSelectPreset = (presetId: string | null) => {
+    if (!presetId) return
+    const preset = getPresetById(presetId)
+    if (!preset) return
+    if (preset.id === 'custom') {
+      setCatForm((p) => ({
+        ...p,
+        formatPreset: 'custom',
+        fields: p.fields && p.fields.length > 0 ? p.fields : preset.fields.map((f) => ({ ...f })),
+      }))
+      return
+    }
+    const nextFields = preset.fields.map((f) => ({ ...f }))
+    setCatForm((p) => ({
+      ...p,
+      formatPreset: preset.id,
+      kind: preset.kind,
+      defaultSlots: preset.defaultSlots,
+      importDelimiter: preset.importDelimiter,
+      fields: nextFields,
+      deliveryTemplate: !editingCatId
+        ? buildDefaultDeliveryTemplate(nextFields, preset.kind)
+        : p.deliveryTemplate,
+    }))
+  }
+
+  const updateCatFields = (updater: (prev: AccountFieldDef[]) => AccountFieldDef[]) => {
+    setCatForm((p) => {
+      const next = updater(getCategoryFields(p))
+      if (next.length > 0 && !next.some((f) => f.isPrimary)) {
+        next[0] = { ...next[0], isPrimary: true }
+      }
+      return {
+        ...p,
+        formatPreset: 'custom',
+        fields: next,
+      }
+    })
+  }
+
+  const handleAddLibraryField = (tpl: Omit<AccountFieldDef, 'id'>) => {
+    updateCatFields((prev) => {
+      if (prev.some((f) => f.key === tpl.key)) return prev
+      return [
+        ...prev,
+        {
+          ...tpl,
+          id: `fld_${tpl.key}_${Date.now().toString(36)}`,
+          isPrimary: prev.length === 0,
+        },
+      ]
+    })
+  }
+
+  const handleAddCustomField = () => {
+    updateCatFields((prev) => {
+      const existing = new Set(prev.map((f) => f.key))
+      const key = slugifyFieldKey('Trường mới', existing)
+      return [
+        ...prev,
+        {
+          id: `fld_custom_${Date.now().toString(36)}`,
+          key,
+          label: 'Trường mới',
+          type: 'text',
+          required: false,
+          isPrimary: prev.length === 0,
+        },
+      ]
+    })
+  }
+
+  const handleMoveField = (idx: number, dir: -1 | 1) => {
+    updateCatFields((prev) => {
+      const target = idx + dir
+      if (target < 0 || target >= prev.length) return prev
+      const copy = [...prev]
+      const [moved] = copy.splice(idx, 1)
+      copy.splice(target, 0, moved)
+      return copy
+    })
   }
 
   const handleSaveCat = async (e: React.FormEvent) => {
@@ -174,7 +302,21 @@ export function SettingsView({
       toast.error('Vui lòng nhập tên sản phẩm.')
       return
     }
-    await onSaveCategory(catForm)
+    const normalizedFields = getCategoryFields(catForm).map((f, idx) => ({
+      ...f,
+      label: f.label.trim() || f.key || `Trường ${idx + 1}`,
+      key: f.key.trim() || `field_${idx + 1}`,
+    }))
+    if (normalizedFields.length === 0) {
+      toast.error('Danh mục cần ít nhất 1 trường thông tin.')
+      return
+    }
+    await onSaveCategory({
+      ...catForm,
+      defaultSlots: Math.max(1, Math.round(catForm.defaultSlots || 1)),
+      fields: normalizedFields,
+      importDelimiter: activeDelimiter,
+    })
     toast.success(editingCatId ? 'Đã cập nhật danh mục.' : 'Đã thêm sản phẩm mới.')
     setShowCatEditor(false)
   }
@@ -271,6 +413,13 @@ export function SettingsView({
                     </span>
                   </div>
                   <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                    Định dạng:{' '}
+                    <span className="font-mono text-neutral-700 dark:text-neutral-300">
+                      {buildFormatExampleLine(getCategoryFields(cat), getCategoryImportDelimiter(cat))}
+                    </span>
+                    {cat.defaultSlots > 1 && ` · ${cat.defaultSlots} slot/acc`}
+                  </div>
+                  <div className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
                     Nhập <span className="font-mono text-neutral-700 dark:text-neutral-300">{formatVND(cat.defaultCost)}</span> · Bán{' '}
                     <span className="font-mono text-neutral-700 dark:text-neutral-300">{formatVND(cat.defaultPrice)}</span> · Bảo hành{' '}
                     {cat.defaultWarrantyDays} ngày · {count} mục trong kho
@@ -782,10 +931,10 @@ export function SettingsView({
       <AppDialog
         open={showCatEditor}
         onOpenChange={setShowCatEditor}
-        snapPoints={[0.78, 0.94]}
-        defaultSnapPoint={0.78}
+        snapPoints={[0.84, 0.96]}
+        defaultSnapPoint={0.84}
       >
-        <AppDialogContent className="md:max-w-xl">
+        <AppDialogContent className="md:max-w-2xl">
           <AppDialogHeader>
             <AppDialogTitle>
               {editingCatId ? `Chỉnh sửa: ${catForm.name}` : 'Tạo sản phẩm mới'}
@@ -801,20 +950,20 @@ export function SettingsView({
                     required
                     value={catForm.name}
                     onValueChange={(v) => setCatForm((p) => ({ ...p, name: v }))}
-                    placeholder="VD: Claude Pro (Acc 1-1)"
+                    placeholder="VD: Netflix 4K Share, NordVPN, Game Steam..."
                     clearLabel="Xóa"
                     className="w-full"
                   />
                 </div>
                 <AppSelect
-                  label="Loại sản phẩm"
-                  options={KIND_OPTIONS}
-                  value={catForm.kind}
-                  onValueChange={(v) => v && setCatForm((p) => ({ ...p, kind: v as ProductKind }))}
+                  label="Bộ định dạng (Preset)"
+                  options={PRESET_OPTIONS}
+                  value={catForm.formatPreset ?? 'mail_2fa'}
+                  onValueChange={handleSelectPreset}
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium opacity-70">Giá nhập (VNĐ)</span>
                   <AppInput
@@ -860,7 +1009,23 @@ export function SettingsView({
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium opacity-70">Báo sắp hết khi còn ≤</span>
+                  <span className="text-xs font-medium opacity-70">Số slot / acc</span>
+                  <AppInput
+                    type="number"
+                    min={1}
+                    clearable={false}
+                    value={String(catForm.defaultSlots || 1)}
+                    onValueChange={(v) =>
+                      setCatForm((p) => ({
+                        ...p,
+                        defaultSlots: Math.max(1, Number(v) || 1),
+                      }))
+                    }
+                    className="w-full"
+                  />
+                </div>
+                <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
+                  <span className="text-xs font-medium opacity-70">Cảnh báo tồn ≤</span>
                   <AppInput
                     type="number"
                     min={0}
@@ -877,16 +1042,233 @@ export function SettingsView({
                 </div>
               </div>
 
+              {/* Dynamic Format Builder */}
+              <div className="space-y-3 rounded-2xl border border-black/10 bg-black/[0.02] p-3.5 dark:border-white/10 dark:bg-white/[0.03]">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <div className="text-xs font-semibold text-neutral-900 dark:text-white">
+                      Cấu trúc trường & thứ tự cột nhập lô
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                      Định dạng dòng nhập:{' '}
+                      <code className="font-mono text-[#007aff]">
+                        {buildFormatExampleLine(activeCatFields, activeDelimiter)}
+                      </code>
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+                    <AppSelect
+                      aria-label="Phân loại gốc"
+                      options={KIND_OPTIONS}
+                      value={catForm.kind}
+                      onValueChange={(v) => v && setCatForm((p) => ({ ...p, kind: v as ProductKind }))}
+                    />
+                    <AppSelect
+                      aria-label="Dấu phân cách nhập lô"
+                      options={IMPORT_DELIMITER_OPTIONS}
+                      value={activeDelimiter}
+                      onValueChange={(v) =>
+                        v && setCatForm((p) => ({ ...p, importDelimiter: v as AccountImportDelimiter }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  {activeCatFields.map((field, idx) => (
+                    <div
+                      key={field.id}
+                      className="flex flex-wrap items-center gap-2 rounded-xl border border-black/8 bg-white/80 p-2 dark:border-white/10 dark:bg-white/[0.04]"
+                    >
+                      <span className="w-5 text-center font-mono text-[11px] font-semibold opacity-55">
+                        #{idx + 1}
+                      </span>
+
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => handleMoveField(idx, -1)}
+                          title="Đưa lên"
+                          className="cursor-pointer rounded-md p-1 opacity-70 hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-25 dark:hover:bg-white/10"
+                        >
+                          <ArrowUp className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={idx === activeCatFields.length - 1}
+                          onClick={() => handleMoveField(idx, 1)}
+                          title="Đưa xuống"
+                          className="cursor-pointer rounded-md p-1 opacity-70 hover:bg-black/5 disabled:cursor-not-allowed disabled:opacity-25 dark:hover:bg-white/10"
+                        >
+                          <ArrowDown className="size-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="min-w-[130px] flex-1">
+                        <AppInput
+                          clearable={false}
+                          value={field.label}
+                          onValueChange={(nextLabel) => {
+                            updateCatFields((prev) => {
+                              const otherKeys = new Set(
+                                prev.filter((f) => f.id !== field.id).map((f) => f.key),
+                              )
+                              const isCustomKey = field.id.startsWith('fld_custom_')
+                              return prev.map((f) =>
+                                f.id === field.id
+                                  ? {
+                                      ...f,
+                                      label: nextLabel,
+                                      key: isCustomKey && nextLabel.trim()
+                                        ? slugifyFieldKey(nextLabel, otherKeys)
+                                        : f.key,
+                                    }
+                                  : f,
+                              )
+                            })
+                          }}
+                          placeholder="Tên trường..."
+                          className="w-full"
+                        />
+                      </div>
+
+                      <div className="w-[140px] shrink-0">
+                        <AppSelect
+                          options={FIELD_TYPE_OPTIONS}
+                          value={field.type}
+                          onValueChange={(v) => {
+                            if (!v) return
+                            updateCatFields((prev) =>
+                              prev.map((f) =>
+                                f.id === field.id ? { ...f, type: v as AccountFieldType } : f,
+                              ),
+                            )
+                          }}
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCatFields((prev) =>
+                            prev.map((f) => ({ ...f, isPrimary: f.id === field.id })),
+                          )
+                        }
+                        title="Dùng làm tên hiển thị chính trên bảng & check trùng"
+                        className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                          field.isPrimary
+                            ? 'bg-[#007aff] text-white'
+                            : 'bg-black/[0.05] text-neutral-600 hover:bg-black/10 dark:bg-white/[0.08] dark:text-neutral-300'
+                        }`}
+                      >
+                        Chính
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateCatFields((prev) =>
+                            prev.map((f) =>
+                              f.id === field.id ? { ...f, required: !f.required } : f,
+                            ),
+                          )
+                        }
+                        className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                          field.required
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-black/[0.05] text-neutral-500 hover:bg-black/10 dark:bg-white/[0.08] dark:text-neutral-400'
+                        }`}
+                      >
+                        Bắt buộc
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={activeCatFields.length <= 1}
+                        onClick={() =>
+                          updateCatFields((prev) => prev.filter((f) => f.id !== field.id))
+                        }
+                        title="Xóa trường"
+                        className="cursor-pointer rounded-md p-1.5 text-rose-500 transition hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-25"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Quick add field chips */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="mr-1 text-[11px] font-medium opacity-60">Thêm nhanh:</span>
+                  {BUILTIN_FIELD_LIBRARY.filter(
+                    (tpl) => !activeCatFields.some((f) => f.key === tpl.key),
+                  ).map((tpl) => (
+                    <button
+                      key={tpl.key}
+                      type="button"
+                      onClick={() => handleAddLibraryField(tpl)}
+                      className="cursor-pointer rounded-full border border-black/10 bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 transition hover:border-[#007aff] hover:text-[#007aff] dark:border-white/12 dark:bg-white/[0.06] dark:text-neutral-200"
+                    >
+                      + {tpl.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={handleAddCustomField}
+                    className="cursor-pointer rounded-full border border-dashed border-[#007aff]/50 bg-[#007aff]/8 px-2.5 py-0.5 text-[11px] font-semibold text-[#007aff] transition hover:bg-[#007aff]/15"
+                  >
+                    + Trường tự đặt
+                  </button>
+                </div>
+              </div>
+
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium opacity-70">
-                  Mẫu tin nhắn giao khách (tự động điền theo đơn hàng)
-                </span>
-                <p className="text-[11px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-                  Từ khóa tự điền: <code>{'{{product}}'}</code> Tên sản phẩm · <code>{'{{email}}'}</code> Email ·{' '}
-                  <code>{'{{password}}'}</code> Mật khẩu · <code>{'{{twoFactor}}'}</code> Mã 2FA ·{' '}
-                  <code>{'{{keyCode}}'}</code> Mã key · <code>{'{{customerName}}'}</code> Tên khách ·{' '}
-                  <code>{'{{customerExpiry}}'}</code> Hạn bảo hành
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium opacity-70">
+                    Mẫu tin nhắn giao khách (tự động điền theo đơn hàng)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCatForm((p) => ({
+                        ...p,
+                        deliveryTemplate: buildDefaultDeliveryTemplate(activeCatFields, p.kind),
+                      }))
+                    }
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-[#007aff]/10 px-2.5 py-1 text-[11px] font-semibold text-[#007aff] transition hover:bg-[#007aff]/20"
+                  >
+                    <Sparkles className="size-3" />
+                    <span>Tạo mẫu tự động</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { key: 'product', label: 'Tên SP' },
+                    { key: 'customerName', label: 'Tên khách' },
+                    ...activeCatFields.map((f) => ({ key: f.key, label: f.label })),
+                    { key: 'customerExpiry', label: 'Hạn BH' },
+                  ].map((v) => (
+                    <button
+                      key={v.key}
+                      type="button"
+                      onClick={() =>
+                        setCatForm((p) => ({
+                          ...p,
+                          deliveryTemplate: p.deliveryTemplate
+                            ? `${p.deliveryTemplate}${p.deliveryTemplate.endsWith('\n') || p.deliveryTemplate.endsWith(' ') ? '' : ' '}{{${v.key}}}`
+                            : `{{${v.key}}}`,
+                        }))
+                      }
+                      title={`Chèn {{${v.key}}}`}
+                      className="cursor-pointer rounded-md border border-black/10 bg-black/[0.03] px-2 py-0.5 font-mono text-[11px] text-neutral-700 transition hover:border-[#007aff] hover:text-[#007aff] dark:border-white/12 dark:bg-white/[0.05] dark:text-neutral-300"
+                    >
+                      {`{{${v.key}}}`}
+                    </button>
+                  ))}
+                </div>
+
                 <textarea
                   rows={5}
                   value={catForm.deliveryTemplate}

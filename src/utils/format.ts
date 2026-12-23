@@ -8,6 +8,11 @@ import type {
   SlotAssignment,
   TransactionCategory,
 } from '@/types/seller'
+import {
+  getCategoryFields,
+  getPrimaryFieldDef,
+  readItemFieldValue,
+} from './accountFormats'
 
 export function createId(prefix = 'id'): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -126,9 +131,52 @@ export function computeItemStatus(item: Pick<InventoryItem, 'status' | 'totalSlo
   return 'sold'
 }
 
-export function getItemPrimaryLabel(item: InventoryItem): string {
-  if (item.kind === 'key') return item.keyCode || '(Chưa có mã key)'
-  return item.email || '(Chưa có email)'
+export function getItemPrimaryLabel(
+  item: InventoryItem,
+  category?: Pick<ProductCategory, 'kind' | 'fields'> | null,
+): string {
+  if (category) {
+    const primaryField = getPrimaryFieldDef(category)
+    const primaryVal = readItemFieldValue(item, primaryField.key).trim()
+    if (primaryVal) return primaryVal
+  }
+  if (item.kind === 'key') {
+    if (item.keyCode?.trim()) return item.keyCode.trim()
+  } else if (item.email?.trim()) {
+    return item.email.trim()
+  }
+  if (item.keyCode?.trim()) return item.keyCode.trim()
+  if (item.email?.trim()) return item.email.trim()
+  if (item.customFields) {
+    const firstCustom = Object.values(item.customFields).find((v) => v?.trim())
+    if (firstCustom) return firstCustom.trim()
+  }
+  return item.kind === 'key' ? '(Chưa có mã / link)' : '(Chưa có định danh)'
+}
+
+export function getItemSearchText(
+  item: InventoryItem,
+  category?: Pick<ProductCategory, 'name' | 'kind' | 'fields'> | null,
+): string {
+  const fieldValues = getCategoryFields(category).map((f) => readItemFieldValue(item, f.key))
+  const customValues = item.customFields ? Object.values(item.customFields) : []
+  return [
+    item.email,
+    item.password,
+    item.recoveryEmail,
+    item.keyCode,
+    item.planLabel,
+    item.source,
+    item.note,
+    item.faultReason,
+    category?.name,
+    ...fieldValues,
+    ...customValues,
+    ...item.assignments.map((a) => `${a.customerName} ${a.customerContact ?? ''}`),
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
 }
 
 export function getItemImportDate(item: Pick<InventoryItem, 'importDate' | 'createdAt'>): string {
@@ -161,22 +209,46 @@ export function renderDeliveryMessage(
 ): string {
   const vars: Record<string, string> = {
     '{{product}}': category?.name ?? (item.kind === 'account' ? 'Tài khoản' : 'Key'),
-    '{{email}}': item.email ?? '',
-    '{{password}}': item.password ?? '',
-    '{{twoFactor}}': item.twoFactor ?? 'Không có',
-    '{{recoveryEmail}}': item.recoveryEmail ?? 'Không có',
-    '{{keyCode}}': item.keyCode ?? '',
-    '{{planLabel}}': item.planLabel ?? '',
+    '{{primary}}': getItemPrimaryLabel(item, category),
+    '{{email}}': readItemFieldValue(item, 'email'),
+    '{{password}}': readItemFieldValue(item, 'password'),
+    '{{twoFactor}}': readItemFieldValue(item, 'twoFactor') || 'Không có',
+    '{{recoveryEmail}}': readItemFieldValue(item, 'recoveryEmail') || 'Không có',
+    '{{keyCode}}': readItemFieldValue(item, 'keyCode'),
+    '{{planLabel}}': readItemFieldValue(item, 'planLabel'),
     '{{customerName}}': assignment.customerName || 'Bạn',
     '{{customerExpiry}}': assignment.customerExpiry ? formatDateVN(assignment.customerExpiry) : 'Theo gói',
     '{{originExpiry}}': item.originExpiry ? formatDateVN(item.originExpiry) : 'Không giới hạn',
     '{{price}}': formatVND(assignment.soldPrice),
     '{{note}}': assignment.note || item.note || '',
   }
+
+  for (const field of getCategoryFields(category)) {
+    const token = `{{${field.key}}}`
+    if (!(token in vars)) {
+      const val = readItemFieldValue(item, field.key).trim()
+      vars[token] = val || '—'
+    } else if (!vars[token]) {
+      const val = readItemFieldValue(item, field.key).trim()
+      if (val) vars[token] = val
+    }
+  }
+
+  if (item.customFields) {
+    for (const [key, val] of Object.entries(item.customFields)) {
+      const token = `{{${key}}}`
+      if (!(token in vars)) {
+        vars[token] = val?.trim() || '—'
+      }
+    }
+  }
+
   let output = template
   for (const [key, val] of Object.entries(vars)) {
     output = output.split(key).join(val)
   }
+  // Replace any unpopulated {{field}} tokens cleanly
+  output = output.replace(/\{\{[a-zA-Z0-9_]+\}\}/g, '')
   return output.trim()
 }
 

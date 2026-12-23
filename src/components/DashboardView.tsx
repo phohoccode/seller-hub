@@ -318,7 +318,7 @@ export function DashboardView({
             customerContact: asg.customerContact,
             soldPrice: asg.soldPrice,
             soldAt: asg.soldAt,
-            primaryLabel: getItemPrimaryLabel(item),
+            primaryLabel: getItemPrimaryLabel(item, cat),
             subLabel: cat?.name,
             item,
             assignment: asg,
@@ -828,13 +828,13 @@ export function DashboardView({
                             <span className="truncate text-sm font-medium text-neutral-900 dark:text-white">
                               {alert.kind === 'customer'
                                 ? alert.customerName
-                                : getItemPrimaryLabel(alert.item)}
+                                : getItemPrimaryLabel(alert.item, catMap.get(alert.item.categoryId))}
                             </span>
                           </div>
                           <div className="mt-0.5 truncate text-xs text-neutral-500 dark:text-neutral-400">
                             {alert.kind === 'customer' ? (
                               <span className={`font-mono ${blurClass}`}>
-                                {getItemPrimaryLabel(alert.item)}
+                                {getItemPrimaryLabel(alert.item, catMap.get(alert.item.categoryId))}
                                 {catName ? ` · ${catName}` : ''}
                               </span>
                             ) : (

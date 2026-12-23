@@ -44,6 +44,7 @@ import {
   getAssignmentSaleDate,
   getExpiryState,
   getItemPrimaryLabel,
+  getItemSearchText,
   isAssignmentUnpaid,
   renderDeliveryMessage,
   todayDateStr,
@@ -215,9 +216,7 @@ export function SalesView({
         assignment.customerName,
         assignment.customerContact,
         assignment.note,
-        item.email,
-        item.keyCode,
-        category?.name,
+        getItemSearchText(item, category),
       ]
         .filter(Boolean)
         .join(' ')
@@ -246,7 +245,7 @@ export function SalesView({
         date: todayDateStr(),
         title: `Gia hạn ${sale.category?.name ?? 'gói'} (+${days} ngày) — ${sale.assignment.customerName}`,
         customerName: sale.assignment.customerName,
-        note: getItemPrimaryLabel(sale.item),
+        note: getItemPrimaryLabel(sale.item, sale.category),
       })
     }
 
@@ -281,7 +280,7 @@ export function SalesView({
       sale.category?.deliveryTemplate ??
       'Thông tin {{product}}:\n{{email}}{{keyCode}}\nPass: {{password}}\nHạn: {{customerExpiry}}'
     const msg = renderDeliveryMessage(tpl, sale.item, sale.category, sale.assignment)
-    onShowDelivery(msg, 'Tin nhắn giao khách', `${sale.assignment.customerName} · ${getItemPrimaryLabel(sale.item)}`)
+    onShowDelivery(msg, 'Tin nhắn giao khách', `${sale.assignment.customerName} · ${getItemPrimaryLabel(sale.item, sale.category)}`)
   }
 
   return (
@@ -363,7 +362,7 @@ export function SalesView({
 
                     <td className="py-3 pr-3 align-middle">
                       <div className={`max-w-[230px] truncate font-mono text-[13px] font-medium text-neutral-900 dark:text-white ${blurClass}`}>
-                        {getItemPrimaryLabel(item)}
+                        {getItemPrimaryLabel(item, category)}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-neutral-500 dark:text-neutral-400">
                         <span>{category?.name ?? 'Sản phẩm'}</span>
