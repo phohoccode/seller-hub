@@ -60,10 +60,15 @@ export function AddEditItemModal({
   const [recordExpense, setRecordExpense] = useState(true)
   const [saving, setSaving] = useState(false)
 
-  const selectedCat = categories.find((c) => c.id === categoryId) ?? categories[0]
-  const categoryOptions = useMemo(
-    () => categories.map((c) => ({ value: c.id, label: c.name })),
+  const stockCategories = useMemo(
+    () => categories.filter((c) => c.kind !== 'service'),
     [categories],
+  )
+  const selectableCategories = editingItem ? categories : stockCategories
+  const selectedCat = selectableCategories.find((c) => c.id === categoryId) ?? selectableCategories[0]
+  const categoryOptions = useMemo(
+    () => selectableCategories.map((c) => ({ value: c.id, label: c.name })),
+    [selectableCategories],
   )
   const activeFields = useMemo(() => getCategoryFields(selectedCat), [selectedCat])
 
@@ -87,7 +92,8 @@ export function AddEditItemModal({
       setNote(editingItem.note ?? '')
       setRecordExpense(false)
     } else {
-      const cat = categories.find((c) => c.id === initialCategoryId) ?? categories[0]
+      const cat =
+        stockCategories.find((c) => c.id === initialCategoryId) ?? stockCategories[0]
       const today = todayDateStr()
       const fields = getCategoryFields(cat)
       const initialVals: Record<string, string> = {}

@@ -222,5 +222,8 @@ export function validateBackupPayload(raw: unknown): BackupPayload {
   if (obj.mails !== undefined && !Array.isArray(obj.mails)) {
     throw new Error('Trường danh sách mail trong file sao lưu không hợp lệ.')
   }
+  if (obj.serviceOrders !== undefined && !Array.isArray(obj.serviceOrders)) {
+    throw new Error('Trường danh sách đơn Add Slot trong file sao lưu không hợp lệ.')
+  }
   return obj as unknown as BackupPayload
 }

@@ -36,6 +36,7 @@ import type {
   InventoryItem,
   MailEntry,
   ProductCategory,
+  ServiceOrder,
   SlotAssignment,
 } from '@/types/seller'
 import {
@@ -113,6 +114,7 @@ export function DashboardView({
   items,
   transactions,
   mails,
+  serviceOrders,
   settings,
   onNavigate,
   onQuickSellItem,
@@ -123,11 +125,14 @@ export function DashboardView({
   onCancelUnpaid,
   onConfirmDirectMailPayment,
   onCancelUnpaidDirectMail,
+  onConfirmServicePayment,
+  onCancelServiceOrder,
 }: {
   categories: ProductCategory[]
   items: InventoryItem[]
   transactions: CashTransaction[]
   mails: MailEntry[]
+  serviceOrders: ServiceOrder[]
   settings: AppSettings
   onNavigate: (tab: ActiveTab) => void
   onQuickSellItem: (item?: InventoryItem) => void
@@ -138,6 +143,8 @@ export function DashboardView({
   onCancelUnpaid: (itemId: string, assignmentId: string) => Promise<void>
   onConfirmDirectMailPayment: (mailId: string) => Promise<unknown>
   onCancelUnpaidDirectMail: (mailId: string) => Promise<void>
+  onConfirmServicePayment: (orderId: string) => Promise<unknown>
+  onCancelServiceOrder: (orderId: string, revertThirdPartyExpense?: boolean) => Promise<void>
 }) {
   const today = todayDateStr()
   const yesterday = addDaysToDate(today, -1)
@@ -244,24 +251,26 @@ export function DashboardView({
   }, [transactions, start7Days, today, itemMap, catMap, categories])
 
   const stockByCategory = useMemo(() => {
-    return categories.map((cat) => {
-      const catItems = items.filter((i) => i.categoryId === cat.id)
-      const availableSlots = catItems.reduce((sum, i) => sum + getRemainingSlots(i), 0)
-      const totalSlots = catItems
-        .filter((i) => i.status !== 'faulty')
-        .reduce((sum, i) => sum + i.totalSlots, 0)
-      const soldSlots = Math.max(0, totalSlots - availableSlots)
-      const readyItem = catItems.find((i) => getRemainingSlots(i) > 0)
-      const lowStock = availableSlots <= cat.lowStockThreshold
+    return categories
+      .filter((cat) => cat.kind !== 'service')
+      .map((cat) => {
+        const catItems = items.filter((i) => i.categoryId === cat.id)
+        const availableSlots = catItems.reduce((sum, i) => sum + getRemainingSlots(i), 0)
+        const totalSlots = catItems
+          .filter((i) => i.status !== 'faulty')
+          .reduce((sum, i) => sum + i.totalSlots, 0)
+        const soldSlots = Math.max(0, totalSlots - availableSlots)
+        const readyItem = catItems.find((i) => getRemainingSlots(i) > 0)
+        const lowStock = availableSlots <= cat.lowStockThreshold
 
-      return {
-        cat,
-        availableSlots,
-        soldSlots,
-        readyItem,
-        lowStock,
-      }
-    })
+        return {
+          cat,
+          availableSlots,
+          soldSlots,
+          readyItem,
+          lowStock,
+        }
+      })
   }, [categories, items])
 
   const stockSummary = useMemo(() => {
@@ -304,6 +313,17 @@ export function DashboardView({
           subLabel: string
           mail: MailEntry
         }
+      | {
+          kind: 'service'
+          id: string
+          customerName: string
+          customerContact?: string
+          soldPrice: number
+          soldAt: string
+          primaryLabel: string
+          subLabel: string
+          order: ServiceOrder
+        }
     > = []
 
     let totalAmount = 0
@@ -344,9 +364,28 @@ export function DashboardView({
         totalAmount += price
       }
     }
+    for (const order of serviceOrders) {
+      if (
+        (order.status === 'pending_slot' || order.status === 'completed') &&
+        order.paymentStatus === 'unpaid'
+      ) {
+        list.push({
+          kind: 'service',
+          id: order.id,
+          customerName: order.customerName,
+          customerContact: order.customerContact,
+          soldPrice: order.soldPrice,
+          soldAt: order.soldAt,
+          primaryLabel: order.customerEmail,
+          subLabel: `${catMap.get(order.categoryId)?.name ?? 'Add Slot'} (Add Slot)`,
+          order,
+        })
+        totalAmount += order.soldPrice
+      }
+    }
     list.sort((a, b) => b.soldAt.localeCompare(a.soldAt))
     return { list, totalAmount }
-  }, [items, mails, catMap])
+  }, [items, mails, serviceOrders, catMap])
 
   const expiryAlerts = useMemo(() => {
     const list: Array<
@@ -768,15 +807,18 @@ export function DashboardView({
                                     ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
                                     : 'Đã thu hồi tài khoản về kho Sẵn sàng.',
                                 )
-                              } else {
+                              } else if (entry.kind === 'mail') {
                                 await onCancelUnpaidDirectMail(entry.mail.id)
                                 toast.success('Đã thu hồi mail về Chưa sử dụng.')
+                              } else {
+                                await onCancelServiceOrder(entry.order.id, true)
+                                toast.success('Đã hủy đơn Add Slot.')
                               }
                             }}
                             icon={<RotateCcw />}
                             iconPosition="start"
                           >
-                            Thu hồi
+                            {entry.kind === 'service' ? 'Hủy đơn' : 'Thu hồi'}
                           </AppButton>
                           <AppButton
                             size="sm"
@@ -784,8 +826,10 @@ export function DashboardView({
                             onClick={async () => {
                               if (entry.kind === 'account') {
                                 await onConfirmPayment(entry.item.id, entry.assignment.id)
-                              } else {
+                              } else if (entry.kind === 'mail') {
                                 await onConfirmDirectMailPayment(entry.mail.id)
+                              } else {
+                                await onConfirmServicePayment(entry.order.id)
                               }
                               toast.success(`Đã thu ${formatVND(entry.soldPrice)} vào Doanh thu.`)
                             }}

@@ -12,12 +12,19 @@ import {
   AppDialogHeader,
   AppDialogTitle,
   AppInput,
+  AppPasswordInput,
   AppSelect,
   AppTabs,
   toast,
 } from '@/components/ui'
-import type { SellSlotInput } from '@/hooks/useSellerStore'
-import type { InventoryItem, PaymentStatus, ProductCategory } from '@/types/seller'
+import type { NewServiceOrderInput, SellSlotInput } from '@/hooks/useSellerStore'
+import type {
+  InventoryItem,
+  PaymentStatus,
+  ProductCategory,
+  ServiceOrder,
+} from '@/types/seller'
+import { getCategoryFields } from '@/utils/accountFormats'
 import {
   addDaysToDate,
   formatDateVN,
@@ -33,20 +40,30 @@ const EXPIRY_PRESETS = [
   { label: '+365 ngày', days: 365 },
 ]
 
+type SellMode = 'stock' | 'service'
+
 export function QuickSellModal({
   open,
   onOpenChange,
   preselectedItem,
+  initialMode = 'stock',
+  initialServiceCategoryId,
   items,
   categories,
   onSell,
+  onCreateServiceOrder,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   preselectedItem?: InventoryItem | null
+  initialMode?: SellMode
+  initialServiceCategoryId?: string
   items: InventoryItem[]
   categories: ProductCategory[]
   onSell: (itemId: string, input: SellSlotInput) => Promise<{ deliveryMessage: string }>
+  onCreateServiceOrder: (
+    input: NewServiceOrderInput,
+  ) => Promise<{ order: ServiceOrder; deliveryMessage: string }>
 }) {
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
 
@@ -77,7 +94,27 @@ export function QuickSellModal({
     [sellableItems, catMap],
   )
 
+  const serviceCategories = useMemo(
+    () => categories.filter((c) => c.kind === 'service'),
+    [categories],
+  )
+  const serviceCatChoices = serviceCategories.length > 0 ? serviceCategories : categories
+  const serviceCategoryOptions = useMemo(
+    () => serviceCatChoices.map((c) => ({ value: c.id, label: c.name })),
+    [serviceCatChoices],
+  )
+
+  const safePreselected =
+    preselectedItem && getRemainingSlots(preselectedItem) > 0 ? preselectedItem : null
+
+  const [mode, setMode] = useState<SellMode>('stock')
   const [selectedItemId, setSelectedItemId] = useState('')
+  const [serviceCatId, setServiceCatId] = useState('')
+  const [customerEmail, setCustomerEmail] = useState('')
+  const [serviceExtraFields, setServiceExtraFields] = useState<Record<string, string>>({})
+  const [supplierName, setSupplierName] = useState('')
+  const [thirdPartyCost, setThirdPartyCost] = useState('0')
+
   const [soldPrice, setSoldPrice] = useState('0')
   const [customerName, setCustomerName] = useState('')
   const [customerContact, setCustomerContact] = useState('')
@@ -89,39 +126,86 @@ export function QuickSellModal({
   const [submitting, setSubmitting] = useState(false)
   const [deliveryMsg, setDeliveryMsg] = useState<string | null>(null)
   const [submittedResult, setSubmittedResult] = useState<{
+    kind: SellMode
     paymentStatus: PaymentStatus
     price: number
     saleDate: string
+    customerEmail?: string
+    thirdPartyCost?: number
   } | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
-  const safePreselected =
-    preselectedItem && getRemainingSlots(preselectedItem) > 0 ? preselectedItem : null
   const activeItem =
     safePreselected ??
     sellableItems.find((it) => it.id === selectedItemId) ??
     sellableItems[0] ??
     null
-  const activeCat = activeItem ? catMap.get(activeItem.categoryId) : undefined
+  const activeStockCat = activeItem ? catMap.get(activeItem.categoryId) : undefined
+  const activeServiceCat =
+    serviceCatChoices.find((c) => c.id === serviceCatId) ?? serviceCatChoices[0] ?? null
+  const activeServiceCustomFields = useMemo(
+    () =>
+      activeServiceCat
+        ? getCategoryFields(activeServiceCat).filter((f) => f.key !== 'email')
+        : [],
+    [activeServiceCat],
+  )
 
   useEffect(() => {
     if (!open) return
-    const target = safePreselected ?? sellableItems[0] ?? null
     const today = todayDateStr()
-    setSelectedItemId(target?.id ?? '')
-    const cat = target ? catMap.get(target.categoryId) : undefined
-    setSoldPrice(String(cat?.defaultPrice ?? 0))
+    const targetMode: SellMode = safePreselected
+      ? 'stock'
+      : initialMode === 'service' || (sellableItems.length === 0 && serviceCategories.length > 0)
+        ? 'service'
+        : 'stock'
+
+    setMode(targetMode)
+    const stockTarget = safePreselected ?? sellableItems[0] ?? null
+    setSelectedItemId(stockTarget?.id ?? '')
+
+    const srvTarget =
+      serviceCatChoices.find((c) => c.id === initialServiceCategoryId) ??
+      serviceCatChoices[0] ??
+      null
+    setServiceCatId(srvTarget?.id ?? '')
+    setCustomerEmail('')
+    setServiceExtraFields({})
+    setSupplierName('')
+
+    const initialCat =
+      targetMode === 'service'
+        ? srvTarget
+        : stockTarget
+          ? catMap.get(stockTarget.categoryId)
+          : undefined
+
+    setThirdPartyCost(String(srvTarget?.defaultCost ?? 0))
+    setSoldPrice(String(initialCat?.defaultPrice ?? 0))
     setCustomerName('')
     setCustomerContact('')
     setSaleDate(today)
-    setCustomerExpiry(addDaysToDate(today, cat?.defaultWarrantyDays ?? 30))
+    setCustomerExpiry(addDaysToDate(today, initialCat?.defaultWarrantyDays ?? 30))
     setExpiryTouched(false)
     setNote('')
     setPaymentStatus('paid')
     setDeliveryMsg(null)
     setSubmittedResult(null)
-    setCopied(false)
-  }, [open, preselectedItem]) // eslint-disable-line react-hooks/exhaustive-deps
+    setCopiedKey(null)
+  }, [open, preselectedItem, initialMode, initialServiceCategoryId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleModeSwitch = (nextMode: SellMode) => {
+    setMode(nextMode)
+    const cat = nextMode === 'service' ? activeServiceCat : activeStockCat
+    if (cat) {
+      setSoldPrice(String(cat.defaultPrice))
+      if (nextMode === 'service') {
+        setThirdPartyCost(String(cat.defaultCost))
+      }
+      setCustomerExpiry(addDaysToDate(saleDate || todayDateStr(), cat.defaultWarrantyDays))
+      setExpiryTouched(false)
+    }
+  }
 
   const handlePickItem = (nextId: string | null) => {
     if (!nextId) return
@@ -136,29 +220,96 @@ export function QuickSellModal({
     }
   }
 
-  const handleSaleDateChange = (nextDate: string) => {
-    setSaleDate(nextDate)
-    if (!expiryTouched) {
-      setCustomerExpiry(addDaysToDate(nextDate, activeCat?.defaultWarrantyDays ?? 30))
+  const handlePickServiceCat = (nextId: string | null) => {
+    if (!nextId) return
+    setServiceCatId(nextId)
+    const cat = serviceCatChoices.find((c) => c.id === nextId)
+    if (cat) {
+      setSoldPrice(String(cat.defaultPrice))
+      setThirdPartyCost(String(cat.defaultCost))
+      setCustomerExpiry(addDaysToDate(saleDate || todayDateStr(), cat.defaultWarrantyDays))
+      setExpiryTouched(false)
     }
   }
 
-  const isKeyItem = activeItem?.kind === 'key'
+  const handleSaleDateChange = (nextDate: string) => {
+    setSaleDate(nextDate)
+    if (!expiryTouched) {
+      const cat = mode === 'service' ? activeServiceCat : activeStockCat
+      setCustomerExpiry(addDaysToDate(nextDate, cat?.defaultWarrantyDays ?? 30))
+    }
+  }
+
+  const isKeyItem = mode === 'stock' && activeItem?.kind === 'key'
   const effectivePaymentStatus: PaymentStatus = isKeyItem ? 'paid' : paymentStatus
 
   const parsedPrice = Math.max(0, Number(soldPrice.replace(/[^\d]/g, '')) || 0)
-  const unitCost = activeItem ? Math.round(activeItem.costPrice / Math.max(1, activeItem.totalSlots)) : 0
+  const parsedThirdPartyCost = Math.max(0, Number(thirdPartyCost.replace(/[^\d]/g, '')) || 0)
+  const unitCost =
+    mode === 'service'
+      ? parsedThirdPartyCost
+      : activeItem
+        ? Math.round(activeItem.costPrice / Math.max(1, activeItem.totalSlots))
+        : 0
   const estProfit = parsedPrice - unitCost
 
   const handleConfirmSell = async (e: React.FormEvent) => {
     e.preventDefault()
+    const chosenDate = saleDate || todayDateStr()
+
+    if (mode === 'service') {
+      if (!activeServiceCat) {
+        toast.error('Vui lòng tạo danh mục Add Slot trong Cài đặt.')
+        return
+      }
+      if (!customerEmail.trim()) {
+        toast.error('Vui lòng nhập Email khách cần lên slot.')
+        return
+      }
+      setSubmitting(true)
+      try {
+        const res = await onCreateServiceOrder({
+          categoryId: activeServiceCat.id,
+          customerEmail: customerEmail.trim(),
+          customFields: serviceExtraFields,
+          customerName: customerName.trim() || 'Khách lẻ',
+          customerContact: customerContact.trim() || undefined,
+          supplierName: supplierName.trim() || undefined,
+          thirdPartyCost: parsedThirdPartyCost,
+          soldPrice: parsedPrice,
+          saleDate: chosenDate,
+          customerExpiry: customerExpiry || undefined,
+          note: note.trim() || undefined,
+          paymentStatus: effectivePaymentStatus,
+        })
+        setSubmittedResult({
+          kind: 'service',
+          paymentStatus: effectivePaymentStatus,
+          price: parsedPrice,
+          saleDate: chosenDate,
+          customerEmail: res.order.customerEmail,
+          thirdPartyCost: res.order.thirdPartyCost,
+        })
+        setDeliveryMsg(res.deliveryMessage)
+        toast.success(
+          effectivePaymentStatus === 'unpaid'
+            ? `Đã tạo đơn Add Slot (Chờ thu ${formatVND(parsedPrice)}).`
+            : `Đã tạo đơn Add Slot · +${formatVND(parsedPrice)}`,
+        )
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : 'Lỗi khi tạo đơn Add Slot.')
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
     if (!activeItem) {
       toast.error('Không còn sản phẩm sẵn sàng trong kho.')
       return
     }
     setSubmitting(true)
     try {
-      const chosenDate = saleDate || todayDateStr()
       const res = await onSell(activeItem.id, {
         customerName: customerName.trim() || 'Khách lẻ',
         customerContact: customerContact.trim() || undefined,
@@ -169,6 +320,7 @@ export function QuickSellModal({
         paymentStatus: effectivePaymentStatus,
       })
       setSubmittedResult({
+        kind: 'stock',
         paymentStatus: effectivePaymentStatus,
         price: parsedPrice,
         saleDate: chosenDate,
@@ -180,21 +332,20 @@ export function QuickSellModal({
           : `Đã chốt đơn · +${formatVND(parsedPrice)}`,
       )
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Lỗi khi chốt đơn.')
+      toast.error(err instanceof Error ? err.message : 'Lỗi khi chốt bán.')
     } finally {
       setSubmitting(false)
     }
   }
 
-  const handleCopy = async () => {
-    if (!deliveryMsg) return
+  const handleCopy = async (key: string, value: string, successText: string) => {
     try {
-      await navigator.clipboard.writeText(deliveryMsg)
-      setCopied(true)
-      toast.success('Đã sao chép tin nhắn giao khách.')
-      setTimeout(() => setCopied(false), 2000)
+      await navigator.clipboard.writeText(value)
+      setCopiedKey(key)
+      toast.success(successText)
+      setTimeout(() => setCopiedKey(null), 1800)
     } catch {
-      toast.error('Không thể tự động sao chép, vui lòng bôi đen để copy.')
+      toast.error('Không thể tự động sao chép.')
     }
   }
 
@@ -202,43 +353,83 @@ export function QuickSellModal({
     <AppDialog
       open={open}
       onOpenChange={onOpenChange}
-      snapPoints={deliveryMsg !== null || !activeItem ? ['content'] : [0.68, 0.94]}
-      defaultSnapPoint={deliveryMsg !== null || !activeItem ? 'content' : 0.68}
+      snapPoints={[0.72, 0.94]}
+      defaultSnapPoint={0.72}
     >
       <AppDialogContent className="md:max-w-xl">
-        {deliveryMsg !== null ? (
+        {deliveryMsg !== null && submittedResult ? (
           <>
             <AppDialogHeader>
               <AppDialogTitle>
-                {submittedResult?.paymentStatus === 'unpaid'
-                  ? 'Đã giao tài khoản cho khách kiểm tra'
-                  : 'Chốt đơn thành công'}
+                {submittedResult.kind === 'service'
+                  ? 'Đã tạo đơn Add Slot (Chờ lên slot)'
+                  : submittedResult.paymentStatus === 'unpaid'
+                    ? 'Đã giao kiểm tra · Chờ thanh toán'
+                    : 'Chốt đơn thành công'}
               </AppDialogTitle>
               <AppDialogDescription>
-                {submittedResult?.paymentStatus === 'unpaid'
-                  ? `Đã giữ chỗ trong kho & chưa cộng vào doanh thu (Chờ khách chuyển ${formatVND(submittedResult.price)}).`
-                  : `Đã cập nhật tồn kho & cộng ${formatVND(submittedResult?.price ?? parsedPrice)} vào Doanh thu (${formatDateVN(submittedResult?.saleDate ?? saleDate)}).`}
+                {submittedResult.kind === 'service'
+                  ? `Đã ghi nhận đơn chờ lên slot${submittedResult.thirdPartyCost ? ` & chi bên thứ 3 ${formatVND(submittedResult.thirdPartyCost)}` : ''}. Copy email khách gửi bên thứ 3 ngay bên dưới.`
+                  : submittedResult.paymentStatus === 'unpaid'
+                    ? `Đơn ở trạng thái Chờ thanh toán (${formatVND(submittedResult.price)}). Bấm "Đã thu tiền" khi khách chuyển khoản xong.`
+                    : `Đã cập nhật tồn kho & cộng ${formatVND(submittedResult.price)} vào Doanh thu (${formatDateVN(submittedResult.saleDate)}).`}
               </AppDialogDescription>
             </AppDialogHeader>
 
-            <AppDialogBody className="space-y-3">
-              <textarea
-                value={deliveryMsg}
-                onChange={(e) => setDeliveryMsg(e.target.value)}
-                rows={7}
-                className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.03] p-3.5 font-mono text-base leading-relaxed outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
-              />
+            <AppDialogBody className="space-y-3.5">
+              {submittedResult.kind === 'service' && submittedResult.customerEmail && (
+                <div className="space-y-2 rounded-2xl border border-[#007aff]/25 bg-[#007aff]/[0.06] p-3.5">
+                  <div className="text-xs font-semibold text-[#007aff]">
+                    Email khách gửi bên thứ 3
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <span className="min-w-0 flex-1 break-all font-mono text-sm font-semibold text-neutral-900 dark:text-white">
+                      {submittedResult.customerEmail}
+                    </span>
+                    <AppButton
+                      size="md"
+                      variant="primary"
+                      onClick={() =>
+                        handleCopy(
+                          'email',
+                          submittedResult.customerEmail!,
+                          'Đã sao chép email khách để gửi bên thứ 3.',
+                        )
+                      }
+                      icon={copiedKey === 'email' ? <Check /> : <Copy />}
+                      iconPosition="start"
+                    >
+                      {copiedKey === 'email' ? 'Đã copy email' : 'Copy email gửi bên thứ 3'}
+                    </AppButton>
+                  </div>
+                </div>
+              )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-                <span className="text-xs opacity-60">Sao chép để gửi thẳng cho khách.</span>
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium opacity-70">
+                  {submittedResult.kind === 'service'
+                    ? 'Tin nhắn báo khách sau khi lên slot xong'
+                    : 'Tin nhắn giao khách'}
+                </span>
+                <textarea
+                  value={deliveryMsg}
+                  onChange={(e) => setDeliveryMsg(e.target.value)}
+                  rows={6}
+                  className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.03] p-3.5 font-mono text-base leading-relaxed outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
+                />
+              </div>
+
+              <div className="flex justify-end pb-2">
                 <AppButton
                   size="md"
-                  variant="primary"
-                  onClick={handleCopy}
-                  icon={copied ? <Check /> : <Copy />}
+                  variant={submittedResult.kind === 'service' ? 'secondary' : 'primary'}
+                  onClick={() =>
+                    handleCopy('msg', deliveryMsg, 'Đã sao chép tin nhắn giao khách.')
+                  }
+                  icon={copiedKey === 'msg' ? <Check /> : <Copy />}
                   iconPosition="start"
                 >
-                  {copied ? 'Đã sao chép' : 'Sao chép gửi khách'}
+                  {copiedKey === 'msg' ? 'Đã sao chép' : 'Sao chép tin báo khách'}
                 </AppButton>
               </div>
             </AppDialogBody>
@@ -253,187 +444,323 @@ export function QuickSellModal({
               <AppDialogTitle>Bán nhanh</AppDialogTitle>
             </AppDialogHeader>
 
-            {!activeItem ? (
-              <>
-                <AppDialogBody>
-                  <div className="py-6 text-center text-sm opacity-70">
-                    Hiện không còn Tài khoản hoặc Key nào sẵn sàng trong kho.
-                  </div>
-                </AppDialogBody>
-                <AppDialogFooter>
-                  <AppDialogClose variant="quiet">Đóng</AppDialogClose>
-                </AppDialogFooter>
-              </>
-            ) : (
-              <form onSubmit={handleConfirmSell} className="flex min-h-0 flex-1 flex-col">
-                <AppDialogBody className="space-y-3.5">
-                {!safePreselected ? (
-                  <AppSelect
-                    label={`Chọn Tài khoản / Key xuất kho${activeCat ? ` (${activeCat.name})` : ''}`}
-                    options={sellableOptions}
-                    value={activeItem.id}
-                    onValueChange={handlePickItem}
-                  />
-                ) : (
-                  <div className="flex items-center justify-between gap-2 border-y border-black/8 py-2.5 dark:border-white/10">
-                    <div className="min-w-0">
-                      <div className="text-xs opacity-60">{activeCat?.name}</div>
-                      <div className="truncate font-mono text-sm font-semibold">
-                        {getItemPrimaryLabel(activeItem, activeCat)}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right text-xs opacity-70">
-                      <div className="font-medium text-emerald-600 dark:text-emerald-400">Sẵn sàng bán</div>
-                      {activeItem.originExpiry && <div>Hạn trong kho: {formatDateVN(activeItem.originExpiry)}</div>}
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <span className="text-xs font-medium opacity-70">Giá bán (VNĐ) *</span>
-                    <AppInput
-                      type="number"
-                      min={0}
-                      step={1000}
-                      required
-                      clearable={false}
-                      value={soldPrice}
-                      onValueChange={setSoldPrice}
-                      className="w-full"
-                    />
-                  </div>
-                  <div className="flex flex-col justify-center gap-0.5 px-1 text-xs">
-                    <div className="flex justify-between opacity-65">
-                      <span>Giá vốn</span>
-                      <span className="font-mono">{formatVND(unitCost)}</span>
-                    </div>
-                    <div className="flex justify-between font-semibold">
-                      <span>Lãi ước tính</span>
-                      <span className="font-mono">{formatVND(estProfit, true)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <span className="text-xs font-medium opacity-70">Tên khách hàng</span>
-                    <AppInput
-                      value={customerName}
-                      onValueChange={setCustomerName}
-                      placeholder="Khách lẻ"
-                      clearLabel="Xóa"
-                      className="w-full"
-                    />
-                  </div>
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <span className="text-xs font-medium opacity-70">Zalo / FB / SĐT</span>
-                    <AppInput
-                      value={customerContact}
-                      onValueChange={setCustomerContact}
-                      placeholder="Zalo 09..."
-                      clearLabel="Xóa"
-                      className="w-full"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <span className="text-xs font-medium opacity-70">Ngày xuất / Ngày bán</span>
-                    <AppDatePicker
-                      surface="dialog"
-                      value={saleDate}
-                      onChange={handleSaleDateChange}
-                      label="Chọn ngày xuất hàng"
-                      className="w-full justify-start"
-                    />
-                  </div>
-
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
-                      <span className="font-medium opacity-70">Hạn bảo hành khách</span>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {EXPIRY_PRESETS.map((p) => (
-                          <button
-                            key={p.days}
-                            type="button"
-                            onClick={() => {
-                              setCustomerExpiry(addDaysToDate(saleDate || todayDateStr(), p.days))
-                              setExpiryTouched(true)
-                            }}
-                            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium text-[#007aff] transition hover:bg-[#007aff]/10"
-                          >
-                            {p.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <AppDatePicker
-                      surface="dialog"
-                      value={customerExpiry}
-                      onChange={(d) => {
-                        setCustomerExpiry(d)
-                        setExpiryTouched(true)
-                      }}
-                      label="Chọn hạn bảo hành khách"
-                      className="w-full justify-start"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1.5 pb-2">
-                  <span className="text-xs font-medium opacity-70">Trạng thái thanh toán</span>
+            <form onSubmit={handleConfirmSell} className="flex min-h-0 flex-1 flex-col">
+              <AppDialogBody className="space-y-3.5">
+                {!safePreselected && (
                   <AppTabs
-                    aria-label="Trạng thái thanh toán"
-                    value={effectivePaymentStatus}
-                    onValueChange={setPaymentStatus}
+                    aria-label="Chọn hình thức bán"
+                    value={mode}
+                    onValueChange={handleModeSwitch}
                     size="md"
                     stretch
                     options={[
-                      { value: 'paid', label: 'Đã thanh toán' },
-                      {
-                        value: 'unpaid',
-                        label: 'Chờ thanh toán (Khách kiểm tra)',
-                        disabled: isKeyItem,
-                      },
+                      { value: 'stock', label: `Xuất từ Kho (${sellableItems.length})` },
+                      { value: 'service', label: 'Add Slot (Mail khách)' },
                     ]}
                   />
-                  {isKeyItem ? (
-                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                      Key nâng cấp không hỗ trợ dùng thử — cần thanh toán ngay khi giao.
-                    </p>
-                  ) : effectivePaymentStatus === 'unpaid' ? (
-                    <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                      Tài khoản sẽ giữ chỗ để khách kiểm tra và CHƯA tính vào doanh thu cho tới khi bấm Đã thu tiền.
-                    </p>
-                  ) : null}
-                </div>
+                )}
 
-                <div className="flex flex-col gap-1.5 pb-2">
-                  <span className="text-xs font-medium opacity-70">Ghi chú đơn</span>
-                  <AppInput
-                    value={note}
-                    onValueChange={setNote}
-                    placeholder="VD: Đã chuyển khoản VCB..."
-                    clearLabel="Xóa"
-                    className="w-full"
-                  />
-                </div>
-                </AppDialogBody>
+                {mode === 'stock' && !activeItem ? (
+                  <div className="space-y-2 py-6 text-center text-sm opacity-75">
+                    <p>Hiện không còn Tài khoản hoặc Key nào sẵn sàng trong kho.</p>
+                    <p className="text-xs opacity-75">
+                      Nếu bạn bán đơn nhận mail khách gửi bên thứ 3, hãy chuyển sang tab{' '}
+                      <button
+                        type="button"
+                        onClick={() => handleModeSwitch('service')}
+                        className="cursor-pointer font-semibold text-[#007aff] hover:underline"
+                      >
+                        Add Slot (Mail khách)
+                      </button>
+                      .
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {mode === 'stock' ? (
+                      !safePreselected ? (
+                        <AppSelect
+                          label={`Chọn Tài khoản / Key xuất kho${activeStockCat ? ` (${activeStockCat.name})` : ''}`}
+                          options={sellableOptions}
+                          value={activeItem!.id}
+                          onValueChange={handlePickItem}
+                        />
+                      ) : (
+                        <div className="flex items-center justify-between gap-2 border-y border-black/8 py-2.5 dark:border-white/10">
+                          <div className="min-w-0">
+                            <div className="text-xs opacity-60">{activeStockCat?.name}</div>
+                            <div className="truncate font-mono text-sm font-semibold">
+                              {getItemPrimaryLabel(activeItem!, activeStockCat)}
+                            </div>
+                          </div>
+                          <div className="shrink-0 text-right text-xs opacity-70">
+                            <div className="font-medium text-emerald-600 dark:text-emerald-400">
+                              Sẵn sàng bán
+                            </div>
+                            {activeItem!.originExpiry && (
+                              <div>Hạn trong kho: {formatDateVN(activeItem!.originExpiry)}</div>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    ) : (
+                      <div className="space-y-3">
+                        <AppSelect
+                          label="Sản phẩm / Dịch vụ Add Slot"
+                          options={serviceCategoryOptions}
+                          value={activeServiceCat?.id ?? ''}
+                          onValueChange={handlePickServiceCat}
+                        />
 
-                <AppDialogFooter>
-                  <AppDialogClose variant="quiet">Hủy</AppDialogClose>
+                        {serviceCategories.length === 0 && (
+                          <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                            Mẹo: Vào Cài đặt đổi loại của &quot;Slot GPT Business&quot; thành &quot;Dịch vụ / Add Slot&quot; để tách khỏi danh sách nhập kho.
+                          </p>
+                        )}
+
+                        <div className="flex min-w-0 flex-col gap-1.5">
+                          <span className="text-xs font-medium opacity-70">
+                            Email khách cần lên slot *
+                          </span>
+                          <AppInput
+                            required
+                            value={customerEmail}
+                            onValueChange={setCustomerEmail}
+                            placeholder="khachhang@gmail.com"
+                            clearLabel="Xóa"
+                            className="w-full"
+                            inputClassName="font-mono"
+                          />
+                        </div>
+
+                        {activeServiceCustomFields.length > 0 && (
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {activeServiceCustomFields.map((field) => (
+                              <div key={field.id} className="flex min-w-0 flex-col gap-1.5">
+                                <span className="text-xs font-medium opacity-70">
+                                  {field.label}
+                                  {field.required ? ' *' : ''}
+                                </span>
+                                {field.type === 'secret' ? (
+                                  <AppPasswordInput
+                                    required={Boolean(field.required)}
+                                    value={serviceExtraFields[field.key] ?? ''}
+                                    onValueChange={(v) =>
+                                      setServiceExtraFields((p) => ({ ...p, [field.key]: v }))
+                                    }
+                                    placeholder={field.placeholder}
+                                    inputClassName="font-mono"
+                                  />
+                                ) : (
+                                  <AppInput
+                                    required={Boolean(field.required)}
+                                    value={serviceExtraFields[field.key] ?? ''}
+                                    onValueChange={(v) =>
+                                      setServiceExtraFields((p) => ({ ...p, [field.key]: v }))
+                                    }
+                                    placeholder={field.placeholder}
+                                    clearLabel="Xóa"
+                                    className="w-full"
+                                    inputClassName="font-mono"
+                                  />
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <span className="text-xs font-medium opacity-70">Giá bán (VNĐ) *</span>
+                        <AppInput
+                          type="number"
+                          min={0}
+                          step={1000}
+                          required
+                          clearable={false}
+                          value={soldPrice}
+                          onValueChange={setSoldPrice}
+                          className="w-full"
+                        />
+                      </div>
+
+                      {mode === 'service' ? (
+                        <div className="flex min-w-0 flex-col gap-1.5">
+                          <span className="text-xs font-medium opacity-70">
+                            Chi bên thứ 3 (VNĐ) · Lãi{' '}
+                            <b className="font-mono text-neutral-900 dark:text-white">
+                              {formatVND(estProfit, true)}
+                            </b>
+                          </span>
+                          <AppInput
+                            type="number"
+                            min={0}
+                            step={1000}
+                            clearable={false}
+                            value={thirdPartyCost}
+                            onValueChange={setThirdPartyCost}
+                            className="w-full"
+                          />
+                        </div>
+                      ) : (
+                        <div className="flex flex-col justify-center gap-0.5 px-1 text-xs">
+                          <div className="flex justify-between opacity-65">
+                            <span>Giá vốn</span>
+                            <span className="font-mono">{formatVND(unitCost)}</span>
+                          </div>
+                          <div className="flex justify-between font-semibold">
+                            <span>Lãi ước tính</span>
+                            <span className="font-mono">{formatVND(estProfit, true)}</span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {mode === 'service' && (
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <span className="text-xs font-medium opacity-70">
+                          Bên thứ 3 xử lý (tùy chọn)
+                        </span>
+                        <AppInput
+                          value={supplierName}
+                          onValueChange={setSupplierName}
+                          placeholder="VD: Nguồn Tele @abc / Kho A..."
+                          clearLabel="Xóa"
+                          className="w-full"
+                        />
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <span className="text-xs font-medium opacity-70">Tên khách hàng</span>
+                        <AppInput
+                          value={customerName}
+                          onValueChange={setCustomerName}
+                          placeholder="Khách lẻ"
+                          clearLabel="Xóa"
+                          className="w-full"
+                        />
+                      </div>
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <span className="text-xs font-medium opacity-70">Zalo / FB / SĐT</span>
+                        <AppInput
+                          value={customerContact}
+                          onValueChange={setCustomerContact}
+                          placeholder="Zalo 09..."
+                          clearLabel="Xóa"
+                          className="w-full"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <span className="text-xs font-medium opacity-70">Ngày bán</span>
+                        <AppDatePicker
+                          surface="dialog"
+                          value={saleDate}
+                          onChange={handleSaleDateChange}
+                          label="Chọn ngày bán"
+                          className="w-full justify-start"
+                        />
+                      </div>
+
+                      <div className="flex min-w-0 flex-col gap-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+                          <span className="font-medium opacity-70">Hạn bảo hành khách</span>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {EXPIRY_PRESETS.map((p) => (
+                              <button
+                                key={p.days}
+                                type="button"
+                                onClick={() => {
+                                  setCustomerExpiry(
+                                    addDaysToDate(saleDate || todayDateStr(), p.days),
+                                  )
+                                  setExpiryTouched(true)
+                                }}
+                                className="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium text-[#007aff] transition hover:bg-[#007aff]/10"
+                              >
+                                {p.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <AppDatePicker
+                          surface="dialog"
+                          value={customerExpiry}
+                          onChange={(d) => {
+                            setCustomerExpiry(d)
+                            setExpiryTouched(true)
+                          }}
+                          label="Chọn hạn bảo hành khách"
+                          className="w-full justify-start"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5 pb-2">
+                      <span className="text-xs font-medium opacity-70">Trạng thái thanh toán</span>
+                      <AppTabs
+                        aria-label="Trạng thái thanh toán"
+                        value={effectivePaymentStatus}
+                        onValueChange={setPaymentStatus}
+                        size="md"
+                        stretch
+                        options={[
+                          { value: 'paid', label: 'Đã thanh toán' },
+                          {
+                            value: 'unpaid',
+                            label: 'Chờ thanh toán (Khách kiểm tra)',
+                            disabled: isKeyItem,
+                          },
+                        ]}
+                      />
+                      {isKeyItem ? (
+                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                          Key nâng cấp không hỗ trợ dùng thử — cần thanh toán ngay khi giao.
+                        </p>
+                      ) : effectivePaymentStatus === 'unpaid' ? (
+                        <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                          Đơn sẽ ở trạng thái Chờ thanh toán và CHƯA tính vào doanh thu cho tới khi bấm Đã thu tiền.
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="flex flex-col gap-1.5 pb-2">
+                      <span className="text-xs font-medium opacity-70">Ghi chú đơn</span>
+                      <AppInput
+                        value={note}
+                        onValueChange={setNote}
+                        placeholder="VD: Đã chuyển khoản VCB..."
+                        clearLabel="Xóa"
+                        className="w-full"
+                      />
+                    </div>
+                  </>
+                )}
+              </AppDialogBody>
+
+              <AppDialogFooter>
+                <AppDialogClose variant="quiet">Hủy</AppDialogClose>
+                {(mode === 'service' || activeItem) && (
                   <AppButton variant="primary" type="submit" disabled={submitting} className="px-5">
                     {submitting
                       ? 'Đang lưu...'
-                      : effectivePaymentStatus === 'unpaid'
-                        ? `Giao kiểm tra · Chờ ${formatVND(parsedPrice)}`
-                        : `Chốt bán · ${formatVND(parsedPrice)}`}
+                      : mode === 'service'
+                        ? effectivePaymentStatus === 'unpaid'
+                          ? `Tạo đơn · Chờ thu ${formatVND(parsedPrice)}`
+                          : `Tạo đơn Add Slot · ${formatVND(parsedPrice)}`
+                        : effectivePaymentStatus === 'unpaid'
+                          ? `Giao kiểm tra · Chờ ${formatVND(parsedPrice)}`
+                          : `Chốt bán · ${formatVND(parsedPrice)}`}
                   </AppButton>
-                </AppDialogFooter>
-              </form>
-            )}
+                )}
+              </AppDialogFooter>
+            </form>
           </>
         )}
       </AppDialogContent>

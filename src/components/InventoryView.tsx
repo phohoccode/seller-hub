@@ -123,10 +123,12 @@ export function InventoryView({
   const categoryOptions = useMemo(
     () => [
       { value: 'all', label: `Tất cả (${items.length})` },
-      ...categories.map((c) => ({
-        value: c.id,
-        label: `${c.name} (${items.filter((i) => i.categoryId === c.id).length})`,
-      })),
+      ...categories
+        .filter((c) => c.kind !== 'service' || items.some((i) => i.categoryId === c.id))
+        .map((c) => ({
+          value: c.id,
+          label: `${c.name} (${items.filter((i) => i.categoryId === c.id).length})`,
+        })),
     ],
     [categories, items],
   )

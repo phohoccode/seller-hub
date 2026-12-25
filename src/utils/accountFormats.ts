@@ -221,6 +221,22 @@ export const ACCOUNT_FORMAT_PRESETS: AccountFormatPreset[] = [
     }),
   },
   {
+    id: 'service_add_slot',
+    label: 'Dịch vụ / Add Slot (Nhận mail khách)',
+    description: 'Không nhập sẵn kho — nhận Email khách khi bán để gửi bên thứ 3 lên slot',
+    kind: 'service',
+    defaultSlots: 1,
+    importDelimiter: '|',
+    fields: clonePresetFields(['email'], {
+      email: {
+        label: 'Email cần lên slot',
+        required: true,
+        isPrimary: true,
+        placeholder: 'khachhang@gmail.com',
+      },
+    }),
+  },
+  {
     id: 'custom',
     label: 'Tự tùy chỉnh hoàn toàn',
     description: 'Tự thêm, xóa và sắp xếp các trường theo định dạng riêng của bạn',
@@ -253,7 +269,12 @@ export function getCategoryFields(
     }
     return normalized
   }
-  const fallbackPreset = category?.kind === 'key' ? 'key_license' : 'mail_2fa'
+  const fallbackPreset =
+    category?.kind === 'service'
+      ? 'service_add_slot'
+      : category?.kind === 'key'
+        ? 'key_license'
+        : 'mail_2fa'
   return getPresetById(fallbackPreset)!.fields.map((f) => ({ ...f }))
 }
 
@@ -438,6 +459,9 @@ export function buildDefaultDeliveryTemplate(
   fields: AccountFieldDef[],
   kind: ProductKind = 'account',
 ): string {
+  if (kind === 'service') {
+    return '✅ Đã lên slot {{product}} cho {{customerName}}:\n• Email đã nâng cấp: {{email}}\n• Bảo hành đến: {{customerExpiry}}\n👉 Bạn kiểm tra lại tài khoản giúp shop nhé!'
+  }
   const header =
     kind === 'key'
       ? '✨ Thông tin {{product}} của {{customerName}}:'

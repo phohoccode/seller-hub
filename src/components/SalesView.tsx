@@ -1,7 +1,10 @@
 import {
   CalendarPlus,
   Check,
+  CheckCircle2,
+  Copy,
   MoreHorizontal,
+  Plus,
   RotateCcw,
   Search,
   Send,
@@ -14,6 +17,14 @@ import {
   AppButtonGroup,
   AppButtonGroupItem,
   AppButtonGroupSeparator,
+  AppDialog,
+  AppDialogBody,
+  AppDialogClose,
+  AppDialogContent,
+  AppDialogDescription,
+  AppDialogFooter,
+  AppDialogHeader,
+  AppDialogTitle,
   AppInput,
   AppMenu,
   AppMenuContent,
@@ -33,6 +44,7 @@ import type {
   AppSettings,
   InventoryItem,
   ProductCategory,
+  ServiceOrder,
   SlotAssignment,
 } from '@/types/seller'
 import {
@@ -47,27 +59,45 @@ import {
   getItemSearchText,
   isAssignmentUnpaid,
   renderDeliveryMessage,
+  renderServiceOrderMessage,
   todayDateStr,
 } from '@/utils/format'
 
-type SalesFilter = 'active' | 'unpaid' | 'expiring' | 'expired' | 'history'
+type SalesFilter = 'active' | 'pending_slot' | 'unpaid' | 'expiring' | 'expired' | 'history'
 
-interface FlattenedSale {
+interface InventorySaleRow {
+  rowKind: 'inventory'
+  id: string
+  soldAt: string
   item: InventoryItem
   category: ProductCategory | undefined
   assignment: SlotAssignment
 }
 
+interface ServiceSaleRow {
+  rowKind: 'service'
+  id: string
+  soldAt: string
+  order: ServiceOrder
+  category: ProductCategory | undefined
+}
+
+type UnifiedSaleRow = InventorySaleRow | ServiceSaleRow
+
 function RenewPopover({
-  sale,
+  customerName,
+  defaultDays,
+  defaultPrice,
   onConfirm,
 }: {
-  sale: FlattenedSale
+  customerName: string
+  defaultDays: number
+  defaultPrice: number
   onConfirm: (days: number, price: number) => Promise<void>
 }) {
   const [open, setOpen] = useState(false)
-  const [days, setDays] = useState(String(sale.category?.defaultWarrantyDays ?? 30))
-  const [price, setPrice] = useState(String(sale.category?.defaultPrice ?? sale.assignment.soldPrice))
+  const [days, setDays] = useState(String(defaultDays))
+  const [price, setPrice] = useState(String(defaultPrice))
   const [busy, setBusy] = useState(false)
 
   return (
@@ -80,7 +110,7 @@ function RenewPopover({
         }
       />
       <AppPopoverContent side="bottom" align="end" sideOffset={6} className="w-76 space-y-3">
-        <AppPopoverTitle>Gia hạn cho {sale.assignment.customerName}</AppPopoverTitle>
+        <AppPopoverTitle>Gia hạn cho {customerName}</AppPopoverTitle>
         <div className="flex flex-col gap-3 text-left text-xs">
           <div className="flex flex-col gap-1.5">
             <span className="font-medium opacity-70">Cộng thêm (ngày)</span>
@@ -134,17 +164,26 @@ function RenewPopover({
 export function SalesView({
   categories,
   items,
+  serviceOrders,
   settings,
+  onOpenNewServiceOrder,
   onUpdateAssignment,
   onConfirmPayment,
   onCancelUnpaid,
+  onCompleteServiceOrder,
+  onConfirmServicePayment,
+  onCancelServiceOrder,
+  onRefundServiceOrder,
+  onUpdateServiceOrder,
   onAddManualTx,
   onOpenWarranty,
   onShowDelivery,
 }: {
   categories: ProductCategory[]
   items: InventoryItem[]
+  serviceOrders: ServiceOrder[]
   settings: AppSettings
+  onOpenNewServiceOrder: () => void
   onUpdateAssignment: (
     itemId: string,
     assignmentId: string,
@@ -152,71 +191,142 @@ export function SalesView({
   ) => Promise<void>
   onConfirmPayment: (itemId: string, assignmentId: string) => Promise<unknown>
   onCancelUnpaid: (itemId: string, assignmentId: string) => Promise<void>
+  onCompleteServiceOrder: (orderId: string) => Promise<void>
+  onConfirmServicePayment: (orderId: string) => Promise<unknown>
+  onCancelServiceOrder: (orderId: string, revertThirdPartyExpense?: boolean) => Promise<void>
+  onRefundServiceOrder: (orderId: string, refundAmount: number, reason?: string) => Promise<void>
+  onUpdateServiceOrder: (orderId: string, patch: Partial<ServiceOrder>) => Promise<void>
   onAddManualTx: (input: ManualTxInput) => Promise<unknown>
   onOpenWarranty: (item: InventoryItem, assignment: SlotAssignment) => void
   onShowDelivery: (message: string, title: string, subtitle?: string) => void
 }) {
   const [filter, setFilter] = useState<SalesFilter>('active')
   const [search, setSearch] = useState('')
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const [refundTarget, setRefundTarget] = useState<ServiceOrder | null>(null)
+  const [refundAmount, setRefundAmount] = useState('0')
+  const [refundReason, setRefundReason] = useState('')
+  const [refundBusy, setRefundBusy] = useState(false)
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const blurClass = settings.privacyMode ? 'privacy-blur' : ''
 
-  const allSales = useMemo<FlattenedSale[]>(() => {
-    const list: FlattenedSale[] = []
+  const allSales = useMemo<UnifiedSaleRow[]>(() => {
+    const list: UnifiedSaleRow[] = []
     for (const item of items) {
       const cat = catMap.get(item.categoryId)
       for (const assignment of item.assignments) {
-        list.push({ item, category: cat, assignment })
+        list.push({
+          rowKind: 'inventory',
+          id: assignment.id,
+          soldAt: assignment.soldAt,
+          item,
+          category: cat,
+          assignment,
+        })
       }
     }
-    return list.sort((a, b) => b.assignment.soldAt.localeCompare(a.assignment.soldAt))
-  }, [items, catMap])
+    for (const order of serviceOrders) {
+      list.push({
+        rowKind: 'service',
+        id: order.id,
+        soldAt: order.soldAt,
+        order,
+        category: catMap.get(order.categoryId),
+      })
+    }
+    return list.sort((a, b) => b.soldAt.localeCompare(a.soldAt))
+  }, [items, serviceOrders, catMap])
 
   const counts = useMemo(() => {
     let active = 0
+    let pendingSlot = 0
     let unpaid = 0
-    let unpaidAmount = 0
     let expiring = 0
     let expired = 0
     let history = 0
-    for (const s of allSales) {
-      if (s.assignment.status === 'active') {
-        active++
-        if (isAssignmentUnpaid(s.assignment)) {
-          unpaid++
-          unpaidAmount += s.assignment.soldPrice
+
+    for (const row of allSales) {
+      if (row.rowKind === 'inventory') {
+        if (row.assignment.status === 'active') {
+          active++
+          if (isAssignmentUnpaid(row.assignment)) unpaid++
+          const st = getExpiryState(row.assignment.customerExpiry, settings.expiryWarningDays)
+          if (st === 'soon') expiring++
+          if (st === 'expired') expired++
+        } else {
+          history++
         }
-        const st = getExpiryState(s.assignment.customerExpiry, settings.expiryWarningDays)
-        if (st === 'soon') expiring++
-        if (st === 'expired') expired++
       } else {
-        history++
+        const isLive = row.order.status === 'pending_slot' || row.order.status === 'completed'
+        if (isLive) {
+          active++
+          if (row.order.status === 'pending_slot') pendingSlot++
+          if (row.order.paymentStatus === 'unpaid') unpaid++
+          const st = getExpiryState(row.order.customerExpiry, settings.expiryWarningDays)
+          if (st === 'soon') expiring++
+          if (st === 'expired') expired++
+        } else {
+          history++
+        }
       }
     }
-    return { active, unpaid, unpaidAmount, expiring, expired, history }
+    return { active, pendingSlot, unpaid, expiring, expired, history }
   }, [allSales, settings.expiryWarningDays])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return allSales.filter(({ item, category, assignment }) => {
-      if (filter === 'active' && assignment.status !== 'active') return false
-      if (filter === 'unpaid' && !isAssignmentUnpaid(assignment)) return false
-      if (filter === 'history' && assignment.status === 'active') return false
+    return allSales.filter((row) => {
+      if (row.rowKind === 'inventory') {
+        const { item, category, assignment } = row
+        if (filter === 'pending_slot') return false
+        if (filter === 'active' && assignment.status !== 'active') return false
+        if (filter === 'unpaid' && !isAssignmentUnpaid(assignment)) return false
+        if (filter === 'history' && assignment.status === 'active') return false
+        if (filter === 'expiring') {
+          if (assignment.status !== 'active') return false
+          if (getExpiryState(assignment.customerExpiry, settings.expiryWarningDays) !== 'soon') return false
+        }
+        if (filter === 'expired') {
+          if (assignment.status !== 'active') return false
+          if (getExpiryState(assignment.customerExpiry, settings.expiryWarningDays) !== 'expired') return false
+        }
+        if (!q) return true
+        const hay = [
+          assignment.customerName,
+          assignment.customerContact,
+          assignment.note,
+          getItemSearchText(item, category),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+        return hay.includes(q)
+      }
+
+      const { order, category } = row
+      const isLive = order.status === 'pending_slot' || order.status === 'completed'
+      if (filter === 'active' && !isLive) return false
+      if (filter === 'pending_slot' && order.status !== 'pending_slot') return false
+      if (filter === 'unpaid' && (!isLive || order.paymentStatus !== 'unpaid')) return false
+      if (filter === 'history' && isLive) return false
       if (filter === 'expiring') {
-        if (assignment.status !== 'active') return false
-        if (getExpiryState(assignment.customerExpiry, settings.expiryWarningDays) !== 'soon') return false
+        if (!isLive) return false
+        if (getExpiryState(order.customerExpiry, settings.expiryWarningDays) !== 'soon') return false
       }
       if (filter === 'expired') {
-        if (assignment.status !== 'active') return false
-        if (getExpiryState(assignment.customerExpiry, settings.expiryWarningDays) !== 'expired') return false
+        if (!isLive) return false
+        if (getExpiryState(order.customerExpiry, settings.expiryWarningDays) !== 'expired') return false
       }
       if (!q) return true
       const hay = [
-        assignment.customerName,
-        assignment.customerContact,
-        assignment.note,
-        getItemSearchText(item, category),
+        order.customerName,
+        order.customerContact,
+        order.customerEmail,
+        order.supplierName,
+        order.note,
+        category?.name,
+        ...(order.customFields ? Object.values(order.customFields) : []),
       ]
         .filter(Boolean)
         .join(' ')
@@ -225,7 +335,18 @@ export function SalesView({
     })
   }, [allSales, filter, search, settings.expiryWarningDays])
 
-  const handleRenew = async (sale: FlattenedSale, days: number, price: number) => {
+  const copyQuickText = async (key: string, value: string, msg: string) => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setCopiedKey(key)
+      toast.success(msg)
+      setTimeout(() => setCopiedKey(null), 1600)
+    } catch {
+      toast.error('Không thể tự động sao chép.')
+    }
+  }
+
+  const handleRenewInventory = async (sale: InventorySaleRow, days: number, price: number) => {
     const base =
       sale.assignment.customerExpiry && (daysUntil(sale.assignment.customerExpiry) ?? -1) >= 0
         ? sale.assignment.customerExpiry
@@ -252,7 +373,34 @@ export function SalesView({
     toast.success(`Đã gia hạn đến ${formatDateVN(nextExpiry)}.`)
   }
 
-  const reclaimSlot = async (sale: FlattenedSale) => {
+  const handleRenewService = async (row: ServiceSaleRow, days: number, price: number) => {
+    const base =
+      row.order.customerExpiry && (daysUntil(row.order.customerExpiry) ?? -1) >= 0
+        ? row.order.customerExpiry
+        : todayDateStr()
+    const nextExpiry = addDaysToDate(base, days)
+
+    await onUpdateServiceOrder(row.order.id, {
+      customerExpiry: nextExpiry,
+      soldPrice: row.order.soldPrice + price,
+    })
+
+    if (price > 0) {
+      await onAddManualTx({
+        type: 'income',
+        category: 'sale',
+        amount: price,
+        date: todayDateStr(),
+        title: `Gia hạn Add Slot ${row.category?.name ?? ''} (+${days} ngày) — ${row.order.customerName}`,
+        customerName: row.order.customerName,
+        note: row.order.customerEmail,
+      })
+    }
+
+    toast.success(`Đã gia hạn đến ${formatDateVN(nextExpiry)}.`)
+  }
+
+  const reclaimSlot = async (sale: InventorySaleRow) => {
     if (isAssignmentUnpaid(sale.assignment)) {
       await onCancelUnpaid(sale.item.id, sale.assignment.id)
       toast.success(
@@ -270,12 +418,12 @@ export function SalesView({
     )
   }
 
-  const handleConfirmPaid = async (sale: FlattenedSale) => {
+  const handleConfirmPaid = async (sale: InventorySaleRow) => {
     await onConfirmPayment(sale.item.id, sale.assignment.id)
     toast.success(`Đã xác nhận thanh toán · +${formatVND(sale.assignment.soldPrice)}`)
   }
 
-  const handleCopyDelivery = (sale: FlattenedSale) => {
+  const handleCopyDelivery = (sale: InventorySaleRow) => {
     const tpl =
       sale.category?.deliveryTemplate ??
       'Thông tin {{product}}:\n{{email}}{{keyCode}}\nPass: {{password}}\nHạn: {{customerExpiry}}'
@@ -283,15 +431,47 @@ export function SalesView({
     onShowDelivery(msg, 'Tin nhắn giao khách', `${sale.assignment.customerName} · ${getItemPrimaryLabel(sale.item, sale.category)}`)
   }
 
+  const handleCopyServiceDelivery = (row: ServiceSaleRow) => {
+    const tpl =
+      row.category?.deliveryTemplate ??
+      '✅ Đã lên slot {{product}} cho {{customerName}}:\n• Email đã nâng cấp: {{email}}\n• Bảo hành đến: {{customerExpiry}}'
+    const msg = renderServiceOrderMessage(tpl, row.order, row.category)
+    onShowDelivery(msg, 'Tin nhắn báo khách', `${row.order.customerName} · ${row.order.customerEmail}`)
+  }
+
+  const openRefundModal = (order: ServiceOrder) => {
+    setRefundTarget(order)
+    setRefundAmount(String(order.soldPrice))
+    setRefundReason('Bên thứ 3 không lên được slot')
+  }
+
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-[28px] dark:text-white">
-          Đơn hàng & Bảo hành
-        </h1>
-        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-          {counts.active} đang dùng
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-[28px] dark:text-white">
+            Đơn hàng & Bảo hành
+          </h1>
+          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+            {counts.active} đang dùng
+            {counts.pendingSlot > 0 ? (
+              <span className="font-medium text-sky-600 dark:text-sky-400">
+                {' '}
+                · {counts.pendingSlot} chờ lên slot
+              </span>
+            ) : null}
+          </p>
+        </div>
+
+        <AppButton
+          size="md"
+          variant="primary"
+          onClick={onOpenNewServiceOrder}
+          icon={<Plus />}
+          iconPosition="start"
+        >
+          Tạo đơn Add Slot
+        </AppButton>
       </div>
 
       {/* Flat Filter Strip — uniform 40px height */}
@@ -300,7 +480,7 @@ export function SalesView({
           surface="page"
           value={search}
           onValueChange={setSearch}
-          placeholder="Tìm khách hàng, Zalo, email, mã key..."
+          placeholder="Tìm khách hàng, Zalo, email, bên thứ 3..."
           clearLabel="Xóa"
           start={<Search />}
           className="w-full lg:w-80"
@@ -313,6 +493,7 @@ export function SalesView({
           size="md"
           options={[
             { value: 'active', label: `Đang dùng (${counts.active})` },
+            { value: 'pending_slot', label: `Chờ lên slot (${counts.pendingSlot})` },
             { value: 'unpaid', label: `Chờ thanh toán (${counts.unpaid})` },
             { value: 'expiring', label: `Sắp hết hạn (${counts.expiring})` },
             { value: 'expired', label: `Quá hạn (${counts.expired})` },
@@ -339,8 +520,243 @@ export function SalesView({
               </tr>
             </thead>
             <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-              {filtered.map((sale) => {
-                const { item, category, assignment } = sale
+              {filtered.map((row) => {
+                if (row.rowKind === 'service') {
+                  const { order, category } = row
+                  const expiryState = getExpiryState(order.customerExpiry, settings.expiryWarningDays)
+                  const unpaid = order.paymentStatus === 'unpaid'
+                  const isLive = order.status === 'pending_slot' || order.status === 'completed'
+
+                  return (
+                    <tr
+                      key={order.id}
+                      className="transition-colors hover:bg-[#eceef2] dark:hover:bg-[#141418]"
+                    >
+                      <td className="min-w-[140px] py-3 pr-3 align-middle">
+                        <div className="font-medium text-neutral-900 dark:text-white">
+                          {order.customerName}
+                        </div>
+                        <div className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                          {order.customerContact
+                            ? `${order.customerContact} · ${formatDateVN(order.saleDate)}`
+                            : `Bán: ${formatDateVN(order.saleDate)}`}
+                        </div>
+                      </td>
+
+                      <td className="py-3 pr-3 align-middle">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`max-w-[230px] truncate font-mono text-[13px] font-medium text-neutral-900 dark:text-white ${blurClass}`}>
+                            {order.customerEmail}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyQuickText(
+                                `${order.id}-email`,
+                                order.customerEmail,
+                                'Đã copy email khách để gửi bên thứ 3.',
+                              )
+                            }
+                            title="Copy nhanh email khách gửi bên thứ 3"
+                            className="cursor-pointer rounded p-1 text-neutral-400 transition hover:text-[#007aff]"
+                          >
+                            {copiedKey === `${order.id}-email` ? (
+                              <Check className="size-3.5 text-emerald-500" />
+                            ) : (
+                              <Copy className="size-3.5" />
+                            )}
+                          </button>
+                        </div>
+
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                          <span>{category?.name ?? 'Add Slot'}</span>
+                          {order.status === 'pending_slot' && (
+                            <span className="inline-flex items-center rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-600 dark:text-sky-400">
+                              Chờ lên slot
+                            </span>
+                          )}
+                          {order.status === 'completed' && (
+                            <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              Đã lên slot
+                            </span>
+                          )}
+                          {order.status === 'cancelled' && (
+                            <span className="font-medium text-neutral-500">· Đã hủy đơn</span>
+                          )}
+                          {order.status === 'refunded' && (
+                            <span className="font-medium text-rose-500">· Đã hoàn tiền</span>
+                          )}
+                          {unpaid && isLive && (
+                            <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                              Chờ thanh toán
+                            </span>
+                          )}
+                          {order.supplierName && <span>· {order.supplierName}</span>}
+                          {order.thirdPartyCost > 0 && (
+                            <span className={blurClass}>· Chi {formatVND(order.thirdPartyCost)}</span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-3 pr-3 align-middle whitespace-nowrap text-xs">
+                        {order.customerExpiry ? (
+                          <div>
+                            <div className="font-medium text-neutral-900 dark:text-white">
+                              {formatDateVN(order.customerExpiry)}
+                            </div>
+                            <div
+                              className={`text-[11px] ${
+                                expiryState === 'expired'
+                                  ? 'font-semibold text-rose-500'
+                                  : expiryState === 'soon'
+                                    ? 'font-semibold text-amber-600 dark:text-amber-400'
+                                    : 'text-neutral-500 dark:text-neutral-400'
+                              }`}
+                            >
+                              {formatExpiryLabel(order.customerExpiry)}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-neutral-400">Không giới hạn</span>
+                        )}
+                      </td>
+
+                      <td className={`py-3 pr-3 text-right align-middle font-mono text-xs font-semibold text-neutral-900 whitespace-nowrap dark:text-white ${blurClass}`}>
+                        {formatVND(order.soldPrice)}
+                      </td>
+
+                      <td className="py-3 text-right align-middle whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {isLive ? (
+                            <>
+                              {order.status === 'pending_slot' ? (
+                                <AppButton
+                                  size="md"
+                                  variant="primary"
+                                  onClick={async () => {
+                                    await onCompleteServiceOrder(order.id)
+                                    toast.success('Đã xác nhận lên slot xong.')
+                                  }}
+                                  icon={<CheckCircle2 />}
+                                  iconPosition="start"
+                                >
+                                  Đã lên slot
+                                </AppButton>
+                              ) : unpaid ? (
+                                <AppButton
+                                  size="md"
+                                  variant="primary"
+                                  onClick={async () => {
+                                    await onConfirmServicePayment(order.id)
+                                    toast.success(`Đã thu ${formatVND(order.soldPrice)}.`)
+                                  }}
+                                  icon={<Check />}
+                                  iconPosition="start"
+                                >
+                                  Đã thu tiền
+                                </AppButton>
+                              ) : (
+                                <RenewPopover
+                                  customerName={order.customerName}
+                                  defaultDays={category?.defaultWarrantyDays ?? 30}
+                                  defaultPrice={category?.defaultPrice ?? order.soldPrice}
+                                  onConfirm={(d, p) => handleRenewService(row, d, p)}
+                                />
+                              )}
+
+                              <AppMenu>
+                                <AppButtonGroup aria-label="Thao tác đơn Add Slot">
+                                  <AppButtonGroupItem
+                                    onClick={() =>
+                                      copyQuickText(
+                                        `${order.id}-email-btn`,
+                                        order.customerEmail,
+                                        'Đã copy email khách gửi bên thứ 3.',
+                                      )
+                                    }
+                                    className="gap-1.5 px-3"
+                                  >
+                                    <Copy />
+                                    <span>Copy mail</span>
+                                  </AppButtonGroupItem>
+                                  <AppButtonGroupSeparator />
+                                  <AppMenuTrigger
+                                    render={
+                                      <AppButtonGroupItem aria-label="Thêm thao tác">
+                                        <MoreHorizontal />
+                                      </AppButtonGroupItem>
+                                    }
+                                  />
+                                </AppButtonGroup>
+                                <AppMenuContent align="end">
+                                  <AppMenuItem onSelect={() => handleCopyServiceDelivery(row)}>
+                                    <AppMenuItemIcon>
+                                      <Send />
+                                    </AppMenuItemIcon>
+                                    <span>Copy tin báo khách</span>
+                                  </AppMenuItem>
+                                  {unpaid && order.status === 'pending_slot' && (
+                                    <AppMenuItem
+                                      onSelect={async () => {
+                                        await onConfirmServicePayment(order.id)
+                                        toast.success(`Đã thu ${formatVND(order.soldPrice)}.`)
+                                      }}
+                                    >
+                                      <AppMenuItemIcon>
+                                        <Check />
+                                      </AppMenuItemIcon>
+                                      <span>Xác nhận đã thu ({formatVND(order.soldPrice)})</span>
+                                    </AppMenuItem>
+                                  )}
+                                  {order.status === 'completed' && !unpaid && (
+                                    <AppMenuItem onSelect={() => handleCopyServiceDelivery(row)}>
+                                      <AppMenuItemIcon>
+                                        <Send />
+                                      </AppMenuItemIcon>
+                                      <span>Gửi lại thông báo hoàn tất</span>
+                                    </AppMenuItem>
+                                  )}
+                                  <AppMenuSeparator />
+                                  {order.paymentStatus === 'paid' && (
+                                    <AppMenuItem onSelect={() => openRefundModal(order)}>
+                                      <AppMenuItemIcon>
+                                        <ShieldAlert />
+                                      </AppMenuItemIcon>
+                                      <span>Hoàn tiền (Bên thứ 3 lỗi)</span>
+                                    </AppMenuItem>
+                                  )}
+                                  <AppMenuItem
+                                    destructive
+                                    onSelect={async () => {
+                                      await onCancelServiceOrder(order.id, true)
+                                      toast.success('Đã hủy đơn Add Slot.')
+                                    }}
+                                  >
+                                    <AppMenuItemIcon>
+                                      <RotateCcw />
+                                    </AppMenuItemIcon>
+                                    <span>Hủy đơn</span>
+                                  </AppMenuItem>
+                                </AppMenuContent>
+                              </AppMenu>
+                            </>
+                          ) : (
+                            <AppButton
+                              size="md"
+                              onClick={() => handleCopyServiceDelivery(row)}
+                              icon={<Send />}
+                              iconPosition="start"
+                            >
+                              Sao chép tin giao
+                            </AppButton>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                }
+
+                const { item, category, assignment } = row
                 const expiryState = getExpiryState(assignment.customerExpiry, settings.expiryWarningDays)
                 const unpaid = isAssignmentUnpaid(assignment)
 
@@ -429,7 +845,7 @@ export function SalesView({
                               <AppButton
                                 size="md"
                                 variant="primary"
-                                onClick={() => handleConfirmPaid(sale)}
+                                onClick={() => handleConfirmPaid(row)}
                                 icon={<Check />}
                                 iconPosition="start"
                               >
@@ -437,14 +853,16 @@ export function SalesView({
                               </AppButton>
                             ) : (
                               <RenewPopover
-                                sale={sale}
-                                onConfirm={(d, p) => handleRenew(sale, d, p)}
+                                customerName={assignment.customerName}
+                                defaultDays={category?.defaultWarrantyDays ?? 30}
+                                defaultPrice={category?.defaultPrice ?? assignment.soldPrice}
+                                onConfirm={(d, p) => handleRenewInventory(row, d, p)}
                               />
                             )}
                             <AppMenu>
                               <AppButtonGroup aria-label="Thao tác đơn hàng">
                                 <AppButtonGroupItem
-                                  onClick={() => handleCopyDelivery(sale)}
+                                  onClick={() => handleCopyDelivery(row)}
                                   className="gap-1.5 px-3"
                                 >
                                   <Send />
@@ -462,7 +880,7 @@ export function SalesView({
                               <AppMenuContent align="end">
                                 {unpaid && (
                                   <>
-                                    <AppMenuItem onSelect={() => reclaimSlot(sale)}>
+                                    <AppMenuItem onSelect={() => reclaimSlot(row)}>
                                       <AppMenuItemIcon>
                                         <RotateCcw />
                                       </AppMenuItemIcon>
@@ -480,7 +898,7 @@ export function SalesView({
                                 {!unpaid && (
                                   <>
                                     <AppMenuSeparator />
-                                    <AppMenuItem onSelect={() => reclaimSlot(sale)}>
+                                    <AppMenuItem onSelect={() => reclaimSlot(row)}>
                                       <AppMenuItemIcon>
                                         <UserMinus />
                                       </AppMenuItemIcon>
@@ -494,7 +912,7 @@ export function SalesView({
                         ) : (
                           <AppButton
                             size="md"
-                            onClick={() => handleCopyDelivery(sale)}
+                            onClick={() => handleCopyDelivery(row)}
                             icon={<Send />}
                             iconPosition="start"
                           >
@@ -510,6 +928,72 @@ export function SalesView({
           </table>
         </div>
       )}
+
+      {/* Refund Dialog for Add Slot Service Order */}
+      <AppDialog
+        open={Boolean(refundTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRefundTarget(null)
+        }}
+      >
+        <AppDialogContent className="md:max-w-md">
+          <AppDialogHeader>
+            <AppDialogTitle>Hoàn tiền đơn Add Slot</AppDialogTitle>
+            {refundTarget && (
+              <AppDialogDescription className="truncate font-mono text-xs">
+                {refundTarget.customerEmail} · {refundTarget.customerName}
+              </AppDialogDescription>
+            )}
+          </AppDialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault()
+              if (!refundTarget) return
+              setRefundBusy(true)
+              try {
+                const amt = Math.max(0, Number(refundAmount.replace(/[^\d]/g, '')) || 0)
+                await onRefundServiceOrder(refundTarget.id, amt, refundReason)
+                toast.success(`Đã hoàn ${formatVND(amt)} cho đơn Add Slot.`)
+                setRefundTarget(null)
+              } finally {
+                setRefundBusy(false)
+              }
+            }}
+            className="flex flex-col"
+          >
+            <AppDialogBody className="space-y-3">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">Số tiền hoàn lại cho khách (VNĐ)</span>
+                <AppInput
+                  type="number"
+                  min={0}
+                  step={1000}
+                  clearable={false}
+                  value={refundAmount}
+                  onValueChange={setRefundAmount}
+                  className="w-full"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium opacity-70">Lý do hoàn tiền</span>
+                <AppInput
+                  value={refundReason}
+                  onValueChange={setRefundReason}
+                  placeholder="VD: Bên thứ 3 không lên được slot..."
+                  clearLabel="Xóa"
+                  className="w-full"
+                />
+              </div>
+            </AppDialogBody>
+            <AppDialogFooter>
+              <AppDialogClose variant="quiet">Hủy</AppDialogClose>
+              <AppButton variant="primary" type="submit" disabled={refundBusy}>
+                {refundBusy ? 'Đang xử lý...' : 'Xác nhận hoàn tiền'}
+              </AppButton>
+            </AppDialogFooter>
+          </form>
+        </AppDialogContent>
+      </AppDialog>
     </div>
   )
 }

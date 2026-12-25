@@ -100,6 +100,7 @@ const PRESET_OPTIONS = ACCOUNT_FORMAT_PRESETS.map((p) => ({
 const KIND_OPTIONS = [
   { value: 'account', label: 'Tài khoản (Đăng nhập / Share)' },
   { value: 'key', label: 'Key / Link / Voucher' },
+  { value: 'service', label: 'Dịch vụ / Add Slot (nhận mail khách)' },
 ]
 
 const IMPORT_MODE_OPTIONS = [
@@ -203,7 +204,9 @@ export function SettingsView({
     setEditingCatId(cat.id)
     setCatForm({
       ...cat,
-      formatPreset: cat.formatPreset ?? (cat.kind === 'key' ? 'key_license' : 'mail_2fa'),
+      formatPreset:
+        cat.formatPreset ??
+        (cat.kind === 'service' ? 'service_add_slot' : cat.kind === 'key' ? 'key_license' : 'mail_2fa'),
       fields: getCategoryFields(cat),
       importDelimiter: getCategoryImportDelimiter(cat),
     })
@@ -409,20 +412,38 @@ export function SettingsView({
                       {cat.name}
                     </span>
                     <span className="inline-flex items-center rounded-full bg-black/[0.05] px-2 py-0.5 text-[11px] font-medium text-neutral-600 dark:bg-white/[0.08] dark:text-neutral-300">
-                      {cat.kind === 'key' ? 'Key' : 'Tài khoản'}
+                      {cat.kind === 'service'
+                        ? 'Add Slot / Dịch vụ'
+                        : cat.kind === 'key'
+                          ? 'Key'
+                          : 'Tài khoản'}
                     </span>
                   </div>
                   <div className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                    Định dạng:{' '}
-                    <span className="font-mono text-neutral-700 dark:text-neutral-300">
-                      {buildFormatExampleLine(getCategoryFields(cat), getCategoryImportDelimiter(cat))}
-                    </span>
-                    {cat.defaultSlots > 1 && ` · ${cat.defaultSlots} slot/acc`}
+                    {cat.kind === 'service' ? (
+                      <>
+                        Nhận mail khách gửi bên thứ 3 · Thông tin đơn:{' '}
+                        <span className="font-mono text-neutral-700 dark:text-neutral-300">
+                          {getCategoryFields(cat)
+                            .map((f) => f.label)
+                            .join(', ')}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        Định dạng:{' '}
+                        <span className="font-mono text-neutral-700 dark:text-neutral-300">
+                          {buildFormatExampleLine(getCategoryFields(cat), getCategoryImportDelimiter(cat))}
+                        </span>
+                        {cat.defaultSlots > 1 && ` · ${cat.defaultSlots} slot/acc`}
+                      </>
+                    )}
                   </div>
                   <div className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
-                    Nhập <span className="font-mono text-neutral-700 dark:text-neutral-300">{formatVND(cat.defaultCost)}</span> · Bán{' '}
+                    {cat.kind === 'service' ? 'Chi bên thứ 3' : 'Nhập'}{' '}
+                    <span className="font-mono text-neutral-700 dark:text-neutral-300">{formatVND(cat.defaultCost)}</span> · Bán{' '}
                     <span className="font-mono text-neutral-700 dark:text-neutral-300">{formatVND(cat.defaultPrice)}</span> · Bảo hành{' '}
-                    {cat.defaultWarrantyDays} ngày · {count} mục trong kho
+                    {cat.defaultWarrantyDays} ngày{cat.kind !== 'service' ? ` · ${count} mục trong kho` : ''}
                   </div>
                 </div>
                 <div className="shrink-0">
@@ -965,7 +986,9 @@ export function SettingsView({
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium opacity-70">Giá nhập (VNĐ)</span>
+                  <span className="text-xs font-medium opacity-70">
+                    {catForm.kind === 'service' ? 'Chi bên thứ 3 (VNĐ)' : 'Giá nhập (VNĐ)'}
+                  </span>
                   <AppInput
                     type="number"
                     min={0}

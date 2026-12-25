@@ -1,4 +1,4 @@
-export type ProductKind = 'account' | 'key'
+export type ProductKind = 'account' | 'key' | 'service'
 
 export type AccentColor = 'emerald' | 'sky' | 'violet' | 'amber' | 'rose' | 'cyan'
 
@@ -13,6 +13,7 @@ export type AccountFormatPresetId =
   | 'token_cookie'
   | 'link_redeem'
   | 'key_license'
+  | 'service_add_slot'
   | 'custom'
 
 export interface AccountFieldDef {
@@ -165,14 +166,42 @@ export interface MailEntry {
   updatedAt: string
 }
 
+export type ServiceOrderStatus = 'pending_slot' | 'completed' | 'cancelled' | 'refunded'
+
+export interface ServiceOrder {
+  id: string
+  categoryId: string
+  customerEmail: string
+  customFields?: Record<string, string>
+  customerName: string
+  customerContact?: string
+  supplierName?: string
+  thirdPartyCost: number
+  soldPrice: number
+  saleDate: string // Local YYYY-MM-DD
+  soldAt: string // ISO datetime
+  customerExpiry?: string // YYYY-MM-DD
+  note?: string
+  status: ServiceOrderStatus
+  paymentStatus: PaymentStatus
+  paidAt?: string
+  completedAt?: string
+  saleTransactionId?: string
+  costTransactionId?: string
+  refundTransactionId?: string
+  createdAt: string
+  updatedAt: string
+}
+
 export interface BackupPayload {
-  version: 1 | 2
+  version: 1 | 2 | 3
   exportedAt: string
   app: 'SellerHub'
   categories: ProductCategory[]
   items: InventoryItem[]
   transactions: CashTransaction[]
   mails?: MailEntry[]
+  serviceOrders?: ServiceOrder[]
   settings: AppSettings
 }
 

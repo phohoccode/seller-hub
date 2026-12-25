@@ -84,10 +84,14 @@ export function BulkImportModal({
   const [recordExpense, setRecordExpense] = useState(true)
   const [importing, setImporting] = useState(false)
 
-  const selectedCat = categories.find((c) => c.id === categoryId) ?? categories[0]
-  const categoryOptions = useMemo(
-    () => categories.map((c) => ({ value: c.id, label: c.name })),
+  const stockCategories = useMemo(
+    () => categories.filter((c) => c.kind !== 'service'),
     [categories],
+  )
+  const selectedCat = stockCategories.find((c) => c.id === categoryId) ?? stockCategories[0]
+  const categoryOptions = useMemo(
+    () => stockCategories.map((c) => ({ value: c.id, label: c.name })),
+    [stockCategories],
   )
 
   const defaultCatFields = useMemo(() => getCategoryFields(selectedCat), [selectedCat])
@@ -108,14 +112,14 @@ export function BulkImportModal({
 
   useEffect(() => {
     if (!open) return
-    const cat = categories.find((c) => c.id === initialCategoryId) ?? categories[0]
+    const cat = stockCategories.find((c) => c.id === initialCategoryId) ?? stockCategories[0]
     setCategoryId(cat?.id ?? '')
     setRawText('')
     setSource('')
     setSkipDuplicates(true)
     setRecordExpense(true)
     applyCategoryDefaults(cat)
-  }, [open, initialCategoryId, categories])
+  }, [open, initialCategoryId, stockCategories])
 
   const handleCategorySwitch = (nextId: string | null) => {
     if (!nextId) return

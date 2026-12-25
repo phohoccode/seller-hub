@@ -18,6 +18,7 @@ import type {
   MailProvider,
   PaymentStatus,
   ProductCategory,
+  ServiceOrder,
   SlotAssignment,
   TransactionCategory,
   TransactionType,
@@ -29,6 +30,7 @@ import {
   getItemPrimaryLabel,
   inferMailProvider,
   renderDeliveryMessage,
+  renderServiceOrderMessage,
   todayDateStr,
 } from '@/utils/format'
 
@@ -86,6 +88,21 @@ export interface SellDirectMailInput {
   customerContact?: string
   soldPrice: number
   saleDate?: string
+  note?: string
+  paymentStatus?: PaymentStatus
+}
+
+export interface NewServiceOrderInput {
+  categoryId: string
+  customerEmail: string
+  customFields?: Record<string, string>
+  customerName: string
+  customerContact?: string
+  supplierName?: string
+  thirdPartyCost: number
+  soldPrice: number
+  saleDate?: string
+  customerExpiry?: string
   note?: string
   paymentStatus?: PaymentStatus
 }
@@ -360,21 +377,24 @@ export function useSellerStore() {
   const [items, setItems] = useState<InventoryItem[]>([])
   const [transactions, setTransactions] = useState<CashTransaction[]>([])
   const [mails, setMails] = useState<MailEntry[]>([])
+  const [serviceOrders, setServiceOrders] = useState<ServiceOrder[]>([])
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const [localMutationSeq, setLocalMutationSeq] = useState(0)
 
   const refresh = useCallback(async (options?: { markDirty?: boolean }) => {
-    const [cats, allItems, allTxs, allMails, st] = await Promise.all([
+    const [cats, allItems, allTxs, allMails, allServiceOrders, st] = await Promise.all([
       db.categories.toArray(),
       db.items.orderBy('createdAt').reverse().toArray(),
       db.transactions.orderBy('timestamp').reverse().toArray(),
       db.mails.orderBy('createdAt').reverse().toArray(),
+      db.serviceOrders.orderBy('createdAt').reverse().toArray(),
       db.settings.get('main'),
     ])
     setCategories(cats)
     setItems(allItems)
     setTransactions(allTxs)
     setMails(allMails)
+    setServiceOrders(allServiceOrders)
     if (st) {
       applyHtmlTheme(st.theme)
       setSettings(st)
@@ -1609,12 +1629,256 @@ export function useSellerStore() {
     await refresh()
   }, [refresh])
 
+  const createServiceOrder = useCallback(
+    async (input: NewServiceOrderInput) => {
+      const cat = categories.find((c) => c.id === input.categoryId)
+      if (!cat) throw new Error('Không tìm thấy danh mục sản phẩm.')
+      const customerEmail = input.customerEmail.trim()
+      if (!customerEmail) throw new Error('Vui lòng nhập Email khách hàng cần lên slot.')
+
+      const now = new Date().toISOString()
+      const saleDate = input.saleDate || todayDateStr()
+      const soldPrice = Math.max(0, Math.round(input.soldPrice || 0))
+      const thirdPartyCost = Math.max(0, Math.round(input.thirdPartyCost || 0))
+      const paymentStatus: PaymentStatus = input.paymentStatus ?? 'paid'
+      const isPaid = paymentStatus === 'paid'
+
+      const orderId = createId('srv')
+      const saleTxId = isPaid ? createId('tx') : undefined
+      const costTxId = thirdPartyCost > 0 ? createId('tx') : undefined
+      const supplierName = input.supplierName?.trim() || undefined
+
+      const cleanCustom: Record<string, string> = {}
+      if (input.customFields) {
+        for (const [k, v] of Object.entries(input.customFields)) {
+          if (k !== 'email' && v?.trim()) {
+            cleanCustom[k] = v.trim()
+          }
+        }
+      }
+
+      const order: ServiceOrder = {
+        id: orderId,
+        categoryId: cat.id,
+        customerEmail,
+        customFields: Object.keys(cleanCustom).length > 0 ? cleanCustom : undefined,
+        customerName: input.customerName.trim() || 'Khách lẻ',
+        customerContact: input.customerContact?.trim() || undefined,
+        supplierName,
+        thirdPartyCost,
+        soldPrice,
+        saleDate,
+        soldAt: now,
+        customerExpiry: input.customerExpiry || undefined,
+        note: input.note?.trim() || undefined,
+        status: 'pending_slot',
+        paymentStatus,
+        paidAt: isPaid ? now : undefined,
+        saleTransactionId: saleTxId,
+        costTransactionId: costTxId,
+        createdAt: now,
+        updatedAt: now,
+      }
+
+      await db.transaction('rw', db.serviceOrders, db.transactions, async () => {
+        await db.serviceOrders.put(order)
+
+        if (costTxId && thirdPartyCost > 0) {
+          const costTx: CashTransaction = {
+            id: costTxId,
+            type: 'expense',
+            category: 'service',
+            amount: thirdPartyCost,
+            date: saleDate,
+            timestamp: now,
+            title: `Chi bên thứ 3: ${cat.name} — ${customerEmail}`,
+            customerName: order.customerName,
+            note: supplierName ? `Bên thứ 3: ${supplierName}` : undefined,
+            relatedItemId: orderId,
+          }
+          await db.transactions.put(costTx)
+        }
+
+        if (isPaid && saleTxId) {
+          const saleTx: CashTransaction = {
+            id: saleTxId,
+            type: 'income',
+            category: 'sale',
+            amount: soldPrice,
+            cogs: thirdPartyCost,
+            date: saleDate,
+            timestamp: now,
+            title: `Add Slot ${cat.name} — ${customerEmail}`,
+            customerName: order.customerName,
+            note: order.customerContact || order.note,
+            relatedItemId: orderId,
+          }
+          await db.transactions.put(saleTx)
+        }
+      })
+
+      await refresh()
+      const template =
+        cat.deliveryTemplate ||
+        '✅ Đã lên slot {{product}} cho {{customerName}}:\n• Email: {{email}}\n• Bảo hành đến: {{customerExpiry}}'
+      const deliveryMessage = renderServiceOrderMessage(template, order, cat)
+      return { order, deliveryMessage }
+    },
+    [categories, refresh],
+  )
+
+  const completeServiceOrder = useCallback(
+    async (orderId: string) => {
+      const order = await db.serviceOrders.get(orderId)
+      if (!order) return
+      const now = new Date().toISOString()
+      await db.serviceOrders.put({
+        ...order,
+        status: 'completed',
+        completedAt: now,
+        updatedAt: now,
+      })
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const confirmServiceOrderPayment = useCallback(
+    async (orderId: string, customAmount?: number) => {
+      const order = await db.serviceOrders.get(orderId)
+      if (!order) throw new Error('Không tìm thấy đơn Add Slot.')
+      if (order.paymentStatus !== 'unpaid') return null
+
+      const cat = categories.find((c) => c.id === order.categoryId)
+      const now = new Date().toISOString()
+      const paidDate = todayDateStr()
+      const finalAmount =
+        customAmount !== undefined ? Math.max(0, Math.round(customAmount)) : order.soldPrice
+      const txId = createId('tx')
+
+      const nextOrder: ServiceOrder = {
+        ...order,
+        soldPrice: finalAmount,
+        paymentStatus: 'paid',
+        paidAt: now,
+        saleTransactionId: txId,
+        updatedAt: now,
+      }
+
+      const saleTx: CashTransaction = {
+        id: txId,
+        type: 'income',
+        category: 'sale',
+        amount: finalAmount,
+        cogs: order.thirdPartyCost,
+        date: paidDate,
+        timestamp: now,
+        title: `Thu tiền Add Slot ${cat?.name ?? ''} — ${order.customerEmail}`,
+        customerName: order.customerName,
+        note: order.customerContact || order.note,
+        relatedItemId: order.id,
+      }
+
+      await db.transaction('rw', db.serviceOrders, db.transactions, async () => {
+        await db.serviceOrders.put(nextOrder)
+        await db.transactions.put(saleTx)
+      })
+
+      await refresh()
+      return saleTx
+    },
+    [categories, refresh],
+  )
+
+  const cancelServiceOrder = useCallback(
+    async (orderId: string, revertThirdPartyExpense = true) => {
+      const order = await db.serviceOrders.get(orderId)
+      if (!order) return
+      const now = new Date().toISOString()
+      await db.transaction('rw', db.serviceOrders, db.transactions, async () => {
+        await db.serviceOrders.put({
+          ...order,
+          status: 'cancelled',
+          updatedAt: now,
+        })
+        if (revertThirdPartyExpense && order.costTransactionId) {
+          await db.transactions.delete(order.costTransactionId)
+        }
+        if (order.paymentStatus === 'unpaid' && order.saleTransactionId) {
+          await db.transactions.delete(order.saleTransactionId)
+        }
+      })
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const refundServiceOrder = useCallback(
+    async (orderId: string, refundAmount: number, reason?: string) => {
+      const order = await db.serviceOrders.get(orderId)
+      if (!order) throw new Error('Không tìm thấy đơn Add Slot.')
+      const now = new Date().toISOString()
+      const amount = Math.max(0, Math.round(refundAmount || 0))
+      const refundTxId = amount > 0 ? createId('tx') : undefined
+
+      await db.transaction('rw', db.serviceOrders, db.transactions, async () => {
+        await db.serviceOrders.put({
+          ...order,
+          status: 'refunded',
+          refundTransactionId: refundTxId ?? order.refundTransactionId,
+          note: reason?.trim() ? `${order.note ? `${order.note} · ` : ''}Hoàn: ${reason.trim()}` : order.note,
+          updatedAt: now,
+        })
+        if (refundTxId && amount > 0) {
+          await db.transactions.put({
+            id: refundTxId,
+            type: 'expense',
+            category: 'refund',
+            amount,
+            date: todayDateStr(),
+            timestamp: now,
+            title: `Hoàn tiền Add Slot ${order.customerName} — ${order.customerEmail}`,
+            customerName: order.customerName,
+            note: reason?.trim() || 'Bên thứ 3 không lên được slot',
+            relatedItemId: order.id,
+          })
+        }
+      })
+
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const updateServiceOrder = useCallback(
+    async (orderId: string, patch: Partial<ServiceOrder>) => {
+      const existing = await db.serviceOrders.get(orderId)
+      if (!existing) return
+      await db.serviceOrders.put({
+        ...existing,
+        ...patch,
+        updatedAt: new Date().toISOString(),
+      })
+      await refresh()
+    },
+    [refresh],
+  )
+
+  const deleteServiceOrder = useCallback(
+    async (orderId: string) => {
+      await db.serviceOrders.delete(orderId)
+      await refresh()
+    },
+    [refresh],
+  )
+
   return {
     loading,
     categories,
     items,
     transactions,
     mails,
+    serviceOrders,
     settings,
     localMutationSeq,
     refresh,
@@ -1655,6 +1919,13 @@ export function useSellerStore() {
     importBackup,
     resetClean,
     resetDemo,
+    createServiceOrder,
+    completeServiceOrder,
+    confirmServiceOrderPayment,
+    cancelServiceOrder,
+    refundServiceOrder,
+    updateServiceOrder,
+    deleteServiceOrder,
   }
 }
 

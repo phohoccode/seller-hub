@@ -6,6 +6,7 @@ import type {
   InventoryItem,
   MailEntry,
   ProductCategory,
+  ServiceOrder,
 } from '@/types/seller'
 import { addDaysToDate, todayDateStr } from '@/utils/format'
 
@@ -15,6 +16,7 @@ class SellerHubDB extends Dexie {
   transactions!: Table<CashTransaction, string>
   settings!: Table<AppSettings, string>
   mails!: Table<MailEntry, string>
+  serviceOrders!: Table<ServiceOrder, string>
 
   constructor() {
     super('SellerHubLocalDB')
@@ -30,6 +32,14 @@ class SellerHubDB extends Dexie {
       transactions: 'id, type, category, date, timestamp',
       settings: 'id',
       mails: 'id, email, provider, status, linkedItemId, linkedCategoryId, createdAt',
+    })
+    this.version(3).stores({
+      categories: 'id, kind, name',
+      items: 'id, categoryId, kind, status, originExpiry, createdAt',
+      transactions: 'id, type, category, date, timestamp',
+      settings: 'id',
+      mails: 'id, email, provider, status, linkedItemId, linkedCategoryId, createdAt',
+      serviceOrders: 'id, categoryId, status, paymentStatus, saleDate, createdAt',
     })
   }
 }
@@ -103,6 +113,21 @@ export function buildDefaultCategories(): ProductCategory[] {
       color: 'violet',
       deliveryTemplate:
         '✨ Key nâng {{product}} của {{customerName}}:\n• Mã Key: {{keyCode}}\n• Gói: {{planLabel}}\n• Bảo hành đến: {{customerExpiry}}\n👉 Nhắn lại cho shop ngay sau khi kích hoạt thành công nhé!',
+      createdAt: now,
+    },
+    {
+      id: 'cat_gpt_business_slot',
+      name: 'Slot GPT Business',
+      kind: 'service',
+      formatPreset: 'service_add_slot',
+      defaultSlots: 1,
+      defaultCost: 170000,
+      defaultPrice: 250000,
+      defaultWarrantyDays: 30,
+      lowStockThreshold: 0,
+      color: 'cyan',
+      deliveryTemplate:
+        '✅ Đã lên slot {{product}} cho {{customerName}}:\n• Email đã nâng cấp: {{email}}\n• Bảo hành đến: {{customerExpiry}}\n👉 Bạn kiểm tra lại tài khoản giúp shop nhé!',
       createdAt: now,
     },
   ]
@@ -596,102 +621,127 @@ export async function ensureInitialized(): Promise<AppSettings> {
   }
 
   const seed = buildDemoSeedData()
-  await db.transaction('rw', db.categories, db.items, db.transactions, db.mails, db.settings, async () => {
-    await db.categories.bulkPut(seed.categories)
-    await db.items.bulkPut(seed.items)
-    await db.transactions.bulkPut(seed.transactions)
-    await db.mails.bulkPut(seed.mails)
-    await db.settings.put(DEFAULT_SETTINGS)
-  })
+  await db.transaction(
+    'rw',
+    [db.categories, db.items, db.transactions, db.mails, db.serviceOrders, db.settings],
+    async () => {
+      await db.categories.bulkPut(seed.categories)
+      await db.items.bulkPut(seed.items)
+      await db.transactions.bulkPut(seed.transactions)
+      await db.mails.bulkPut(seed.mails)
+      await db.serviceOrders.clear()
+      await db.settings.put(DEFAULT_SETTINGS)
+    },
+  )
   return DEFAULT_SETTINGS
 }
 
 export async function clearAllAndStartFresh(): Promise<void> {
   const defaultCats = buildDefaultCategories()
   const currentSettings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
-  await db.transaction('rw', db.categories, db.items, db.transactions, db.mails, db.settings, async () => {
-    await db.items.clear()
-    await db.transactions.clear()
-    await db.mails.clear()
-    await db.categories.clear()
-    await db.categories.bulkPut(defaultCats)
-    await db.settings.put({ ...currentSettings, isDemoSeeded: false })
-  })
+  await db.transaction(
+    'rw',
+    [db.categories, db.items, db.transactions, db.mails, db.serviceOrders, db.settings],
+    async () => {
+      await db.items.clear()
+      await db.transactions.clear()
+      await db.mails.clear()
+      await db.serviceOrders.clear()
+      await db.categories.clear()
+      await db.categories.bulkPut(defaultCats)
+      await db.settings.put({ ...currentSettings, isDemoSeeded: false })
+    },
+  )
 }
 
 export async function loadDemoData(): Promise<void> {
   const seed = buildDemoSeedData()
   const currentSettings = (await db.settings.get('main')) ?? DEFAULT_SETTINGS
-  await db.transaction('rw', db.categories, db.items, db.transactions, db.mails, db.settings, async () => {
-    await db.categories.clear()
-    await db.items.clear()
-    await db.transactions.clear()
-    await db.mails.clear()
-    await db.categories.bulkPut(seed.categories)
-    await db.items.bulkPut(seed.items)
-    await db.transactions.bulkPut(seed.transactions)
-    await db.mails.bulkPut(seed.mails)
-    await db.settings.put({ ...currentSettings, isDemoSeeded: true })
-  })
+  await db.transaction(
+    'rw',
+    [db.categories, db.items, db.transactions, db.mails, db.serviceOrders, db.settings],
+    async () => {
+      await db.categories.clear()
+      await db.items.clear()
+      await db.transactions.clear()
+      await db.mails.clear()
+      await db.serviceOrders.clear()
+      await db.categories.bulkPut(seed.categories)
+      await db.items.bulkPut(seed.items)
+      await db.transactions.bulkPut(seed.transactions)
+      await db.mails.bulkPut(seed.mails)
+      await db.settings.put({ ...currentSettings, isDemoSeeded: true })
+    },
+  )
 }
 
 export async function exportSyncSnapshot(): Promise<BackupPayload> {
-  const [categories, items, transactions, mails, settings] = await Promise.all([
+  const [categories, items, transactions, mails, serviceOrders, settings] = await Promise.all([
     db.categories.toArray(),
     db.items.toArray(),
     db.transactions.toArray(),
     db.mails.toArray(),
+    db.serviceOrders.toArray(),
     db.settings.get('main'),
   ])
   return {
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     app: 'SellerHub',
     categories,
     items,
     transactions,
     mails,
+    serviceOrders,
     settings: settings ?? DEFAULT_SETTINGS,
   }
 }
 
 export async function exportFullBackup(): Promise<BackupPayload> {
-  const [categories, items, transactions, mails, settings] = await Promise.all([
+  const [categories, items, transactions, mails, serviceOrders, settings] = await Promise.all([
     db.categories.toArray(),
     db.items.toArray(),
     db.transactions.toArray(),
     db.mails.toArray(),
+    db.serviceOrders.toArray(),
     db.settings.get('main'),
   ])
   const now = new Date().toISOString()
   const nextSettings: AppSettings = { ...(settings ?? DEFAULT_SETTINGS), lastBackupAt: now }
   await db.settings.put(nextSettings)
   return {
-    version: 2,
+    version: 3,
     exportedAt: now,
     app: 'SellerHub',
     categories,
     items,
     transactions,
     mails,
+    serviceOrders,
     settings: nextSettings,
   }
 }
 
 export async function restoreFullBackup(payload: BackupPayload, mode: 'replace' | 'merge'): Promise<void> {
-  await db.transaction('rw', db.categories, db.items, db.transactions, db.mails, db.settings, async () => {
-    if (mode === 'replace') {
-      await db.categories.clear()
-      await db.items.clear()
-      await db.transactions.clear()
-      await db.mails.clear()
-    }
-    if (payload.categories.length) await db.categories.bulkPut(payload.categories)
-    if (payload.items.length) await db.items.bulkPut(payload.items)
-    if (payload.transactions.length) await db.transactions.bulkPut(payload.transactions)
-    if (payload.mails?.length) await db.mails.bulkPut(payload.mails)
-    if (payload.settings) {
-      await db.settings.put({ ...DEFAULT_SETTINGS, ...payload.settings, id: 'main', isDemoSeeded: false })
-    }
-  })
+  await db.transaction(
+    'rw',
+    [db.categories, db.items, db.transactions, db.mails, db.serviceOrders, db.settings],
+    async () => {
+      if (mode === 'replace') {
+        await db.categories.clear()
+        await db.items.clear()
+        await db.transactions.clear()
+        await db.mails.clear()
+        await db.serviceOrders.clear()
+      }
+      if (payload.categories.length) await db.categories.bulkPut(payload.categories)
+      if (payload.items.length) await db.items.bulkPut(payload.items)
+      if (payload.transactions.length) await db.transactions.bulkPut(payload.transactions)
+      if (payload.mails?.length) await db.mails.bulkPut(payload.mails)
+      if (payload.serviceOrders?.length) await db.serviceOrders.bulkPut(payload.serviceOrders)
+      if (payload.settings) {
+        await db.settings.put({ ...DEFAULT_SETTINGS, ...payload.settings, id: 'main', isDemoSeeded: false })
+      }
+    },
+  )
 }

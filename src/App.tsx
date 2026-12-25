@@ -57,6 +57,7 @@ export function App() {
 
   const [sellModalOpen, setSellModalOpen] = useState(false)
   const [sellTargetItem, setSellTargetItem] = useState<InventoryItem | null>(null)
+  const [sellInitialMode, setSellInitialMode] = useState<'stock' | 'service'>('stock')
 
   const [warrantyOpen, setWarrantyOpen] = useState(false)
   const [warrantyItem, setWarrantyItem] = useState<InventoryItem | null>(null)
@@ -104,8 +105,9 @@ export function App() {
     setBulkModalOpen(true)
   }
 
-  const openQuickSell = (item?: InventoryItem) => {
+  const openQuickSell = (item?: InventoryItem, mode: 'stock' | 'service' = 'stock') => {
     setSellTargetItem(item ?? null)
+    setSellInitialMode(item ? 'stock' : mode)
     setSellModalOpen(true)
   }
 
@@ -200,6 +202,7 @@ export function App() {
             items={store.items}
             transactions={store.transactions}
             mails={store.mails}
+            serviceOrders={store.serviceOrders}
             settings={store.settings}
             onNavigate={setActiveTab}
             onQuickSellItem={openQuickSell}
@@ -210,6 +213,8 @@ export function App() {
             onCancelUnpaid={store.cancelUnpaidAssignment}
             onConfirmDirectMailPayment={store.confirmDirectMailPayment}
             onCancelUnpaidDirectMail={store.cancelUnpaidDirectMail}
+            onConfirmServicePayment={store.confirmServiceOrderPayment}
+            onCancelServiceOrder={store.cancelServiceOrder}
           />
         )}
 
@@ -264,10 +269,17 @@ export function App() {
           <SalesView
             categories={store.categories}
             items={store.items}
+            serviceOrders={store.serviceOrders}
             settings={store.settings}
+            onOpenNewServiceOrder={() => openQuickSell(undefined, 'service')}
             onUpdateAssignment={store.updateAssignment}
             onConfirmPayment={store.confirmAssignmentPayment}
             onCancelUnpaid={store.cancelUnpaidAssignment}
+            onCompleteServiceOrder={store.completeServiceOrder}
+            onConfirmServicePayment={store.confirmServiceOrderPayment}
+            onCancelServiceOrder={store.cancelServiceOrder}
+            onRefundServiceOrder={store.refundServiceOrder}
+            onUpdateServiceOrder={store.updateServiceOrder}
             onAddManualTx={store.addManualTransaction}
             onOpenWarranty={openWarranty}
             onShowDelivery={openDelivery}
@@ -328,9 +340,11 @@ export function App() {
         open={sellModalOpen}
         onOpenChange={setSellModalOpen}
         preselectedItem={sellTargetItem}
+        initialMode={sellInitialMode}
         items={store.items}
         categories={store.categories}
         onSell={store.sellItemSlot}
+        onCreateServiceOrder={store.createServiceOrder}
       />
 
       <WarrantyModal

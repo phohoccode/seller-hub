@@ -5,6 +5,7 @@ import type {
   MailEntry,
   MailProvider,
   ProductCategory,
+  ServiceOrder,
   SlotAssignment,
   TransactionCategory,
 } from '@/types/seller'
@@ -248,6 +249,36 @@ export function renderDeliveryMessage(
     output = output.split(key).join(val)
   }
   // Replace any unpopulated {{field}} tokens cleanly
+  output = output.replace(/\{\{[a-zA-Z0-9_]+\}\}/g, '')
+  return output.trim()
+}
+
+export function renderServiceOrderMessage(
+  template: string,
+  order: ServiceOrder,
+  category?: ProductCategory,
+): string {
+  const vars: Record<string, string> = {
+    '{{product}}': category?.name ?? 'Dịch vụ Add Slot',
+    '{{primary}}': order.customerEmail,
+    '{{email}}': order.customerEmail,
+    '{{customerName}}': order.customerName || 'Bạn',
+    '{{customerExpiry}}': order.customerExpiry ? formatDateVN(order.customerExpiry) : 'Theo gói',
+    '{{price}}': formatVND(order.soldPrice),
+    '{{note}}': order.note || '',
+  }
+  if (order.customFields) {
+    for (const [key, val] of Object.entries(order.customFields)) {
+      const token = `{{${key}}}`
+      if (!(token in vars)) {
+        vars[token] = val?.trim() || '—'
+      }
+    }
+  }
+  let output = template
+  for (const [key, val] of Object.entries(vars)) {
+    output = output.split(key).join(val)
+  }
   output = output.replace(/\{\{[a-zA-Z0-9_]+\}\}/g, '')
   return output.trim()
 }
