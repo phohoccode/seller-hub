@@ -176,7 +176,7 @@ export function SellMailModal({
                 stretch
                 options={[
                   { value: 'paid', label: 'Đã thanh toán' },
-                  { value: 'unpaid', label: 'Chờ thanh toán (Khách kiểm tra)' },
+                  { value: 'unpaid', label: 'Chờ thanh toán' },
                 ]}
               />
             </div>

@@ -34,12 +34,6 @@ import {
   todayDateStr,
 } from '@/utils/format'
 
-const EXPIRY_PRESETS = [
-  { label: '+30 ngày', days: 30 },
-  { label: '+90 ngày', days: 90 },
-  { label: '+365 ngày', days: 365 },
-]
-
 type SellMode = 'stock' | 'service'
 
 export function QuickSellModal({
@@ -145,7 +139,7 @@ export function QuickSellModal({
     serviceCatChoices.find((c) => c.id === serviceCatId) ?? serviceCatChoices[0] ?? null
   const activeServiceCustomFields = useMemo(
     () =>
-      activeServiceCat
+      activeServiceCat && activeServiceCat.kind === 'service'
         ? getCategoryFields(activeServiceCat).filter((f) => f.key !== 'email')
         : [],
     [activeServiceCat],
@@ -414,28 +408,25 @@ export function QuickSellModal({
                 <textarea
                   value={deliveryMsg}
                   onChange={(e) => setDeliveryMsg(e.target.value)}
-                  rows={6}
+                  rows={4}
                   className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.03] p-3.5 font-mono text-base leading-relaxed outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
                 />
-              </div>
-
-              <div className="flex justify-end pb-2">
-                <AppButton
-                  size="md"
-                  variant={submittedResult.kind === 'service' ? 'secondary' : 'primary'}
-                  onClick={() =>
-                    handleCopy('msg', deliveryMsg, 'Đã sao chép tin nhắn giao khách.')
-                  }
-                  icon={copiedKey === 'msg' ? <Check /> : <Copy />}
-                  iconPosition="start"
-                >
-                  {copiedKey === 'msg' ? 'Đã sao chép' : 'Sao chép tin báo khách'}
-                </AppButton>
               </div>
             </AppDialogBody>
 
             <AppDialogFooter>
               <AppDialogClose variant="quiet">Xong</AppDialogClose>
+              <AppButton
+                size="md"
+                variant={submittedResult.kind === 'service' ? 'secondary' : 'primary'}
+                onClick={() =>
+                  handleCopy('msg', deliveryMsg, 'Đã sao chép tin nhắn giao khách.')
+                }
+                icon={copiedKey === 'msg' ? <Check /> : <Copy />}
+                iconPosition="start"
+              >
+                {copiedKey === 'msg' ? 'Đã sao chép' : 'Sao chép tin báo khách'}
+              </AppButton>
             </AppDialogFooter>
           </>
         ) : (
@@ -461,19 +452,8 @@ export function QuickSellModal({
                 )}
 
                 {mode === 'stock' && !activeItem ? (
-                  <div className="space-y-2 py-6 text-center text-sm opacity-75">
-                    <p>Hiện không còn Tài khoản hoặc Key nào sẵn sàng trong kho.</p>
-                    <p className="text-xs opacity-75">
-                      Nếu bạn bán đơn nhận mail khách gửi bên thứ 3, hãy chuyển sang tab{' '}
-                      <button
-                        type="button"
-                        onClick={() => handleModeSwitch('service')}
-                        className="cursor-pointer font-semibold text-[#007aff] hover:underline"
-                      >
-                        Add Slot (Mail khách)
-                      </button>
-                      .
-                    </p>
+                  <div className="py-8 text-center text-sm opacity-75">
+                    Hiện không còn Tài khoản hoặc Key nào sẵn sàng trong kho.
                   </div>
                 ) : (
                   <>
@@ -505,67 +485,73 @@ export function QuickSellModal({
                       )
                     ) : (
                       <div className="space-y-3">
-                        <AppSelect
-                          label="Sản phẩm / Dịch vụ Add Slot"
-                          options={serviceCategoryOptions}
-                          value={activeServiceCat?.id ?? ''}
-                          onValueChange={handlePickServiceCat}
-                        />
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <div className="min-w-0">
+                            <AppSelect
+                              label="Sản phẩm / Dịch vụ Add Slot"
+                              options={serviceCategoryOptions}
+                              value={activeServiceCat?.id ?? ''}
+                              onValueChange={handlePickServiceCat}
+                            />
+                          </div>
 
-                        {serviceCategories.length === 0 && (
-                          <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                            Mẹo: Vào Cài đặt đổi loại của &quot;Slot GPT Business&quot; thành &quot;Dịch vụ / Add Slot&quot; để tách khỏi danh sách nhập kho.
-                          </p>
-                        )}
-
-                        <div className="flex min-w-0 flex-col gap-1.5">
-                          <span className="text-xs font-medium opacity-70">
-                            Email khách cần lên slot *
-                          </span>
-                          <AppInput
-                            required
-                            value={customerEmail}
-                            onValueChange={setCustomerEmail}
-                            placeholder="khachhang@gmail.com"
-                            clearLabel="Xóa"
-                            className="w-full"
-                            inputClassName="font-mono"
-                          />
+                          <div className="flex min-w-0 flex-col gap-1.5">
+                            <span className="text-xs font-medium opacity-70">
+                              Email khách cần lên slot *
+                            </span>
+                            <AppInput
+                              required
+                              value={customerEmail}
+                              onValueChange={setCustomerEmail}
+                              placeholder="khachhang@gmail.com"
+                              clearLabel="Xóa"
+                              className="w-full"
+                              inputClassName="font-mono"
+                            />
+                          </div>
                         </div>
 
                         {activeServiceCustomFields.length > 0 && (
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {activeServiceCustomFields.map((field) => (
-                              <div key={field.id} className="flex min-w-0 flex-col gap-1.5">
-                                <span className="text-xs font-medium opacity-70">
-                                  {field.label}
-                                  {field.required ? ' *' : ''}
-                                </span>
-                                {field.type === 'secret' ? (
-                                  <AppPasswordInput
-                                    required={Boolean(field.required)}
-                                    value={serviceExtraFields[field.key] ?? ''}
-                                    onValueChange={(v) =>
-                                      setServiceExtraFields((p) => ({ ...p, [field.key]: v }))
-                                    }
-                                    placeholder={field.placeholder}
-                                    inputClassName="font-mono"
-                                  />
-                                ) : (
-                                  <AppInput
-                                    required={Boolean(field.required)}
-                                    value={serviceExtraFields[field.key] ?? ''}
-                                    onValueChange={(v) =>
-                                      setServiceExtraFields((p) => ({ ...p, [field.key]: v }))
-                                    }
-                                    placeholder={field.placeholder}
-                                    clearLabel="Xóa"
-                                    className="w-full"
-                                    inputClassName="font-mono"
-                                  />
-                                )}
-                              </div>
-                            ))}
+                            {activeServiceCustomFields.map((field, idx) => {
+                              const isLastOdd =
+                                activeServiceCustomFields.length % 2 === 1 &&
+                                idx === activeServiceCustomFields.length - 1
+                              return (
+                                <div
+                                  key={field.id}
+                                  className={`flex min-w-0 flex-col gap-1.5 ${isLastOdd ? 'sm:col-span-2' : ''}`}
+                                >
+                                  <span className="text-xs font-medium opacity-70">
+                                    {field.label}
+                                    {field.required ? ' *' : ''}
+                                  </span>
+                                  {field.type === 'secret' ? (
+                                    <AppPasswordInput
+                                      required={Boolean(field.required)}
+                                      value={serviceExtraFields[field.key] ?? ''}
+                                      onValueChange={(v) =>
+                                        setServiceExtraFields((p) => ({ ...p, [field.key]: v }))
+                                      }
+                                      placeholder={field.placeholder}
+                                      inputClassName="font-mono"
+                                    />
+                                  ) : (
+                                    <AppInput
+                                      required={Boolean(field.required)}
+                                      value={serviceExtraFields[field.key] ?? ''}
+                                      onValueChange={(v) =>
+                                        setServiceExtraFields((p) => ({ ...p, [field.key]: v }))
+                                      }
+                                      placeholder={field.placeholder}
+                                      clearLabel="Xóa"
+                                      className="w-full"
+                                      inputClassName="font-mono"
+                                    />
+                                  )}
+                                </div>
+                              )
+                            })}
                           </div>
                         )}
                       </div>
@@ -669,26 +655,7 @@ export function QuickSellModal({
                       </div>
 
                       <div className="flex min-w-0 flex-col gap-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
-                          <span className="font-medium opacity-70">Hạn bảo hành khách</span>
-                          <div className="flex shrink-0 items-center gap-1">
-                            {EXPIRY_PRESETS.map((p) => (
-                              <button
-                                key={p.days}
-                                type="button"
-                                onClick={() => {
-                                  setCustomerExpiry(
-                                    addDaysToDate(saleDate || todayDateStr(), p.days),
-                                  )
-                                  setExpiryTouched(true)
-                                }}
-                                className="shrink-0 cursor-pointer whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-medium text-[#007aff] transition hover:bg-[#007aff]/10"
-                              >
-                                {p.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                        <span className="text-xs font-medium opacity-70">Hạn bảo hành khách</span>
                         <AppDatePicker
                           surface="dialog"
                           value={customerExpiry}
@@ -702,7 +669,7 @@ export function QuickSellModal({
                       </div>
                     </div>
 
-                    <div className="flex flex-col gap-1.5 pb-2">
+                    <div className="flex flex-col gap-1.5 pb-1">
                       <span className="text-xs font-medium opacity-70">Trạng thái thanh toán</span>
                       <AppTabs
                         aria-label="Trạng thái thanh toán"
@@ -714,20 +681,11 @@ export function QuickSellModal({
                           { value: 'paid', label: 'Đã thanh toán' },
                           {
                             value: 'unpaid',
-                            label: 'Chờ thanh toán (Khách kiểm tra)',
+                            label: 'Chờ thanh toán',
                             disabled: isKeyItem,
                           },
                         ]}
                       />
-                      {isKeyItem ? (
-                        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                          Key nâng cấp không hỗ trợ dùng thử — cần thanh toán ngay khi giao.
-                        </p>
-                      ) : effectivePaymentStatus === 'unpaid' ? (
-                        <p className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                          Đơn sẽ ở trạng thái Chờ thanh toán và CHƯA tính vào doanh thu cho tới khi bấm Đã thu tiền.
-                        </p>
-                      ) : null}
                     </div>
 
                     <div className="flex flex-col gap-1.5 pb-2">

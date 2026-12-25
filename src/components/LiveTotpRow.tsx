@@ -1,4 +1,4 @@
-import { Check, Copy, Maximize2 } from 'lucide-react'
+import { Check, Copy } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from '@/components/ui'
 import { useLiveTotp } from '@/hooks/useLiveTotp'
@@ -6,11 +6,9 @@ import { useLiveTotp } from '@/hooks/useLiveTotp'
 export function LiveTotpRow({
   secret,
   blurClass = '',
-  onOpenFull,
 }: {
   secret: string
   blurClass?: string
-  onOpenFull?: () => void
 }) {
   const { data, error } = useLiveTotp(secret, true)
   const [copied, setCopied] = useState(false)
@@ -58,27 +56,14 @@ export function LiveTotpRow({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-full bg-[#007aff] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#006be0] active:scale-[0.98]"
-          >
-            {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-            <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
-          </button>
-          {onOpenFull && (
-            <button
-              type="button"
-              onClick={onOpenFull}
-              title="Mở công cụ Lấy mã 2FA"
-              aria-label="Mở công cụ Lấy mã 2FA"
-              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-black/10 bg-white/80 text-neutral-600 transition hover:bg-white hover:text-neutral-900 dark:border-white/12 dark:bg-zinc-900/80 dark:text-neutral-300 dark:hover:bg-zinc-800 dark:hover:text-white"
-            >
-              <Maximize2 className="size-3.5" />
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-full bg-[#007aff] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#006be0] active:scale-[0.98]"
+        >
+          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
+        </button>
       </div>
 
       {/* Smooth 30s countdown bar */}

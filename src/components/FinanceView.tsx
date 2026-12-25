@@ -1,6 +1,5 @@
 import {
   CircleDollarSign,
-  Download,
   MoreHorizontal,
   Plus,
   Search,
@@ -32,7 +31,6 @@ import type {
   TransactionCategory,
   TransactionType,
 } from '@/types/seller'
-import { exportTransactionsCSV } from '@/utils/export'
 import {
   TX_CATEGORY_LABELS,
   addDaysToDate,
@@ -120,8 +118,6 @@ export function FinanceView({
 
     const grossProfit = salesRevenue - salesCogs
     const margin = salesRevenue > 0 ? Math.round((grossProfit / salesRevenue) * 100) : 0
-    const totalVolume = income + expense
-    const incomeSharePct = totalVolume > 0 ? Math.round((income / totalVolume) * 100) : 50
     const categoryBreakdown = Array.from(byCategory.values()).sort((a, b) => b.total - a.total)
 
     return {
@@ -134,8 +130,6 @@ export function FinanceView({
       salesCogs,
       grossProfit,
       margin,
-      totalVolume,
-      incomeSharePct,
       categoryBreakdown,
     }
   }, [periodTxs])
@@ -180,10 +174,11 @@ export function FinanceView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-nowrap items-center gap-2">
           {period !== 'all' && (
             <AppDatePicker
               surface="page"
+              size="sm"
               value={pickedDate}
               onChange={setPickedDate}
               label="Mốc ngày thống kê"
@@ -191,19 +186,7 @@ export function FinanceView({
           )}
 
           <AppButton
-            size="md"
-            onClick={() => {
-              exportTransactionsCSV(visibleTxs)
-              toast.success('Đã xuất file CSV sổ Thu & Chi.')
-            }}
-            icon={<Download />}
-            iconPosition="start"
-          >
-            Xuất CSV
-          </AppButton>
-
-          <AppButton
-            size="md"
+            size="sm"
             variant="primary"
             onClick={() => onOpenManualTx('income', pickedDate)}
             icon={<Plus />}
@@ -307,74 +290,55 @@ export function FinanceView({
           </div>
         </div>
 
-        {/* Cashflow Ratio Bar + Clickable Category Breakdown Pills */}
-        {summary.totalVolume > 0 && (
-          <div className="flex flex-col gap-3 border-t border-black/[0.06] px-3.5 py-3 sm:px-5 sm:py-3.5 dark:border-white/[0.08]">
-            <div className="flex items-center gap-3">
-              <span className="shrink-0 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                Tỉ lệ Thu / Chi
-              </span>
-              <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-rose-500/20 dark:bg-rose-500/25">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                  style={{ width: `${summary.incomeSharePct}%` }}
-                />
-              </div>
-              <span className="shrink-0 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
-                {summary.incomeSharePct}% / {100 - summary.incomeSharePct}%
-              </span>
+        {/* Clickable Category Breakdown Pills */}
+        {summary.categoryBreakdown.length > 0 && (
+          <div className="flex min-w-0 items-center gap-2 border-t border-black/[0.06] px-3.5 py-3 sm:px-5 sm:py-3.5 dark:border-white/[0.08]">
+            <span className="shrink-0 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
+              Phân loại:
+            </span>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {summary.categoryBreakdown.map((entry) => {
+                const active = categoryFilter === entry.category
+                return (
+                  <button
+                    key={entry.category}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={(e) => {
+                      e.currentTarget.scrollIntoView({
+                        behavior: 'smooth',
+                        inline: 'nearest',
+                        block: 'nearest',
+                      })
+                      setCategoryFilter((prev) =>
+                        prev === entry.category ? 'all' : entry.category,
+                      )
+                    }}
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                      active
+                        ? 'border-[#007aff] bg-[#007aff]/12 text-[#007aff]'
+                        : 'border-black/[0.07] bg-black/[0.025] text-neutral-700 hover:bg-black/[0.05] dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-neutral-300 dark:hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    <span>{TX_CATEGORY_LABELS[entry.category]}</span>
+                    <span className="opacity-65">({entry.count})</span>
+                    <span className={`font-mono font-semibold ${blurClass}`}>
+                      {formatVND(entry.total)}
+                    </span>
+                  </button>
+                )
+              })}
+              {categoryFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setCategoryFilter('all')}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-medium text-neutral-500 transition hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
+                >
+                  <X className="size-3" />
+                  Bỏ lọc
+                </button>
+              )}
             </div>
-
-            {summary.categoryBreakdown.length > 0 && (
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="shrink-0 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                  Phân loại:
-                </span>
-                <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {summary.categoryBreakdown.map((entry) => {
-                    const active = categoryFilter === entry.category
-                    return (
-                      <button
-                        key={entry.category}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={(e) => {
-                          e.currentTarget.scrollIntoView({
-                            behavior: 'smooth',
-                            inline: 'nearest',
-                            block: 'nearest',
-                          })
-                          setCategoryFilter((prev) =>
-                            prev === entry.category ? 'all' : entry.category,
-                          )
-                        }}
-                        className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                          active
-                            ? 'border-[#007aff] bg-[#007aff]/12 text-[#007aff]'
-                            : 'border-black/[0.07] bg-black/[0.025] text-neutral-700 hover:bg-black/[0.05] dark:border-white/[0.09] dark:bg-white/[0.04] dark:text-neutral-300 dark:hover:bg-white/[0.08]'
-                        }`}
-                      >
-                        <span>{TX_CATEGORY_LABELS[entry.category]}</span>
-                        <span className="opacity-65">({entry.count})</span>
-                        <span className={`font-mono font-semibold ${blurClass}`}>
-                          {formatVND(entry.total)}
-                        </span>
-                      </button>
-                    )
-                  })}
-                  {categoryFilter !== 'all' && (
-                    <button
-                      type="button"
-                      onClick={() => setCategoryFilter('all')}
-                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-medium text-neutral-500 transition hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
-                    >
-                      <X className="size-3" />
-                      Bỏ lọc
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
         )}
       </AppCard>
@@ -425,7 +389,93 @@ export function FinanceView({
             Chưa có giao dịch nào phù hợp với bộ lọc hiện tại.
           </div>
         ) : (
-          <div className="overflow-x-auto border-y border-black/[0.07] dark:border-white/[0.08]">
+          <>
+            {/* Mobile Stacked Cards (< md) */}
+            <div className="flex flex-col gap-2.5 md:hidden">
+              {visibleTxs.map((tx) => (
+                <div
+                  key={tx.id}
+                  className="flex flex-col gap-2 rounded-2xl border border-black/[0.08] bg-white p-3.5 dark:border-white/[0.1] dark:bg-[#141417]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 break-words [overflow-wrap:anywhere] text-sm font-semibold text-neutral-900 dark:text-white">
+                      {tx.title}
+                    </div>
+                    <span
+                      className={`shrink-0 font-mono text-sm font-semibold whitespace-nowrap text-neutral-900 dark:text-white ${blurClass}`}
+                    >
+                      <span
+                        className={
+                          tx.type === 'income'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-500'
+                        }
+                      >
+                        {tx.type === 'income' ? '+' : '−'}
+                      </span>
+                      {formatVND(tx.amount)}
+                    </span>
+                  </div>
+
+                  {(tx.customerName || (tx.cogs !== undefined && tx.cogs > 0) || tx.note) && (
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                      {tx.customerName && <span>Khách: {tx.customerName}</span>}
+                      {tx.cogs !== undefined && tx.cogs > 0 && (
+                        <span className={blurClass}>
+                          Vốn {formatVND(tx.cogs)} · Lãi {formatVND(tx.amount - tx.cogs)}
+                        </span>
+                      )}
+                      {tx.note && (
+                        <span className="break-words [overflow-wrap:anywhere]">{tx.note}</span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                        {formatDateVN(tx.date)} · {formatDateTimeVN(tx.timestamp).split(' ')[0]}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCategoryFilter((prev) =>
+                            prev === tx.category ? 'all' : tx.category,
+                          )
+                        }
+                        className={`inline-flex cursor-pointer items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                          categoryFilter === tx.category
+                            ? 'bg-[#007aff]/15 text-[#007aff]'
+                            : 'bg-black/[0.05] text-neutral-700 hover:bg-black/[0.09] dark:bg-white/[0.08] dark:text-neutral-300 dark:hover:bg-white/[0.14]'
+                        }`}
+                      >
+                        {TX_CATEGORY_LABELS[tx.category]}
+                      </button>
+                    </div>
+
+                    <AppMenu>
+                      <AppMenuTrigger
+                        aria-label="Tùy chọn giao dịch"
+                        className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-black/[0.06] hover:text-neutral-900 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] dark:text-neutral-500 dark:hover:bg-white/[0.1] dark:hover:text-white"
+                      >
+                        <MoreHorizontal className="size-4" />
+                      </AppMenuTrigger>
+                      <AppMenuContent align="end">
+                        <AppMenuItem destructive onSelect={() => setDeleteTxTarget(tx)}>
+                          <AppMenuItemIcon>
+                            <Trash2 />
+                          </AppMenuItemIcon>
+                          <span>Xóa giao dịch</span>
+                        </AppMenuItem>
+                      </AppMenuContent>
+                    </AppMenu>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden overflow-x-auto border-y border-black/[0.07] md:block dark:border-white/[0.08]">
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-black/[0.06] text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
@@ -442,7 +492,7 @@ export function FinanceView({
                     key={tx.id}
                     className="transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
                   >
-                    <td className="py-3.5 pr-4 align-middle whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
+                    <td className="py-3 pr-4 align-middle whitespace-nowrap text-xs text-neutral-500 dark:text-neutral-400">
                       <div className="font-medium text-neutral-700 dark:text-neutral-300">
                         {formatDateVN(tx.date)}
                       </div>
@@ -450,7 +500,7 @@ export function FinanceView({
                         {formatDateTimeVN(tx.timestamp).split(' ')[0]}
                       </div>
                     </td>
-                    <td className="py-3.5 pr-4 align-middle">
+                    <td className="py-3 pr-4 align-middle">
                       <div className="break-words [overflow-wrap:anywhere] font-medium text-neutral-900 dark:text-white">
                         {tx.title}
                       </div>
@@ -468,7 +518,7 @@ export function FinanceView({
                         </div>
                       )}
                     </td>
-                    <td className="py-3.5 pr-4 align-middle whitespace-nowrap">
+                    <td className="py-3 pr-4 align-middle whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() =>
@@ -486,7 +536,7 @@ export function FinanceView({
                       </button>
                     </td>
                     <td
-                      className={`py-3.5 pr-3 text-right align-middle font-mono text-sm font-semibold whitespace-nowrap text-neutral-900 dark:text-white ${blurClass}`}
+                      className={`py-3 pr-3 text-right align-middle font-mono text-sm font-semibold whitespace-nowrap text-neutral-900 dark:text-white ${blurClass}`}
                     >
                       <span
                         className={
@@ -499,7 +549,7 @@ export function FinanceView({
                       </span>
                       {formatVND(tx.amount)}
                     </td>
-                    <td className="py-3.5 text-right align-middle">
+                    <td className="py-3 text-right align-middle">
                       <AppMenu>
                         <AppMenuTrigger
                           aria-label="Tùy chọn giao dịch"
@@ -519,9 +569,10 @@ export function FinanceView({
                     </td>
                   </tr>
                 ))}
-              </tbody>
-            </table>
-          </div>
+            </tbody>
+          </table>
+            </div>
+          </>
         )}
       </section>
 

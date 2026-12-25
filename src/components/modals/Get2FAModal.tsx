@@ -248,25 +248,21 @@ export function Get2FAModal({
                 </p>
               </div>
             )}
-
-            <div className="mt-4">
-              <AppButton
-                size="md"
-                variant={data ? 'primary' : 'secondary'}
-                disabled={!data}
-                onClick={handleCopyCode}
-                icon={copied ? <Check /> : <Copy />}
-                iconPosition="start"
-                className="w-full"
-              >
-                {copied ? 'Đã sao chép mã' : 'Sao chép mã'}
-              </AppButton>
-            </div>
           </div>
         </AppDialogBody>
 
         <AppDialogFooter>
           <AppDialogClose variant="quiet">Đóng</AppDialogClose>
+          <AppButton
+            size="md"
+            variant={data ? 'primary' : 'secondary'}
+            disabled={!data}
+            onClick={handleCopyCode}
+            icon={copied ? <Check /> : <Copy />}
+            iconPosition="start"
+          >
+            {copied ? 'Đã sao chép mã' : 'Sao chép mã'}
+          </AppButton>
         </AppDialogFooter>
       </AppDialogContent>
     </AppDialog>

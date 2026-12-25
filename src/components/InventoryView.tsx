@@ -1,7 +1,6 @@
 import {
   Check,
   Copy,
-  Download,
   Edit3,
   Eye,
   Layers,
@@ -18,7 +17,6 @@ import {
 import { useMemo, useState } from 'react'
 import { LiveTotpRow } from '@/components/LiveTotpRow'
 import {
-  AppActionMenuTrigger,
   AppButton,
   AppButtonGroup,
   AppButtonGroupItem,
@@ -28,8 +26,6 @@ import {
   AppInput,
   AppMenu,
   AppMenuContent,
-  AppMenuGroup,
-  AppMenuGroupLabel,
   AppMenuItem,
   AppMenuItemIcon,
   AppMenuSeparator,
@@ -43,7 +39,6 @@ import {
 } from '@/components/ui'
 import type { AppSettings, InventoryItem, ProductCategory } from '@/types/seller'
 import { getItemFieldEntries, getItemTwoFactorSecret } from '@/utils/accountFormats'
-import { exportInventoryCSV } from '@/utils/export'
 import {
   ITEM_STATUS_META,
   formatDateVN,
@@ -89,7 +84,6 @@ export function InventoryView({
   onConfirmPayment,
   onCancelUnpaid,
   onShowDelivery,
-  onOpenGet2FA,
 }: {
   categories: ProductCategory[]
   items: InventoryItem[]
@@ -106,7 +100,6 @@ export function InventoryView({
   onConfirmPayment: (itemId: string, assignmentId: string) => Promise<unknown>
   onCancelUnpaid: (itemId: string, assignmentId: string) => Promise<void>
   onShowDelivery: (message: string, title: string, subtitle?: string) => void
-  onOpenGet2FA: (secret?: string, label?: string) => void
 }) {
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState<string>('all')
@@ -236,37 +229,18 @@ export function InventoryView({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <AppMenu>
-            <AppActionMenuTrigger label="Thao tác" />
-            <AppMenuContent align="end">
-              <AppMenuGroup>
-                <AppMenuGroupLabel>Kho & Dữ liệu</AppMenuGroupLabel>
-                <AppMenuItem
-                  onSelect={() => onOpenBulk(categoryFilter !== 'all' ? categoryFilter : undefined)}
-                >
-                  <AppMenuItemIcon>
-                    <Layers />
-                  </AppMenuItemIcon>
-                  <span>Nhập lô hàng loạt</span>
-                </AppMenuItem>
-                <AppMenuItem
-                  onSelect={() => {
-                    exportInventoryCSV(filteredItems, categories)
-                    toast.success('Đã xuất file CSV kho hàng.')
-                  }}
-                >
-                  <AppMenuItemIcon>
-                    <Download />
-                  </AppMenuItemIcon>
-                  <span>Xuất bảng tính (CSV)</span>
-                </AppMenuItem>
-              </AppMenuGroup>
-            </AppMenuContent>
-          </AppMenu>
+        <div className="flex flex-nowrap items-center gap-2">
+          <AppButton
+            size="sm"
+            onClick={() => onOpenBulk(categoryFilter !== 'all' ? categoryFilter : undefined)}
+            icon={<Layers />}
+            iconPosition="start"
+          >
+            Nhập lô
+          </AppButton>
 
           <AppButton
-            size="md"
+            size="sm"
             variant="primary"
             onClick={() => onOpenAdd(categoryFilter !== 'all' ? categoryFilter : undefined)}
             icon={<Plus />}
@@ -315,53 +289,32 @@ export function InventoryView({
           <span className="text-sm font-medium">
             Đã chọn <span className="font-semibold text-[#007aff]">{selectedArray.length}</span> mục
           </span>
-          <div className="flex items-center gap-2">
-            <AppMenu>
-              <AppActionMenuTrigger label="Thao tác" />
-              <AppMenuContent align="end">
-                <AppMenuGroup>
-                  <AppMenuGroupLabel>Thao tác hàng loạt</AppMenuGroupLabel>
-                  <AppMenuItem
-                    onSelect={() => {
-                      exportInventoryCSV(selectedArray, categories)
-                      toast.success(`Đã xuất CSV ${selectedArray.length} mục đã chọn.`)
-                    }}
-                  >
-                    <AppMenuItemIcon>
-                      <Download />
-                    </AppMenuItemIcon>
-                    <span>Xuất bảng tính ({selectedArray.length} mục)</span>
-                  </AppMenuItem>
-                  <AppMenuItem
-                    onSelect={async () => {
-                      const count = selectedArray.length
-                      await onBulkMarkFaulty(
-                        selectedArray.map((i) => i.id),
-                        'Đánh dấu lỗi hàng loạt',
-                      )
-                      setSelectedIds(new Set())
-                      toast.success(`Đã đánh dấu lỗi ${count} mục.`)
-                    }}
-                  >
-                    <AppMenuItemIcon>
-                      <ShieldAlert />
-                    </AppMenuItemIcon>
-                    <span>Đánh dấu Báo lỗi ({selectedArray.length})</span>
-                  </AppMenuItem>
-                </AppMenuGroup>
-                <AppMenuSeparator />
-                <AppMenuItem
-                  destructive
-                  onSelect={() => setDeleteTarget({ type: 'bulk', items: selectedArray })}
-                >
-                  <AppMenuItemIcon>
-                    <Trash2 />
-                  </AppMenuItemIcon>
-                  <span>Xóa {selectedArray.length} mục</span>
-                </AppMenuItem>
-              </AppMenuContent>
-            </AppMenu>
-
+          <div className="flex flex-wrap items-center gap-2">
+            <AppButton
+              size="md"
+              onClick={async () => {
+                const count = selectedArray.length
+                await onBulkMarkFaulty(
+                  selectedArray.map((i) => i.id),
+                  'Đánh dấu lỗi hàng loạt',
+                )
+                setSelectedIds(new Set())
+                toast.success(`Đã đánh dấu lỗi ${count} mục.`)
+              }}
+              icon={<ShieldAlert />}
+              iconPosition="start"
+            >
+              Báo lỗi ({selectedArray.length})
+            </AppButton>
+            <AppButton
+              size="md"
+              onClick={() => setDeleteTarget({ type: 'bulk', items: selectedArray })}
+              icon={<Trash2 />}
+              iconPosition="start"
+              className="text-rose-600 dark:text-rose-400"
+            >
+              Xóa ({selectedArray.length})
+            </AppButton>
             <button
               type="button"
               onClick={() => setSelectedIds(new Set())}
@@ -373,7 +326,7 @@ export function InventoryView({
         </div>
       )}
 
-      {/* Flat macOS Finder Table */}
+      {/* Mobile Stacked Cards + Desktop Flat Table */}
       {filteredItems.length === 0 ? (
         <div className="border-y border-black/[0.07] py-14 text-center dark:border-white/[0.08]">
           <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">
@@ -384,23 +337,367 @@ export function InventoryView({
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto border-y border-black/[0.07] dark:border-white/[0.08]">
+        <>
+          {/* Mobile Cards (< md) */}
+          <div className="flex flex-col gap-2.5 md:hidden">
+            <div className="flex items-center justify-between px-1 py-0.5">
+              <AppCheckbox
+                checked={allFilteredSelected}
+                onChange={toggleSelectAll}
+                label={`Chọn tất cả (${filteredItems.length})`}
+              />
+            </div>
+
+            {filteredItems.map((item) => {
+              const cat = catMap.get(item.categoryId)
+              const statusMeta = ITEM_STATUS_META[item.status]
+              const activeAssignments = getActiveAssignments(item)
+              const unpaidAssignments = activeAssignments.filter(isAssignmentUnpaid)
+              const hasUnpaid = unpaidAssignments.length > 0
+              const remaining = getRemainingSlots(item)
+              const primaryLabel = getItemPrimaryLabel(item, cat)
+              const fieldEntries = getItemFieldEntries(item, cat)
+              const twoFactorSecret = getItemTwoFactorSecret(item, cat)
+              const originState = getExpiryState(item.originExpiry, settings.expiryWarningDays)
+              const isSelected = selectedIds.has(item.id)
+
+              return (
+                <div
+                  key={item.id}
+                  className={`flex flex-col gap-2.5 rounded-2xl border p-3.5 transition-colors ${
+                    isSelected
+                      ? 'border-[#007aff]/40 bg-[#e8f1ff]/65 dark:border-[#007aff]/50 dark:bg-[#0e1b2e]/80'
+                      : 'border-black/[0.08] bg-white dark:border-white/[0.1] dark:bg-[#141417]'
+                  }`}
+                >
+                  {/* Top row: Checkbox + Primary ID + Copy + Xem + 2FA */}
+                  <div className="flex items-center gap-2">
+                    <AppCheckbox
+                      checked={isSelected}
+                      onChange={(checked) => toggleRow(item.id, checked)}
+                    />
+                    <span className={`min-w-0 flex-1 truncate font-mono text-[13px] font-semibold text-neutral-900 dark:text-white ${blurClass}`}>
+                      {item.kind === 'key' && item.keyCode ? maskSecret(primaryLabel, 6) : primaryLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyText(`${item.id}-m-id`, primaryLabel, 'thông tin chính')}
+                      title="Sao chép nhanh"
+                      className="shrink-0 cursor-pointer rounded p-1 text-neutral-400 transition hover:text-neutral-900 dark:hover:text-white"
+                    >
+                      {copiedKey === `${item.id}-m-id` ? (
+                        <Check className="size-3.5 text-emerald-500" />
+                      ) : (
+                        <Copy className="size-3.5" />
+                      )}
+                    </button>
+
+                    <AppPopover>
+                      <AppPopoverTrigger className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.03] px-2.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] dark:border-white/[0.12] dark:bg-white/[0.06] dark:text-neutral-200 dark:hover:bg-zinc-800">
+                        <Eye className="size-3.5" />
+                        <span>Xem</span>
+                      </AppPopoverTrigger>
+                      <AppPopoverContent
+                        side="bottom"
+                        align="end"
+                        sideOffset={6}
+                        className="w-[min(25rem,calc(100vw-2rem))] space-y-2.5"
+                      >
+                        <AppPopoverTitle>
+                          {cat?.name ? `Chi tiết · ${cat.name}` : item.kind === 'key' ? 'Chi tiết Key / Voucher' : 'Thông tin tài khoản'}
+                        </AppPopoverTitle>
+                        <div className="space-y-2 text-xs">
+                          {fieldEntries.length === 0 ? (
+                            <p className="py-1 opacity-60">Chưa có thông tin chi tiết.</p>
+                          ) : (
+                            fieldEntries.map(({ field, value }) => {
+                              const isSecret = field.type === 'secret' || field.type === '2fa'
+                              const isLong = field.type === 'multiline' || field.type === 'url'
+                              return (
+                                <div key={field.key} className="space-y-1.5">
+                                  <div className="flex items-start justify-between gap-3 rounded-xl bg-black/[0.04] px-3 py-2 dark:bg-white/[0.06]">
+                                    <span className="shrink-0 opacity-65">{field.label}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => copyText(`${item.id}-m-${field.key}`, value, field.label)}
+                                      className={`min-w-0 cursor-pointer text-right font-mono font-medium hover:text-[#007aff] ${
+                                        isLong ? 'break-all' : 'truncate'
+                                      } ${isSecret ? blurClass : ''}`}
+                                    >
+                                      {value}
+                                    </button>
+                                  </div>
+                                  {field.type === '2fa' && (
+                                    <LiveTotpRow secret={value} blurClass={blurClass} />
+                                  )}
+                                </div>
+                              )
+                            })
+                          )}
+                          <div className="space-y-1 border-t border-black/[0.06] pt-2 text-[11px] opacity-75 dark:border-white/[0.08]">
+                            <div>
+                              Nhập: {formatDateVN(getItemImportDate(item))}
+                              {activeAssignments.length > 0
+                                ? ` · Xuất: ${formatDateVN(getAssignmentSaleDate(activeAssignments[activeAssignments.length - 1]))}`
+                                : ''}
+                              {item.totalSlots > 1 ? ` · Slot: ${remaining}/${item.totalSlots} trống` : ''}
+                            </div>
+                            {item.note && (
+                              <p className="break-words [overflow-wrap:anywhere]">Ghi chú: {item.note}</p>
+                            )}
+                          </div>
+                        </div>
+                      </AppPopoverContent>
+                    </AppPopover>
+
+                    {twoFactorSecret && (
+                      <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-[#007aff]/10 px-2 text-[10px] font-semibold text-[#007aff]">
+                        2FA
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Category / Source / Fault line */}
+                  <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-neutral-500 break-words [overflow-wrap:anywhere] dark:text-neutral-400">
+                    <span>{cat?.name ?? (item.kind === 'key' ? 'Key' : 'Tài khoản')}</span>
+                    {item.planLabel && <span>· {item.planLabel}</span>}
+                    {item.totalSlots > 1 && (
+                      <span className="font-medium text-sky-600 dark:text-sky-400">
+                        · {remaining}/{item.totalSlots} slot trống
+                      </span>
+                    )}
+                    {item.source && <span>· {item.source}</span>}
+                    {item.faultReason && (
+                      <span className="font-medium text-rose-500">· Lỗi: {item.faultReason}</span>
+                    )}
+                  </div>
+
+                  {/* Status + Customer + Expiry + Cost */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(item.status === 'faulty' || activeAssignments.length === 0) && (
+                        <span
+                          className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                      )}
+                      {activeAssignments.length > 0 && (
+                        <AppPopover>
+                          <AppPopoverTrigger className="inline-flex h-7 max-w-[150px] cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.08] bg-black/[0.025] px-2.5 text-xs font-medium text-neutral-800 transition-colors hover:bg-neutral-100 outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] dark:border-white/[0.12] dark:bg-white/[0.05] dark:text-neutral-200 dark:hover:bg-zinc-800">
+                            {activeAssignments.length > 1 ? (
+                              <>
+                                <Users className="size-3.5 shrink-0" />
+                                <span className="truncate">{activeAssignments.length} khách</span>
+                              </>
+                            ) : (
+                              <span className="truncate">{activeAssignments[0].customerName}</span>
+                            )}
+                          </AppPopoverTrigger>
+                          <AppPopoverContent
+                            side="bottom"
+                            align="start"
+                            sideOffset={6}
+                            className="w-[min(25rem,calc(100vw-2rem))] space-y-2.5"
+                          >
+                            <AppPopoverTitle>
+                              Khách đang sử dụng ({activeAssignments.length})
+                            </AppPopoverTitle>
+                            <div className="divide-y divide-black/8 text-xs dark:divide-white/10">
+                              {activeAssignments.map((asg, idx) => (
+                                <div key={asg.id} className="flex items-center justify-between gap-2 py-2">
+                                  <div className="min-w-0">
+                                    <div className="truncate font-semibold">
+                                      {item.totalSlots > 1 ? `#${idx + 1} ` : ''}
+                                      {asg.customerName}
+                                    </div>
+                                    <div className="truncate opacity-65">
+                                      {asg.customerContact
+                                        ? `${asg.customerContact} · Xuất ${formatDateVN(getAssignmentSaleDate(asg))}`
+                                        : `Xuất: ${formatDateVN(getAssignmentSaleDate(asg))}`}
+                                    </div>
+                                  </div>
+                                  <div className="shrink-0 text-right opacity-80">
+                                    <div>{asg.customerExpiry ? formatDateVN(asg.customerExpiry) : 'Không hạn'}</div>
+                                    <div className="text-[11px] opacity-70">{formatExpiryLabel(asg.customerExpiry)}</div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </AppPopoverContent>
+                        </AppPopover>
+                      )}
+                      {hasUnpaid && (
+                        <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                          Chờ thanh toán
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 text-right">
+                      {item.originExpiry && (
+                        <span
+                          className={`text-[11px] ${
+                            originState === 'expired'
+                              ? 'font-semibold text-rose-500'
+                              : originState === 'soon'
+                                ? 'font-semibold text-amber-600 dark:text-amber-400'
+                                : 'text-neutral-500 dark:text-neutral-400'
+                          }`}
+                        >
+                          {formatExpiryLabel(item.originExpiry)}
+                        </span>
+                      )}
+                      <span className={`font-mono font-semibold text-neutral-900 dark:text-white ${blurClass}`}>
+                        {formatVND(item.costPrice)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Card Action Bar */}
+                  <div className="flex items-center justify-end border-t border-black/[0.06] pt-2.5 dark:border-white/[0.08]">
+                    <AppMenu>
+                      <AppButtonGroup aria-label="Thao tác sản phẩm">
+                        {item.status === 'faulty' ? (
+                          activeAssignments.length > 0 ? (
+                            <AppButtonGroupItem
+                              onClick={() => onWarrantyItem(item)}
+                              className="gap-1.5 px-3 text-rose-600 dark:text-rose-400"
+                            >
+                              <ShieldAlert />
+                              <span>Bảo hành</span>
+                            </AppButtonGroupItem>
+                          ) : (
+                            <AppButtonGroupItem
+                              onClick={async () => {
+                                await onRestoreFaulty(item.id)
+                                toast.success('Đã khôi phục sản phẩm về kho.')
+                              }}
+                              className="gap-1.5 px-3"
+                            >
+                              <RotateCcw />
+                              <span>Khôi phục</span>
+                            </AppButtonGroupItem>
+                          )
+                        ) : remaining > 0 ? (
+                          <AppButtonGroupItem
+                            onClick={() => onSellItem(item)}
+                            className="gap-1.5 px-3 text-[#007aff]"
+                          >
+                            <Receipt />
+                            <span>Bán</span>
+                          </AppButtonGroupItem>
+                        ) : (
+                          <AppButtonGroupItem
+                            onClick={() => handleOpenDelivery(item)}
+                            className="gap-1.5 px-3"
+                          >
+                            <Send />
+                            <span>Copy tin giao</span>
+                          </AppButtonGroupItem>
+                        )}
+                        <AppButtonGroupSeparator />
+                        <AppMenuTrigger
+                          render={
+                            <AppButtonGroupItem aria-label="Thêm thao tác">
+                              <MoreHorizontal />
+                            </AppButtonGroupItem>
+                          }
+                        />
+                      </AppButtonGroup>
+
+                      <AppMenuContent align="end">
+                        {unpaidAssignments.length > 0 && (
+                          <>
+                            <AppMenuItem
+                              onSelect={async () => {
+                                const target = unpaidAssignments[0]
+                                await onConfirmPayment(item.id, target.id)
+                                toast.success(`Đã xác nhận thanh toán · +${formatVND(target.soldPrice)}`)
+                              }}
+                            >
+                              <AppMenuItemIcon>
+                                <Check />
+                              </AppMenuItemIcon>
+                              <span>Xác nhận đã thu ({formatVND(unpaidAssignments[0].soldPrice)})</span>
+                            </AppMenuItem>
+                            <AppMenuItem
+                              onSelect={async () => {
+                                const target = unpaidAssignments[0]
+                                await onCancelUnpaid(item.id, target.id)
+                                toast.success(
+                                  item.status === 'faulty'
+                                    ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+                                    : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
+                                )
+                              }}
+                            >
+                              <AppMenuItemIcon>
+                                <RotateCcw />
+                              </AppMenuItemIcon>
+                              <span>Thu hồi tài khoản về kho</span>
+                            </AppMenuItem>
+                            <AppMenuSeparator />
+                          </>
+                        )}
+                        {remaining > 0 && activeAssignments.length > 0 && (
+                          <AppMenuItem onSelect={() => handleOpenDelivery(item)}>
+                            <AppMenuItemIcon>
+                              <Send />
+                            </AppMenuItemIcon>
+                            <span>Copy tin nhắn giao khách</span>
+                          </AppMenuItem>
+                        )}
+                        <AppMenuItem onSelect={() => onEditItem(item)}>
+                          <AppMenuItemIcon>
+                            <Edit3 />
+                          </AppMenuItemIcon>
+                          <span>Chỉnh sửa</span>
+                        </AppMenuItem>
+                        {item.status !== 'faulty' && (
+                          <AppMenuItem onSelect={() => onWarrantyItem(item)}>
+                            <AppMenuItemIcon>
+                              <ShieldAlert />
+                            </AppMenuItemIcon>
+                            <span>Đổi bảo hành / Báo lỗi</span>
+                          </AppMenuItem>
+                        )}
+                        <AppMenuSeparator />
+                        <AppMenuItem
+                          destructive
+                          onSelect={() => setDeleteTarget({ type: 'single', item })}
+                        >
+                          <AppMenuItemIcon>
+                            <Trash2 />
+                          </AppMenuItemIcon>
+                          <span>Xóa khỏi kho</span>
+                        </AppMenuItem>
+                      </AppMenuContent>
+                    </AppMenu>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Desktop Table (>= md) */}
+          <div className="hidden overflow-x-auto border-y border-black/[0.07] md:block dark:border-white/[0.08]">
           <table className="w-full min-w-[640px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-black/[0.06] text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
-                <th className="w-8 py-3 pl-1 pr-1.5">
+                <th className="w-8 py-2.5 pl-1 pr-1.5">
                   <AppCheckbox
                     checked={allFilteredSelected}
                     onChange={toggleSelectAll}
                   />
                 </th>
-                <th className="py-3 pr-2.5 xl:pr-4">Tài khoản / Key</th>
-                <th className="py-3 pr-2.5 xl:pr-4">
+                <th className="py-2.5 pr-2.5 xl:pr-4">Tài khoản / Key</th>
+                <th className="py-2.5 pr-2.5 xl:pr-4">
                   Trạng thái<span className="hidden xl:inline"> & Khách</span>
                 </th>
-                <th className="py-3 pr-2.5 xl:pr-4">Hạn dùng trong kho</th>
-                <th className="py-3 pr-2.5 text-right xl:pr-4">Giá nhập</th>
-                <th className="py-3 text-right">Thao tác</th>
+                <th className="py-2.5 pr-2.5 xl:pr-4">Hạn dùng trong kho</th>
+                <th className="py-2.5 pr-2.5 text-right xl:pr-4">Giá nhập</th>
+                <th className="py-2.5 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
@@ -423,7 +720,7 @@ export function InventoryView({
                     className={`transition-colors ${
                       isSelected
                         ? 'bg-[#e8f1ff] dark:bg-[#0e1b2e]'
-                        : 'hover:bg-[#eceef2] dark:hover:bg-[#141418]'
+                        : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
                     }`}
                   >
                     <td className="py-3 pl-1 pr-1.5 align-middle">
@@ -496,7 +793,6 @@ export function InventoryView({
                                         <LiveTotpRow
                                           secret={value}
                                           blurClass={blurClass}
-                                          onOpenFull={() => onOpenGet2FA(value, primaryLabel)}
                                         />
                                       )}
                                     </div>
@@ -577,65 +873,25 @@ export function InventoryView({
                                   Khách đang sử dụng ({activeAssignments.length})
                                 </AppPopoverTitle>
                                 <div className="divide-y divide-black/8 text-xs dark:divide-white/10">
-                                  {activeAssignments.map((asg, idx) => {
-                                    const unpaid = isAssignmentUnpaid(asg)
-                                    return (
-                                      <div key={asg.id} className="space-y-2 py-2">
-                                        <div className="flex items-center justify-between gap-2">
-                                          <div className="min-w-0">
-                                            <div className="flex items-center gap-1.5">
-                                              <span className="truncate font-semibold">
-                                                {item.totalSlots > 1 ? `#${idx + 1} ` : ''}
-                                                {asg.customerName}
-                                              </span>
-                                              {unpaid && (
-                                                  <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                                                    Chờ thanh toán
-                                                  </span>
-                                              )}
-                                            </div>
-                                            <div className="truncate opacity-65">
-                                              {asg.customerContact
-                                                ? `${asg.customerContact} · Xuất ${formatDateVN(getAssignmentSaleDate(asg))}`
-                                                : `Xuất: ${formatDateVN(getAssignmentSaleDate(asg))}`}
-                                            </div>
-                                          </div>
-                                          <div className="shrink-0 text-right opacity-80">
-                                            <div>{asg.customerExpiry ? formatDateVN(asg.customerExpiry) : 'Không hạn'}</div>
-                                            <div className="text-[11px] opacity-70">{formatExpiryLabel(asg.customerExpiry)}</div>
-                                          </div>
+                                  {activeAssignments.map((asg, idx) => (
+                                    <div key={asg.id} className="flex items-center justify-between gap-2 py-2">
+                                      <div className="min-w-0">
+                                        <div className="truncate font-semibold">
+                                          {item.totalSlots > 1 ? `#${idx + 1} ` : ''}
+                                          {asg.customerName}
                                         </div>
-                                        {unpaid && (
-                                          <div className="flex items-center justify-end gap-1.5">
-                                            <button
-                                              type="button"
-                                              onClick={async () => {
-                                                await onCancelUnpaid(item.id, asg.id)
-                                                toast.success(
-                                                  item.status === 'faulty'
-                                                    ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
-                                                    : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
-                                                )
-                                              }}
-                                              className="cursor-pointer rounded-full border border-black/10 px-2.5 py-1 text-[11px] font-medium text-neutral-600 transition hover:bg-black/[0.05] dark:border-white/15 dark:text-neutral-300 dark:hover:bg-white/[0.08]"
-                                            >
-                                              Thu hồi về kho
-                                            </button>
-                                            <button
-                                              type="button"
-                                              onClick={async () => {
-                                                await onConfirmPayment(item.id, asg.id)
-                                                toast.success(`Đã thu ${formatVND(asg.soldPrice)} vào Doanh thu hôm nay.`)
-                                              }}
-                                              className="cursor-pointer rounded-full bg-[#007aff] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#0071eb]"
-                                            >
-                                              Đã thu ({formatVND(asg.soldPrice)})
-                                            </button>
-                                          </div>
-                                        )}
+                                        <div className="truncate opacity-65">
+                                          {asg.customerContact
+                                            ? `${asg.customerContact} · Xuất ${formatDateVN(getAssignmentSaleDate(asg))}`
+                                            : `Xuất: ${formatDateVN(getAssignmentSaleDate(asg))}`}
+                                        </div>
                                       </div>
-                                    )
-                                  })}
+                                      <div className="shrink-0 text-right opacity-80">
+                                        <div>{asg.customerExpiry ? formatDateVN(asg.customerExpiry) : 'Không hạn'}</div>
+                                        <div className="text-[11px] opacity-70">{formatExpiryLabel(asg.customerExpiry)}</div>
+                                      </div>
+                                    </div>
+                                  ))}
                                 </div>
                               </AppPopoverContent>
                             </AppPopover>
@@ -762,7 +1018,7 @@ export function InventoryView({
                                 <AppMenuSeparator />
                               </>
                             )}
-                            {remaining > 0 && (
+                            {remaining > 0 && activeAssignments.length > 0 && (
                               <AppMenuItem onSelect={() => handleOpenDelivery(item)}>
                                 <AppMenuItemIcon>
                                   <Send />
@@ -803,7 +1059,8 @@ export function InventoryView({
               })}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       <AppConfirmAlert

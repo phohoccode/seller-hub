@@ -7,7 +7,6 @@ import {
   AppDialogBody,
   AppDialogClose,
   AppDialogContent,
-  AppDialogDescription,
   AppDialogFooter,
   AppDialogHeader,
   AppDialogTitle,
@@ -138,9 +137,6 @@ export function UpgradeMailModal({
           <AppDialogTitle>
             Lên gói tài khoản ({targetMails.length} mail)
           </AppDialogTitle>
-          <AppDialogDescription>
-            Chuyển mail chưa sử dụng thành tài khoản bán trong Kho hàng và tự động đồng bộ giữa hai kho.
-          </AppDialogDescription>
         </AppDialogHeader>
 
         <form onSubmit={handleConfirm} className="flex min-h-0 flex-1 flex-col">
@@ -235,7 +231,6 @@ export function UpgradeMailModal({
                   checked={recordUpgradeExpense}
                   onChange={setRecordUpgradeExpense}
                   label={`Ghi nhận Chi phí nâng gói hôm nay (${formatVND(totalUpgradeExpense)})`}
-                  description="Chỉ hạch toán phần phí nâng thêm, không tính trùng tiền mua mail gốc."
                 />
               </div>
             )}

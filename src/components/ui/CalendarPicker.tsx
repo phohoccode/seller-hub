@@ -19,12 +19,14 @@ export function AppDatePicker({
   onChange,
   label = 'Chọn ngày',
   surface = 'dialog',
+  size = 'md',
   className = '',
 }: {
   value: string
   onChange: (value: string) => void
   label?: string
   surface?: 'page' | 'dialog'
+  size?: 'sm' | 'md'
   className?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -42,6 +44,11 @@ export function AppDatePicker({
       ? 'bg-white hover:bg-neutral-50 dark:bg-zinc-900 dark:hover:bg-zinc-800'
       : 'bg-zinc-100 hover:bg-zinc-200/70 dark:bg-zinc-800 dark:hover:bg-zinc-700/80'
 
+  const sizeClass =
+    size === 'sm'
+      ? 'h-8 px-3 text-xs gap-1.5 [&_svg]:size-3.5'
+      : 'h-10 px-4 text-sm gap-2.5 [&_svg]:size-4'
+
   return (
     <AppPopover
       open={open}
@@ -54,9 +61,9 @@ export function AppDatePicker({
     >
       <AppPopoverTrigger
         aria-label={label}
-        className={`inline-flex h-10 shrink-0 cursor-pointer items-center justify-between gap-2.5 rounded-full border border-black/[0.1] px-4 text-sm font-medium whitespace-nowrap text-neutral-900 outline-none select-none transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] dark:border-white/[0.12] dark:text-white ${triggerBg} ${className}`}
+        className={`inline-flex shrink-0 cursor-pointer items-center justify-between rounded-full border border-black/[0.1] font-medium whitespace-nowrap text-neutral-900 outline-none select-none transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] dark:border-white/[0.12] dark:text-white ${sizeClass} ${triggerBg} ${className}`}
       >
-        <CalendarIcon aria-hidden className="size-4 shrink-0 text-[#007aff]" />
+        <CalendarIcon aria-hidden className="shrink-0 text-[#007aff]" />
         <span className="tabular-nums">{displayText}</span>
       </AppPopoverTrigger>
 

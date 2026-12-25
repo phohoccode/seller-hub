@@ -1,29 +1,16 @@
 import {
-  ArrowRight,
-  BarChart3,
   Check,
   CircleDollarSign,
   Clock,
-  Layers,
   Package,
-  Plus,
   Receipt,
   RotateCcw,
-  TrendingDown,
   TrendingUp,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AppActionMenuTrigger,
   AppButton,
   AppCard,
-  AppMenu,
-  AppMenuContent,
-  AppMenuGroup,
-  AppMenuGroupLabel,
-  AppMenuItem,
-  AppMenuItemIcon,
-  AppMenuSeparator,
   AppTabs,
   RollingCounter,
   toast,
@@ -104,11 +91,6 @@ function computeSalesMetricsForDate(transactions: CashTransaction[], date: strin
   }
 }
 
-function formatShortDayLabel(dateStr: string): string {
-  const [, m, d] = dateStr.split('-')
-  return `${d}/${m}`
-}
-
 export function DashboardView({
   categories,
   items,
@@ -118,9 +100,6 @@ export function DashboardView({
   settings,
   onNavigate,
   onQuickSellItem,
-  onOpenAddItem,
-  onOpenBulkImport,
-  onOpenManualTx,
   onConfirmPayment,
   onCancelUnpaid,
   onConfirmDirectMailPayment,
@@ -136,9 +115,6 @@ export function DashboardView({
   settings: AppSettings
   onNavigate: (tab: ActiveTab) => void
   onQuickSellItem: (item?: InventoryItem) => void
-  onOpenAddItem: (categoryId?: string) => void
-  onOpenBulkImport: (categoryId?: string) => void
-  onOpenManualTx: (type: 'income' | 'expense', date: string) => void
   onConfirmPayment: (itemId: string, assignmentId: string) => Promise<unknown>
   onCancelUnpaid: (itemId: string, assignmentId: string) => Promise<void>
   onConfirmDirectMailPayment: (mailId: string) => Promise<unknown>
@@ -171,31 +147,6 @@ export function DashboardView({
         100,
     )
   }, [todayStats.businessRevenue, yesterdayStats.businessRevenue])
-
-  const weeklyTrend = useMemo(() => {
-    const days: DaySalesMetrics[] = []
-    for (let offset = -6; offset <= 0; offset++) {
-      days.push(computeSalesMetricsForDate(transactions, addDaysToDate(today, offset)))
-    }
-    let totalRevenue = 0
-    let totalProfit = 0
-    let totalOrders = 0
-    let maxVal = 1
-    for (const d of days) {
-      totalRevenue += d.businessRevenue
-      totalProfit += d.grossProfit
-      totalOrders += d.saleCount + d.serviceCount
-      maxVal = Math.max(maxVal, d.businessRevenue, Math.max(0, d.grossProfit))
-    }
-    return { days, totalRevenue, totalProfit, totalOrders, maxVal }
-  }, [transactions, today])
-
-  const [inspectedDay, setInspectedDay] = useState<string | null>(null)
-
-  const inspectedDayData = useMemo(
-    () => (inspectedDay ? weeklyTrend.days.find((d) => d.date === inspectedDay) ?? null : null),
-    [weeklyTrend.days, inspectedDay],
-  )
 
   const topProducts7d = useMemo(() => {
     const buckets = new Map<
@@ -447,7 +398,6 @@ export function DashboardView({
   }, [items, settings.expiryWarningDays])
 
   const userPickedTabRef = useRef(false)
-  const attentionRef = useRef<HTMLDivElement>(null)
   const [attentionTab, setAttentionTab] = useState<AttentionTab>(() =>
     unpaidSummary.list.length > 0 ? 'unpaid' : 'expiry',
   )
@@ -462,220 +412,151 @@ export function DashboardView({
     setAttentionTab(next)
   }
 
-  const jumpToAttention = (tab: AttentionTab) => {
-    handleAttentionTabChange(tab)
-    attentionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }
-
   return (
     <div className="flex flex-col gap-6">
       {/* Header — Always live operational view, distinct from Finance ledger */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-[28px] dark:text-white">
-            Tổng quan
-          </h1>
-          <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
-            Hôm nay, {formatDateVN(today)}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <AppMenu>
-            <AppActionMenuTrigger label="Thao tác" />
-            <AppMenuContent align="end">
-              <AppMenuGroup>
-                <AppMenuGroupLabel>Kho hàng</AppMenuGroupLabel>
-                <AppMenuItem onSelect={() => onOpenBulkImport()}>
-                  <AppMenuItemIcon>
-                    <Layers />
-                  </AppMenuItemIcon>
-                  <span>Nhập lô hàng loạt</span>
-                </AppMenuItem>
-                <AppMenuItem onSelect={() => onOpenAddItem()}>
-                  <AppMenuItemIcon>
-                    <Plus />
-                  </AppMenuItemIcon>
-                  <span>Thêm Tài khoản / Key mới</span>
-                </AppMenuItem>
-              </AppMenuGroup>
-              <AppMenuSeparator />
-              <AppMenuGroup>
-                <AppMenuGroupLabel>Ghi nhanh Thu & Chi</AppMenuGroupLabel>
-                <AppMenuItem onSelect={() => onOpenManualTx('income', today)}>
-                  <AppMenuItemIcon>
-                    <TrendingUp />
-                  </AppMenuItemIcon>
-                  <span>Ghi Khoản Thu (+)</span>
-                </AppMenuItem>
-                <AppMenuItem onSelect={() => onOpenManualTx('expense', today)}>
-                  <AppMenuItemIcon>
-                    <TrendingDown />
-                  </AppMenuItemIcon>
-                  <span>Ghi Khoản Chi (−)</span>
-                </AppMenuItem>
-              </AppMenuGroup>
-            </AppMenuContent>
-          </AppMenu>
-        </div>
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 sm:text-[28px] dark:text-white">
+          Tổng quan
+        </h1>
+        <p className="mt-1 text-sm text-neutral-500 dark:text-neutral-400">
+          Hôm nay, {formatDateVN(today)}
+        </p>
       </div>
 
-      {/* 4 Operational KPI Cards */}
-      <section
-        aria-label="Chỉ số vận hành hôm nay"
-        className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4"
-      >
-        {/* 1. Doanh thu hôm nay */}
-        <AppCard className="flex flex-col justify-between gap-2 p-3.5 sm:gap-2.5 sm:p-5">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-medium text-neutral-500 sm:text-xs dark:text-neutral-400">
-              Doanh thu hôm nay
-            </span>
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 sm:size-7 dark:text-emerald-400">
-              <TrendingUp className="size-3 sm:size-3.5" />
-            </span>
-          </div>
-          <div
-            className={`whitespace-nowrap text-lg font-semibold tracking-tight text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}
-          >
-            <span className="text-emerald-600 dark:text-emerald-400">+</span>
-            <RollingCounter value={todayStats.businessRevenue} locales="vi-VN" /> ₫
-          </div>
-          <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-snug text-neutral-500 sm:text-xs dark:text-neutral-400">
-            <span>{todayStats.saleCount} đơn</span>
-            {todayStats.serviceCount > 0 && <span>· {todayStats.serviceCount} dịch vụ</span>}
-            {revenueDeltaPct !== null && (
-              <span
-                className={
-                  revenueDeltaPct >= 0
-                    ? 'font-medium text-emerald-600 dark:text-emerald-400'
-                    : 'font-medium text-rose-500'
-                }
-              >
-                · {revenueDeltaPct >= 0 ? `+${revenueDeltaPct}%` : `${revenueDeltaPct}%`} vs hôm qua
+      {/* Unified 4 Operational KPI Strip — matches FinanceView summary strip */}
+      <AppCard aria-label="Chỉ số vận hành hôm nay">
+        <div className="grid grid-cols-2 xl:grid-cols-4">
+          {/* 1. Doanh thu hôm nay */}
+          <div className="flex flex-col justify-between gap-1.5 p-3.5 sm:gap-2 sm:p-5">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] font-medium text-neutral-500 sm:text-xs dark:text-neutral-400">
+                Doanh thu hôm nay
               </span>
-            )}
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 sm:size-6 dark:text-emerald-400">
+                <TrendingUp className="size-3 sm:size-3.5" />
+              </span>
+            </div>
+            <div
+              className={`whitespace-nowrap text-lg font-semibold tracking-tight text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}
+            >
+              <span className="text-emerald-600 dark:text-emerald-400">+</span>
+              <RollingCounter value={todayStats.businessRevenue} locales="vi-VN" /> ₫
+            </div>
+            <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-snug text-neutral-500 sm:text-xs dark:text-neutral-400">
+              <span>{todayStats.saleCount} đơn</span>
+              {todayStats.serviceCount > 0 && <span>· {todayStats.serviceCount} dịch vụ</span>}
+              {revenueDeltaPct !== null && (
+                <span
+                  className={
+                    revenueDeltaPct >= 0
+                      ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                      : 'font-medium text-rose-500'
+                  }
+                >
+                  · {revenueDeltaPct >= 0 ? `+${revenueDeltaPct}%` : `${revenueDeltaPct}%`} vs hôm qua
+                </span>
+              )}
+            </div>
           </div>
-        </AppCard>
 
-        {/* 2. Lãi bán hàng */}
-        <AppCard className="flex flex-col justify-between gap-2 p-3.5 sm:gap-2.5 sm:p-5">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-medium text-neutral-500 sm:text-xs dark:text-neutral-400">
-              Lãi bán hàng
-            </span>
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#007aff]/10 text-[#007aff] sm:size-7">
-              <CircleDollarSign className="size-3 sm:size-3.5" />
-            </span>
+          {/* 2. Lãi bán hàng */}
+          <div className="flex flex-col justify-between gap-1.5 border-l border-black/[0.06] p-3.5 sm:gap-2 sm:p-5 dark:border-white/[0.08]">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] font-medium text-neutral-500 sm:text-xs dark:text-neutral-400">
+                Lãi bán hàng
+              </span>
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-[#007aff]/10 text-[#007aff] sm:size-6">
+                <CircleDollarSign className="size-3 sm:size-3.5" />
+              </span>
+            </div>
+            <div
+              className={`whitespace-nowrap text-lg font-semibold tracking-tight text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}
+            >
+              {todayStats.grossProfit < 0 ? '−' : ''}
+              <RollingCounter value={Math.abs(todayStats.grossProfit)} locales="vi-VN" /> ₫
+            </div>
+            <div
+              className={`flex flex-wrap items-center gap-x-1.5 text-[11px] leading-snug text-neutral-500 sm:text-xs dark:text-neutral-400 ${blurClass}`}
+            >
+              <span className="whitespace-nowrap">Tỉ lệ lãi {todayStats.margin}%</span>
+              <span className="whitespace-nowrap">· Vốn {formatVND(todayStats.salesCogs)}</span>
+            </div>
           </div>
-          <div
-            className={`whitespace-nowrap text-lg font-semibold tracking-tight text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}
-          >
-            {todayStats.grossProfit < 0 ? '−' : ''}
-            <RollingCounter value={Math.abs(todayStats.grossProfit)} locales="vi-VN" /> ₫
-          </div>
-          <div
-            className={`flex flex-wrap items-center gap-x-1.5 text-[11px] leading-snug text-neutral-500 sm:text-xs dark:text-neutral-400 ${blurClass}`}
-          >
-            <span className="whitespace-nowrap">Tỉ lệ lãi {todayStats.margin}%</span>
-            <span className="whitespace-nowrap">· Vốn {formatVND(todayStats.salesCogs)}</span>
-          </div>
-        </AppCard>
 
-        {/* 3. Chờ thanh toán */}
-        <AppCard className="flex flex-col justify-between gap-2 p-3.5 sm:gap-2.5 sm:p-5">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-medium text-neutral-500 sm:text-xs dark:text-neutral-400">
-              Chờ thanh toán
-            </span>
-            <span
-              className={`flex size-6 shrink-0 items-center justify-center rounded-full sm:size-7 ${
+          {/* 3. Chờ thanh toán */}
+          <div className="flex flex-col justify-between gap-1.5 border-t border-black/[0.06] p-3.5 sm:gap-2 sm:p-5 xl:border-t-0 xl:border-l dark:border-white/[0.08]">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] font-medium text-neutral-500 sm:text-xs dark:text-neutral-400">
+                Chờ thanh toán
+              </span>
+              <span
+                className={`flex size-5 shrink-0 items-center justify-center rounded-full sm:size-6 ${
+                  unpaidSummary.list.length > 0
+                    ? 'bg-amber-500/12 text-amber-600 dark:text-amber-400'
+                    : 'bg-black/[0.05] text-neutral-500 dark:bg-white/[0.08] dark:text-neutral-400'
+                }`}
+              >
+                <Clock className="size-3 sm:size-3.5" />
+              </span>
+            </div>
+            <div
+              className={`whitespace-nowrap text-lg font-semibold tracking-tight sm:text-2xl ${
                 unpaidSummary.list.length > 0
-                  ? 'bg-amber-500/12 text-amber-600 dark:text-amber-400'
-                  : 'bg-black/[0.05] text-neutral-500 dark:bg-white/[0.08] dark:text-neutral-400'
-              }`}
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-neutral-900 dark:text-white'
+              } ${blurClass}`}
             >
-              <Clock className="size-3 sm:size-3.5" />
-            </span>
+              <RollingCounter value={unpaidSummary.totalAmount} locales="vi-VN" /> ₫
+            </div>
+            <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-snug text-neutral-500 sm:text-xs dark:text-neutral-400">
+              {unpaidSummary.list.length > 0 ? (
+                <span className="font-medium text-amber-600 dark:text-amber-400">
+                  {unpaidSummary.list.length} đơn chưa thu
+                </span>
+              ) : (
+                <span>Đã thu đủ công nợ</span>
+              )}
+            </div>
           </div>
-          <div
-            className={`whitespace-nowrap text-lg font-semibold tracking-tight sm:text-2xl ${
-              unpaidSummary.list.length > 0
-                ? 'text-amber-600 dark:text-amber-400'
-                : 'text-neutral-900 dark:text-white'
-            } ${blurClass}`}
-          >
-            <RollingCounter value={unpaidSummary.totalAmount} locales="vi-VN" /> ₫
-          </div>
-          <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-snug text-neutral-500 sm:text-xs dark:text-neutral-400">
-            {unpaidSummary.list.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => jumpToAttention('unpaid')}
-                className="cursor-pointer font-medium text-amber-600 hover:underline dark:text-amber-400"
-              >
-                {unpaidSummary.list.length} đơn chưa thu · Xử lý →
-              </button>
-            ) : (
-              <span>Đã thu đủ công nợ</span>
-            )}
-          </div>
-        </AppCard>
 
-        {/* 4. Tồn kho sẵn sàng */}
-        <AppCard className="flex flex-col justify-between gap-2 p-3.5 sm:gap-2.5 sm:p-5">
-          <div className="flex items-center justify-between gap-1.5">
-            <span className="text-[11px] font-medium text-neutral-500 sm:text-xs dark:text-neutral-400">
-              Tồn kho sẵn sàng
-            </span>
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-neutral-700 sm:size-7 dark:bg-white/[0.08] dark:text-neutral-200">
-              <Package className="size-3 sm:size-3.5" />
-            </span>
+          {/* 4. Tồn kho sẵn sàng */}
+          <div className="flex flex-col justify-between gap-1.5 border-t border-l border-black/[0.06] p-3.5 sm:gap-2 sm:p-5 xl:border-t-0 dark:border-white/[0.08]">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="text-[11px] font-medium text-neutral-500 sm:text-xs dark:text-neutral-400">
+                Tồn kho sẵn sàng
+              </span>
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-black/[0.05] text-neutral-700 sm:size-6 dark:bg-white/[0.08] dark:text-neutral-200">
+                <Package className="size-3 sm:size-3.5" />
+              </span>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-1.5 text-lg font-semibold tracking-tight text-neutral-900 sm:text-2xl dark:text-white">
+              <RollingCounter value={stockSummary.availableSlots} locales="vi-VN" />
+              <span className="text-[11px] font-medium text-neutral-500 sm:text-xs dark:text-neutral-400">
+                tài khoản / key
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-snug text-neutral-500 sm:text-xs dark:text-neutral-400">
+              <span>{stockSummary.soldSlots} đang dùng</span>
+              <span>· {unusedMailCount} mail chưa dùng</span>
+              {expiryAlerts.length > 0 && (
+                <span className="font-medium text-rose-500">· {expiryAlerts.length} hết hạn</span>
+              )}
+            </div>
           </div>
-          <div className="flex flex-wrap items-baseline gap-x-1.5 text-lg font-semibold tracking-tight text-neutral-900 sm:text-2xl dark:text-white">
-            <RollingCounter value={stockSummary.availableSlots} locales="vi-VN" />
-            <span className="text-[11px] font-medium text-neutral-500 sm:text-xs dark:text-neutral-400">
-              tài khoản / key
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] leading-snug text-neutral-500 sm:text-xs dark:text-neutral-400">
-            <span>{stockSummary.soldSlots} đang dùng</span>
-            <button
-              type="button"
-              onClick={() => onNavigate('mails')}
-              className="cursor-pointer font-medium text-[#007aff] hover:underline"
-            >
-              · {unusedMailCount} mail chưa dùng
-            </button>
-            {expiryAlerts.length > 0 && (
-              <button
-                type="button"
-                onClick={() => jumpToAttention('expiry')}
-                className="cursor-pointer font-medium text-rose-500 hover:underline"
-              >
-                · {expiryAlerts.length} hết hạn
-              </button>
-            )}
-          </div>
-        </AppCard>
-      </section>
+        </div>
+      </AppCard>
 
-      {/* Middle 2-Column Workspace: Left Quick Stock | Right Needs Attention */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left (5 cols): Quick Stock by Product */}
-        <AppCard className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-5">
+      {/* Main Workspace: unified 1-card divided grid (2 cols on lg, 3 equal cols on xl+) */}
+      <AppCard>
+        <div className="grid grid-cols-1 lg:grid-cols-12">
+          {/* Quick Stock by Product */}
+          <div className="flex flex-col justify-between p-4 sm:p-6 lg:col-span-5 xl:col-span-4">
           <div>
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white">
                 Tồn kho nhanh
               </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate('inventory')}
-                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#007aff] transition hover:opacity-75"
-              >
-                Mở kho <ArrowRight className="size-3.5" />
-              </button>
             </div>
 
             <div className="divide-y divide-black/[0.06] dark:divide-white/[0.08]">
@@ -734,11 +615,10 @@ export function DashboardView({
               })}
             </div>
           </div>
-        </AppCard>
+          </div>
 
-        {/* Right (7 cols): Needs Attention (Unpaid Checks + Expiring Soon) */}
-        <div ref={attentionRef} className="lg:col-span-7">
-          <AppCard className="flex h-full flex-col justify-between p-5 sm:p-6">
+          {/* Needs Attention (Unpaid Checks + Expiring Soon) */}
+          <div className="flex flex-col justify-between border-t border-black/[0.06] p-4 sm:p-6 lg:col-span-7 lg:border-t-0 lg:border-l xl:col-span-4 dark:border-white/[0.08]">
             <div>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
                 <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white">
@@ -917,232 +797,63 @@ export function DashboardView({
                 </div>
               )}
             </div>
+          </div>
 
-            <div className="mt-4 flex items-center justify-end border-t border-black/[0.06] pt-3.5 text-xs dark:border-white/[0.08]">
-              <button
-                type="button"
-                onClick={() => onNavigate('sales')}
-                className="inline-flex cursor-pointer items-center gap-1 font-medium text-[#007aff] transition hover:opacity-75"
-              >
-                Mở Đơn hàng <ArrowRight className="size-3.5" />
-              </button>
-            </div>
-          </AppCard>
-        </div>
-      </div>
-
-      {/* Bottom 2-Column Business Picture: 7-Day Trend | Top Products */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left (7 cols): 7-Day Sales & Profit Trend */}
-        <AppCard className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-7">
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+          {/* Top Products (7 Days) */}
+          <div className="flex flex-col justify-between border-t border-black/[0.06] p-4 sm:p-6 lg:col-span-12 xl:col-span-4 xl:border-t-0 xl:border-l dark:border-white/[0.08]">
+            <div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white">
-                  Xu hướng 7 ngày
+                  Top sản phẩm (7 ngày)
                 </h2>
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">
-                  {formatShortDayLabel(start7Days)} – {formatShortDayLabel(today)}
+                  {formatDateVN(start7Days)} – {formatDateVN(today)}
                 </span>
               </div>
 
-              <div className="flex items-center gap-3 text-[11px] font-medium text-neutral-500 dark:text-neutral-400">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-[#007aff]" />
-                  Doanh thu
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-emerald-500" />
-                  Lãi bán hàng
-                </span>
-              </div>
-            </div>
-
-            {/* 7-Day Totals Strip */}
-            <div className="mt-4 grid grid-cols-3 gap-3 rounded-2xl bg-black/[0.025] px-3.5 py-2.5 dark:bg-white/[0.03]">
-              <div>
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Doanh thu 7 ngày
+              {topProducts7d.list.length === 0 ? (
+                <div className="py-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
+                  Chưa phát sinh doanh thu bán hàng trong 7 ngày qua.
                 </div>
-                <div
-                  className={`mt-0.5 text-sm font-semibold text-neutral-900 sm:text-base dark:text-white ${blurClass}`}
-                >
-                  {formatVND(weeklyTrend.totalRevenue)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Lãi 7 ngày
-                </div>
-                <div
-                  className={`mt-0.5 text-sm font-semibold text-emerald-600 sm:text-base dark:text-emerald-400 ${blurClass}`}
-                >
-                  {formatVND(weeklyTrend.totalProfit)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
-                  Lượt bán 7 ngày
-                </div>
-                <div className="mt-0.5 text-sm font-semibold text-neutral-900 sm:text-base dark:text-white">
-                  {weeklyTrend.totalOrders} lượt bán
-                </div>
-              </div>
-            </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-1">
+                  {topProducts7d.list.map((row) => {
+                    const pct = Math.max(6, Math.round((row.revenue / topProducts7d.maxRevenue) * 100))
+                    const accent = ACCENT_STYLES[row.color] ?? ACCENT_STYLES.sky
 
-            {/* Bar Chart */}
-            <div
-              onMouseLeave={() => setInspectedDay(null)}
-              className="mt-5 grid h-36 grid-cols-7 items-end gap-2 sm:gap-3"
-            >
-              {weeklyTrend.days.map((day) => {
-                const isSelected = inspectedDayData?.date === day.date
-                const isTodayBar = day.date === today
-                const revHeightPct =
-                  day.businessRevenue > 0
-                    ? Math.max(8, Math.round((day.businessRevenue / weeklyTrend.maxVal) * 100))
-                    : 3
-                const profitHeightPct =
-                  day.grossProfit > 0
-                    ? Math.max(6, Math.round((day.grossProfit / weeklyTrend.maxVal) * 100))
-                    : 0
-
-                return (
-                  <button
-                    key={day.date}
-                    type="button"
-                    onMouseEnter={() => setInspectedDay(day.date)}
-                    onFocus={() => setInspectedDay(day.date)}
-                    onClick={() =>
-                      setInspectedDay((prev) => (prev === day.date ? null : day.date))
-                    }
-                    className={`group flex h-full cursor-pointer flex-col items-center justify-end gap-1.5 rounded-xl px-1 pt-2 pb-1 transition-colors outline-none ${
-                      isSelected
-                        ? 'bg-black/[0.04] dark:bg-white/[0.06]'
-                        : 'hover:bg-black/[0.025] dark:hover:bg-white/[0.03]'
-                    }`}
-                  >
-                    <div className="flex w-full flex-1 items-end justify-center gap-1">
-                      <div
-                        className={`w-2.5 rounded-t-md transition-all sm:w-3 ${
-                          day.businessRevenue > 0
-                            ? 'bg-[#007aff]/85 group-hover:bg-[#007aff]'
-                            : 'bg-black/[0.08] dark:bg-white/[0.1]'
-                        }`}
-                        style={{ height: `${revHeightPct}%` }}
-                      />
-                      {profitHeightPct > 0 && (
-                        <div
-                          className="w-2.5 rounded-t-md bg-emerald-500/85 transition-all group-hover:bg-emerald-500 sm:w-3"
-                          style={{ height: `${profitHeightPct}%` }}
-                        />
-                      )}
-                    </div>
-                    <span
-                      className={`text-[11px] tabular-nums ${
-                        isTodayBar
-                          ? 'font-semibold text-[#007aff]'
-                          : isSelected
-                            ? 'font-medium text-neutral-900 dark:text-white'
-                            : 'text-neutral-500 dark:text-neutral-400'
-                      }`}
-                    >
-                      {isTodayBar ? 'Nay' : formatShortDayLabel(day.date)}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Active Day Detail Strip — only when a day is hovered/selected */}
-          {inspectedDayData && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.06] pt-3.5 text-xs dark:border-white/[0.08]">
-              <span className="inline-flex items-center gap-1.5 font-medium text-neutral-700 dark:text-neutral-300">
-                <BarChart3 className="size-3.5 text-[#007aff]" />
-                {inspectedDayData.date === today
-                  ? `Hôm nay (${formatDateVN(inspectedDayData.date)})`
-                  : `Ngày ${formatDateVN(inspectedDayData.date)}`}
-              </span>
-              <div
-                className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-neutral-500 dark:text-neutral-400 ${blurClass}`}
-              >
-                <span>
-                  Thu:{' '}
-                  <strong className="font-mono text-neutral-900 dark:text-white">
-                    {formatVND(inspectedDayData.businessRevenue)}
-                  </strong>
-                </span>
-                <span>
-                  Lãi:{' '}
-                  <strong className="font-mono text-emerald-600 dark:text-emerald-400">
-                    {formatVND(inspectedDayData.grossProfit)}
-                  </strong>
-                </span>
-                <span>{inspectedDayData.saleCount + inspectedDayData.serviceCount} lượt</span>
-              </div>
-            </div>
-          )}
-        </AppCard>
-
-        {/* Right (5 cols): Top Products (7 Days) */}
-        <AppCard className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-5">
-          <div>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white">
-                Top sản phẩm (7 ngày)
-              </h2>
-              <button
-                type="button"
-                onClick={() => onNavigate('sales')}
-                className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-[#007aff] transition hover:opacity-75"
-              >
-                Xem đơn <ArrowRight className="size-3.5" />
-              </button>
-            </div>
-
-            {topProducts7d.list.length === 0 ? (
-              <div className="py-12 text-center text-sm text-neutral-500 dark:text-neutral-400">
-                Chưa phát sinh doanh thu bán hàng trong 7 ngày qua.
-              </div>
-            ) : (
-              <div className="flex flex-col gap-3.5">
-                {topProducts7d.list.map((row) => {
-                  const pct = Math.max(6, Math.round((row.revenue / topProducts7d.maxRevenue) * 100))
-                  const accent = ACCENT_STYLES[row.color] ?? ACCENT_STYLES.sky
-
-                  return (
-                    <div key={row.id} className="flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between gap-3 text-sm">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className={`size-2 shrink-0 rounded-full ${accent.dot}`} />
-                          <span className="truncate font-medium text-neutral-900 dark:text-white">
-                            {row.name}
-                          </span>
-                          <span className="shrink-0 text-xs text-neutral-500 dark:text-neutral-400">
-                            ({row.count})
+                    return (
+                      <div key={row.id} className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-3 text-sm">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className={`size-2 shrink-0 rounded-full ${accent.dot}`} />
+                            <span className="truncate font-medium text-neutral-900 dark:text-white">
+                              {row.name}
+                            </span>
+                            <span className="shrink-0 text-xs text-neutral-500 dark:text-neutral-400">
+                              ({row.count})
+                            </span>
+                          </div>
+                          <span
+                            className={`shrink-0 font-mono text-xs font-semibold text-neutral-900 dark:text-white ${blurClass}`}
+                          >
+                            {formatVND(row.revenue)}
                           </span>
                         </div>
-                        <span
-                          className={`shrink-0 font-mono text-xs font-semibold text-neutral-900 dark:text-white ${blurClass}`}
-                        >
-                          {formatVND(row.revenue)}
-                        </span>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/[0.05] dark:bg-white/[0.08]">
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{ width: `${pct}%`, backgroundColor: accent.hex }}
+                          />
+                        </div>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-black/[0.05] dark:bg-white/[0.08]">
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{ width: `${pct}%`, backgroundColor: accent.hex }}
-                        />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+                    )
+                  })}
+                </div>
+              )}
+            </div>
           </div>
-        </AppCard>
-      </div>
+        </div>
+      </AppCard>
     </div>
   )
 }

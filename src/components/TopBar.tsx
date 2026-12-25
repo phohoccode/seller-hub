@@ -175,12 +175,12 @@ export function SidebarNav({
           </div>
       </aside>
 
-      {/* Mobile Floating Bottom Bar (5 core items; Settings lives in mobile header) */}
+      {/* Mobile Docked Full-Width iOS Tab Bar with Safe Area */}
       <nav
         aria-label="Điều hướng di động"
-        className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 flex justify-center lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-black/[0.08] bg-white/92 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-2xl lg:hidden dark:border-white/[0.1] dark:bg-zinc-950/92"
       >
-        <div className="flex w-full max-w-md items-center justify-between gap-1 rounded-full border border-black/10 bg-white/90 p-1.5 backdrop-blur-2xl dark:border-white/12 dark:bg-neutral-900/95">
+        <div className="mx-auto grid w-full max-w-xl grid-cols-5 gap-1">
           {MOBILE_NAV_OPTIONS.map((opt) => {
             const active = opt.value === activeTab
             return (
@@ -188,14 +188,14 @@ export function SidebarNav({
                 key={opt.value}
                 type="button"
                 onClick={() => onTabChange(opt.value)}
-                className={`flex h-10 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full text-[11px] font-medium transition ${
+                className={`flex h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-medium transition outline-none focus-visible:ring-2 focus-visible:ring-[#007aff] ${
                   active
-                    ? 'bg-[#007aff] text-white'
+                    ? 'bg-[#007aff]/12 font-semibold text-[#007aff]'
                     : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
                 }`}
               >
-                <span className="[&_svg]:size-4">{opt.icon}</span>
-                <span className="truncate">{opt.label}</span>
+                <span className="[&_svg]:size-[18px]">{opt.icon}</span>
+                <span className="max-w-full truncate">{opt.label}</span>
               </button>
             )
           })}

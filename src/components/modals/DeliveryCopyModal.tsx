@@ -53,29 +53,26 @@ export function DeliveryCopyModal({
           {subtitle && <AppDialogDescription>{subtitle}</AppDialogDescription>}
         </AppDialogHeader>
 
-        <AppDialogBody className="space-y-3">
+        <AppDialogBody>
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={7}
             className="w-full resize-none rounded-2xl border border-black/10 bg-black/[0.03] p-3.5 font-mono text-base leading-relaxed outline-none focus:border-[#007aff] md:text-xs dark:border-white/12 dark:bg-white/[0.04]"
           />
-
-          <div className="flex justify-end pb-2">
-            <AppButton
-              size="md"
-              variant="primary"
-              onClick={handleCopy}
-              icon={copied ? <Check /> : <Copy />}
-              iconPosition="start"
-            >
-              {copied ? 'Đã sao chép' : 'Sao chép gửi khách'}
-            </AppButton>
-          </div>
         </AppDialogBody>
 
         <AppDialogFooter>
           <AppDialogClose variant="quiet">Đóng</AppDialogClose>
+          <AppButton
+            size="md"
+            variant="primary"
+            onClick={handleCopy}
+            icon={copied ? <Check /> : <Copy />}
+            iconPosition="start"
+          >
+            {copied ? 'Đã sao chép' : 'Sao chép gửi khách'}
+          </AppButton>
         </AppDialogFooter>
       </AppDialogContent>
     </AppDialog>

@@ -266,7 +266,6 @@ export function AddEditMailModal({
                   checked={recordExpense}
                   onChange={setRecordExpense}
                   label={`Ghi nhận Chi nhập mail (${formatDateVN(importDate)} · ${formatVND(parsedCost)})`}
-                  description="Bỏ chọn nếu đây là mail cũ bạn đã thanh toán từ trước."
                 />
               </div>
             )}

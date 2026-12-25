@@ -388,7 +388,7 @@ export function SettingsView({
             </p>
           </div>
           <AppButton
-            size="md"
+            size="sm"
             variant="primary"
             onClick={openNewCat}
             icon={<Plus />}
@@ -450,7 +450,7 @@ export function SettingsView({
                   <AppButtonGroup aria-label={cat.name}>
                     <AppButtonGroupItem onClick={() => openEditCat(cat)} className="gap-1.5 px-3.5">
                       <Edit3 />
-                      <span>Sửa & Mẫu tin</span>
+                      <span>Sửa</span>
                     </AppButtonGroupItem>
                     <AppButtonGroupSeparator />
                     <AppButtonGroupItem
@@ -492,7 +492,6 @@ export function SettingsView({
             checked={settings.privacyMode}
             onChange={(privacyMode) => onUpdateSettings({ privacyMode })}
             label="Chế độ riêng tư (Làm mờ số liệu)"
-            description="Di chuột hoặc nhấn giữ để xem tạm số tiền, email, mật khẩu"
           />
 
           <div className="flex flex-col gap-2.5 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -555,7 +554,7 @@ export function SettingsView({
                 </span>
               ) : pwa.canInstall ? (
                 <AppButton
-                  size="md"
+                  size="sm"
                   variant="primary"
                   onClick={async () => {
                     const accepted = await pwa.promptInstall()
@@ -716,7 +715,7 @@ export function SettingsView({
 
                 <div className="flex flex-wrap items-center gap-2">
                   <AppButton
-                    size="md"
+                    size="sm"
                     variant="primary"
                     disabled={cloudSync.status === 'syncing'}
                     onClick={() => void cloudSync.syncNow()}
@@ -731,14 +730,8 @@ export function SettingsView({
                   </AppButton>
 
                   <AppMenu>
-                    <AppActionMenuTrigger label="Tùy chọn" />
+                    <AppActionMenuTrigger label="Tùy chọn" size="sm" />
                     <AppMenuContent align="end">
-                      <AppMenuItem onSelect={() => void handleCopySyncKey()}>
-                        <AppMenuItemIcon>
-                          <Copy />
-                        </AppMenuItemIcon>
-                        <span>Copy Mã đồng bộ</span>
-                      </AppMenuItem>
                       <AppMenuItem onSelect={() => cloudSync.disconnectSync()}>
                         <AppMenuItemIcon>
                           <Unlink />
@@ -840,9 +833,9 @@ export function SettingsView({
             <div className="text-sm font-medium text-neutral-900 dark:text-white">
               Sao lưu & Xuất báo cáo
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <AppButton
-                size="md"
+                size="sm"
                 variant="primary"
                 onClick={handleBackupDownload}
                 icon={<Download />}
@@ -852,7 +845,7 @@ export function SettingsView({
               </AppButton>
 
               <AppMenu>
-                <AppActionMenuTrigger label="Thao tác" />
+                <AppActionMenuTrigger label="Thao tác" size="sm" />
                 <AppMenuContent align="end">
                   <AppMenuGroup>
                     <AppMenuGroupLabel>Khôi phục</AppMenuGroupLabel>
@@ -984,7 +977,13 @@ export function SettingsView({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+              <div
+                className={`grid gap-3 ${
+                  catForm.kind === 'service'
+                    ? 'grid-cols-1 sm:grid-cols-3'
+                    : 'grid-cols-2 sm:grid-cols-5'
+                }`}
+              >
                 <div className="flex flex-col gap-1.5">
                   <span className="text-xs font-medium opacity-70">
                     {catForm.kind === 'service' ? 'Chi bên thứ 3 (VNĐ)' : 'Giá nhập (VNĐ)'}
@@ -1031,38 +1030,42 @@ export function SettingsView({
                     className="w-full"
                   />
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-medium opacity-70">Số slot / acc</span>
-                  <AppInput
-                    type="number"
-                    min={1}
-                    clearable={false}
-                    value={String(catForm.defaultSlots || 1)}
-                    onValueChange={(v) =>
-                      setCatForm((p) => ({
-                        ...p,
-                        defaultSlots: Math.max(1, Number(v) || 1),
-                      }))
-                    }
-                    className="w-full"
-                  />
-                </div>
-                <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
-                  <span className="text-xs font-medium opacity-70">Cảnh báo tồn ≤</span>
-                  <AppInput
-                    type="number"
-                    min={0}
-                    clearable={false}
-                    value={String(catForm.lowStockThreshold)}
-                    onValueChange={(v) =>
-                      setCatForm((p) => ({
-                        ...p,
-                        lowStockThreshold: Math.max(0, Number(v) || 0),
-                      }))
-                    }
-                    className="w-full"
-                  />
-                </div>
+                {catForm.kind !== 'service' && (
+                  <>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-xs font-medium opacity-70">Số slot / acc</span>
+                      <AppInput
+                        type="number"
+                        min={1}
+                        clearable={false}
+                        value={String(catForm.defaultSlots || 1)}
+                        onValueChange={(v) =>
+                          setCatForm((p) => ({
+                            ...p,
+                            defaultSlots: Math.max(1, Number(v) || 1),
+                          }))
+                        }
+                        className="w-full"
+                      />
+                    </div>
+                    <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
+                      <span className="text-xs font-medium opacity-70">Cảnh báo tồn ≤</span>
+                      <AppInput
+                        type="number"
+                        min={0}
+                        clearable={false}
+                        value={String(catForm.lowStockThreshold)}
+                        onValueChange={(v) =>
+                          setCatForm((p) => ({
+                            ...p,
+                            lowStockThreshold: Math.max(0, Number(v) || 0),
+                          }))
+                        }
+                        className="w-full"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
 
               {/* Dynamic Format Builder */}
@@ -1070,31 +1073,41 @@ export function SettingsView({
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <div className="text-xs font-semibold text-neutral-900 dark:text-white">
-                      Cấu trúc trường & thứ tự cột nhập lô
+                      {catForm.kind === 'service'
+                        ? 'Thông tin cần thu từ khách khi bán Add Slot'
+                        : 'Cấu trúc trường & thứ tự cột nhập lô'}
                     </div>
-                    <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
-                      Định dạng dòng nhập:{' '}
-                      <code className="font-mono text-[#007aff]">
-                        {buildFormatExampleLine(activeCatFields, activeDelimiter)}
-                      </code>
-                    </p>
+                    {catForm.kind !== 'service' && (
+                      <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+                        Định dạng dòng nhập:{' '}
+                        <code className="font-mono text-[#007aff]">
+                          {buildFormatExampleLine(activeCatFields, activeDelimiter)}
+                        </code>
+                      </p>
+                    )}
                   </div>
-                  <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
-                    <AppSelect
-                      aria-label="Phân loại gốc"
-                      options={KIND_OPTIONS}
-                      value={catForm.kind}
-                      onValueChange={(v) => v && setCatForm((p) => ({ ...p, kind: v as ProductKind }))}
-                    />
-                    <AppSelect
-                      aria-label="Dấu phân cách nhập lô"
-                      options={IMPORT_DELIMITER_OPTIONS}
-                      value={activeDelimiter}
-                      onValueChange={(v) =>
-                        v && setCatForm((p) => ({ ...p, importDelimiter: v as AccountImportDelimiter }))
-                      }
-                    />
-                  </div>
+                  {(catForm.formatPreset === 'custom' || catForm.kind !== 'service') && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {catForm.formatPreset === 'custom' && (
+                        <AppSelect
+                          aria-label="Phân loại gốc"
+                          options={KIND_OPTIONS}
+                          value={catForm.kind}
+                          onValueChange={(v) => v && setCatForm((p) => ({ ...p, kind: v as ProductKind }))}
+                        />
+                      )}
+                      {catForm.kind !== 'service' && (
+                        <AppSelect
+                          aria-label="Dấu phân cách nhập lô"
+                          options={IMPORT_DELIMITER_OPTIONS}
+                          value={activeDelimiter}
+                          onValueChange={(v) =>
+                            v && setCatForm((p) => ({ ...p, importDelimiter: v as AccountImportDelimiter }))
+                          }
+                        />
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -1327,8 +1340,8 @@ export function SettingsView({
         description={
           deleteCatTarget ? (
             <>
-              Bạn chắc chắn muốn xóa danh mục{' '}
-              <b className="text-neutral-900 dark:text-white">{deleteCatTarget.name}</b> cùng mẫu tin nhắn giao khách của danh mục này? Hành động này không thể hoàn tác.
+              Xóa danh mục{' '}
+              <b className="text-neutral-900 dark:text-white">{deleteCatTarget.name}</b>? Hành động này không thể hoàn tác.
             </>
           ) : null
         }
@@ -1344,7 +1357,7 @@ export function SettingsView({
         open={confirmDemoOpen}
         onOpenChange={setConfirmDemoOpen}
         title="Nạp lại dữ liệu mẫu?"
-        description="Toàn bộ Kho hàng, Kho Mail, đơn hàng và lịch sử Thu/Chi hiện tại sẽ bị ghi đè bằng bộ dữ liệu mẫu mặc định. Hãy sao lưu JSON trước nếu bạn cần giữ lại dữ liệu hiện có."
+        description="Toàn bộ dữ liệu hiện tại sẽ bị thay bằng dữ liệu mẫu mặc định."
         confirmLabel="Nạp dữ liệu mẫu"
         onConfirm={async () => {
           await onResetDemo()
@@ -1356,7 +1369,7 @@ export function SettingsView({
         open={confirmDeleteCloudOpen}
         onOpenChange={setConfirmDeleteCloudOpen}
         title="Xóa bản đồng bộ trên Cloudflare?"
-        description="Bản sao mã hóa trên Cloudflare KV sẽ bị xóa vĩnh viễn và thiết bị này sẽ ngắt kết nối Cloud Sync. Dữ liệu hiện tại trên trình duyệt của bạn vẫn được giữ nguyên."
+        description="Bản lưu trên Cloudflare sẽ bị xóa vĩnh viễn; dữ liệu hiện tại trên máy vẫn giữ nguyên."
         confirmLabel="Xóa trên Cloud"
         onConfirm={async () => {
           await cloudSync.deleteCloudVault()
@@ -1367,7 +1380,7 @@ export function SettingsView({
         open={confirmCleanOpen}
         onOpenChange={setConfirmCleanOpen}
         title="Xóa toàn bộ dữ liệu?"
-        description="Toàn bộ sản phẩm trong Kho hàng, Kho Mail, đơn hàng đã bán và lịch sử thu/chi trên trình duyệt sẽ bị xóa sạch (chỉ giữ lại 4 danh mục sản phẩm mặc định). Hành động này không thể hoàn tác."
+        description="Toàn bộ Kho hàng, Kho Mail, đơn hàng và Thu/Chi sẽ bị xóa sạch. Hành động này không thể hoàn tác."
         confirmLabel="Xóa sạch"
         onConfirm={async () => {
           await onResetClean()

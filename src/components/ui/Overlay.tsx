@@ -19,7 +19,7 @@ import {
 } from '@ui-sdk/react/popover'
 import { ChevronDown } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
-import { AppButton } from './Button'
+import { AppButton, type AppButtonSize } from './Button'
 
 export function AppPopover({
   open,
@@ -220,21 +220,25 @@ export function AppMenuShortcut({
 
 export function AppActionMenuTrigger({
   label = 'Thao tác',
+  size = 'md',
   className = '',
 }: {
   label?: string
+  size?: AppButtonSize
   className?: string
 }) {
   return (
     <MenuTrigger
       render={
         <AppButton
-          size="md"
+          size={size}
           variant="secondary"
           className={`group gap-1.5 px-3.5 ${className}`}
         >
           <span>{label}</span>
-          <ChevronDown className="size-4 opacity-65 transition-transform duration-150 group-data-[open]:rotate-180" />
+          <ChevronDown
+            className={`${size === 'sm' ? 'size-3.5' : 'size-4'} opacity-65 transition-transform duration-150 group-data-[open]:rotate-180`}
+          />
         </AppButton>
       }
     />

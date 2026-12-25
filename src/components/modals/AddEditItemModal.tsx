@@ -350,7 +350,6 @@ export function AddEditItemModal({
                   checked={recordExpense}
                   onChange={setRecordExpense}
                   label={`Ghi nhận Chi nhập hàng (${formatDateVN(importDate)} · ${formatVND(parsedCost)})`}
-                  description="Bỏ chọn nếu đây là hàng tồn cũ đã thanh toán từ trước."
                 />
               </div>
             )}

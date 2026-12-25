@@ -206,9 +206,6 @@ export function App() {
             settings={store.settings}
             onNavigate={setActiveTab}
             onQuickSellItem={openQuickSell}
-            onOpenAddItem={openAddItem}
-            onOpenBulkImport={openBulkImport}
-            onOpenManualTx={openManualTx}
             onConfirmPayment={store.confirmAssignmentPayment}
             onCancelUnpaid={store.cancelUnpaidAssignment}
             onConfirmDirectMailPayment={store.confirmDirectMailPayment}
@@ -235,7 +232,6 @@ export function App() {
             onConfirmPayment={store.confirmAssignmentPayment}
             onCancelUnpaid={store.cancelUnpaidAssignment}
             onShowDelivery={openDelivery}
-            onOpenGet2FA={openGet2FA}
           />
         )}
 

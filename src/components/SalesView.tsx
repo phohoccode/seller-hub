@@ -63,7 +63,7 @@ import {
   todayDateStr,
 } from '@/utils/format'
 
-type SalesFilter = 'active' | 'pending_slot' | 'unpaid' | 'expiring' | 'expired' | 'history'
+type SalesFilter = 'active' | 'pending_slot' | 'unpaid' | 'expiry_alert' | 'history'
 
 interface InventorySaleRow {
   rowKind: 'inventory'
@@ -242,8 +242,7 @@ export function SalesView({
     let active = 0
     let pendingSlot = 0
     let unpaid = 0
-    let expiring = 0
-    let expired = 0
+    let expiryAlert = 0
     let history = 0
 
     for (const row of allSales) {
@@ -252,8 +251,7 @@ export function SalesView({
           active++
           if (isAssignmentUnpaid(row.assignment)) unpaid++
           const st = getExpiryState(row.assignment.customerExpiry, settings.expiryWarningDays)
-          if (st === 'soon') expiring++
-          if (st === 'expired') expired++
+          if (st === 'soon' || st === 'expired') expiryAlert++
         } else {
           history++
         }
@@ -264,14 +262,13 @@ export function SalesView({
           if (row.order.status === 'pending_slot') pendingSlot++
           if (row.order.paymentStatus === 'unpaid') unpaid++
           const st = getExpiryState(row.order.customerExpiry, settings.expiryWarningDays)
-          if (st === 'soon') expiring++
-          if (st === 'expired') expired++
+          if (st === 'soon' || st === 'expired') expiryAlert++
         } else {
           history++
         }
       }
     }
-    return { active, pendingSlot, unpaid, expiring, expired, history }
+    return { active, pendingSlot, unpaid, expiryAlert, history }
   }, [allSales, settings.expiryWarningDays])
 
   const filtered = useMemo(() => {
@@ -283,13 +280,10 @@ export function SalesView({
         if (filter === 'active' && assignment.status !== 'active') return false
         if (filter === 'unpaid' && !isAssignmentUnpaid(assignment)) return false
         if (filter === 'history' && assignment.status === 'active') return false
-        if (filter === 'expiring') {
+        if (filter === 'expiry_alert') {
           if (assignment.status !== 'active') return false
-          if (getExpiryState(assignment.customerExpiry, settings.expiryWarningDays) !== 'soon') return false
-        }
-        if (filter === 'expired') {
-          if (assignment.status !== 'active') return false
-          if (getExpiryState(assignment.customerExpiry, settings.expiryWarningDays) !== 'expired') return false
+          const st = getExpiryState(assignment.customerExpiry, settings.expiryWarningDays)
+          if (st !== 'soon' && st !== 'expired') return false
         }
         if (!q) return true
         const hay = [
@@ -310,13 +304,10 @@ export function SalesView({
       if (filter === 'pending_slot' && order.status !== 'pending_slot') return false
       if (filter === 'unpaid' && (!isLive || order.paymentStatus !== 'unpaid')) return false
       if (filter === 'history' && isLive) return false
-      if (filter === 'expiring') {
+      if (filter === 'expiry_alert') {
         if (!isLive) return false
-        if (getExpiryState(order.customerExpiry, settings.expiryWarningDays) !== 'soon') return false
-      }
-      if (filter === 'expired') {
-        if (!isLive) return false
-        if (getExpiryState(order.customerExpiry, settings.expiryWarningDays) !== 'expired') return false
+        const st = getExpiryState(order.customerExpiry, settings.expiryWarningDays)
+        if (st !== 'soon' && st !== 'expired') return false
       }
       if (!q) return true
       const hay = [
@@ -464,7 +455,7 @@ export function SalesView({
         </div>
 
         <AppButton
-          size="md"
+          size="sm"
           variant="primary"
           onClick={onOpenNewServiceOrder}
           icon={<Plus />}
@@ -495,28 +486,417 @@ export function SalesView({
             { value: 'active', label: `Đang dùng (${counts.active})` },
             { value: 'pending_slot', label: `Chờ lên slot (${counts.pendingSlot})` },
             { value: 'unpaid', label: `Chờ thanh toán (${counts.unpaid})` },
-            { value: 'expiring', label: `Sắp hết hạn (${counts.expiring})` },
-            { value: 'expired', label: `Quá hạn (${counts.expired})` },
+            { value: 'expiry_alert', label: `Sắp / Quá hạn (${counts.expiryAlert})` },
             { value: 'history', label: `Lịch sử (${counts.history})` },
           ]}
         />
       </div>
 
-      {/* Flat Sales Table — fits cleanly without horizontal scroll */}
+      {/* Mobile Stacked Cards + Desktop Flat Table */}
       {filtered.length === 0 ? (
         <div className="border-y border-black/[0.07] py-14 text-center text-sm text-neutral-500 dark:border-white/[0.08]">
           Chưa có đơn hàng nào trong mục này.
         </div>
       ) : (
-        <div className="overflow-x-auto border-y border-black/[0.07] dark:border-white/[0.08]">
+        <>
+          {/* Mobile Cards (< md) */}
+          <div className="flex flex-col gap-2.5 md:hidden">
+            {filtered.map((row) => {
+              if (row.rowKind === 'service') {
+                const { order, category } = row
+                const expiryState = getExpiryState(order.customerExpiry, settings.expiryWarningDays)
+                const unpaid = order.paymentStatus === 'unpaid'
+                const isLive = order.status === 'pending_slot' || order.status === 'completed'
+
+                return (
+                  <div
+                    key={order.id}
+                    className="flex flex-col gap-2.5 rounded-2xl border border-black/[0.08] bg-white p-3.5 dark:border-white/[0.1] dark:bg-[#141417]"
+                  >
+                    {/* Header: Customer + Sold Price */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-neutral-900 dark:text-white">
+                          {order.customerName}
+                        </div>
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                          {order.customerContact
+                            ? `${order.customerContact} · ${formatDateVN(order.saleDate)}`
+                            : `Bán: ${formatDateVN(order.saleDate)}`}
+                        </div>
+                      </div>
+                      <span className={`shrink-0 font-mono text-sm font-semibold text-neutral-900 dark:text-white ${blurClass}`}>
+                        {formatVND(order.soldPrice)}
+                      </span>
+                    </div>
+
+                    {/* Email + Copy */}
+                    <div className="flex items-center gap-1.5 rounded-xl bg-black/[0.03] px-2.5 py-1.5 dark:bg-white/[0.04]">
+                      <span className={`min-w-0 flex-1 truncate font-mono text-[13px] font-medium text-neutral-900 dark:text-white ${blurClass}`}>
+                        {order.customerEmail}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyQuickText(
+                            `${order.id}-m-email`,
+                            order.customerEmail,
+                            'Đã copy email khách để gửi bên thứ 3.',
+                          )
+                        }
+                        title="Copy nhanh email khách gửi bên thứ 3"
+                        className="shrink-0 cursor-pointer rounded p-1 text-neutral-400 transition hover:text-[#007aff]"
+                      >
+                        {copiedKey === `${order.id}-m-email` ? (
+                          <Check className="size-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="size-3.5" />
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Badges + Meta + Expiry */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
+                        <span className="font-medium text-neutral-700 dark:text-neutral-300">
+                          {category?.name ?? 'Add Slot'}
+                        </span>
+                        {order.status === 'pending_slot' && (
+                          <span className="inline-flex items-center rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-semibold text-sky-600 dark:text-sky-400">
+                            Chờ lên slot
+                          </span>
+                        )}
+                        {order.status === 'completed' && (
+                          <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            Đã lên slot
+                          </span>
+                        )}
+                        {order.status === 'cancelled' && (
+                          <span className="font-medium text-neutral-500">· Đã hủy</span>
+                        )}
+                        {order.status === 'refunded' && (
+                          <span className="font-medium text-rose-500">· Đã hoàn tiền</span>
+                        )}
+                        {unpaid && isLive && (
+                          <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                            Chờ thanh toán
+                          </span>
+                        )}
+                        {order.supplierName && <span>· {order.supplierName}</span>}
+                        {order.thirdPartyCost > 0 && (
+                          <span className={blurClass}>· Chi {formatVND(order.thirdPartyCost)}</span>
+                        )}
+                      </div>
+
+                      {order.customerExpiry && (
+                        <span
+                          className={`text-[11px] ${
+                            expiryState === 'expired'
+                              ? 'font-semibold text-rose-500'
+                              : expiryState === 'soon'
+                                ? 'font-semibold text-amber-600 dark:text-amber-400'
+                                : 'text-neutral-500 dark:text-neutral-400'
+                          }`}
+                        >
+                          {formatExpiryLabel(order.customerExpiry)}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.08]">
+                      {isLive ? (
+                        <>
+                          {order.status === 'pending_slot' ? (
+                            <AppButton
+                              size="sm"
+                              variant="primary"
+                              onClick={async () => {
+                                await onCompleteServiceOrder(order.id)
+                                toast.success('Đã xác nhận lên slot xong.')
+                              }}
+                              icon={<CheckCircle2 />}
+                              iconPosition="start"
+                            >
+                              Đã lên slot
+                            </AppButton>
+                          ) : unpaid ? (
+                            <AppButton
+                              size="sm"
+                              variant="primary"
+                              onClick={async () => {
+                                await onConfirmServicePayment(order.id)
+                                toast.success(`Đã thu ${formatVND(order.soldPrice)}.`)
+                              }}
+                              icon={<Check />}
+                              iconPosition="start"
+                            >
+                              Đã thu tiền
+                            </AppButton>
+                          ) : (
+                            <RenewPopover
+                              customerName={order.customerName}
+                              defaultDays={category?.defaultWarrantyDays ?? 30}
+                              defaultPrice={category?.defaultPrice ?? order.soldPrice}
+                              onConfirm={(d, p) => handleRenewService(row, d, p)}
+                            />
+                          )}
+
+                          <AppMenu>
+                            <AppButtonGroup aria-label="Thao tác đơn Add Slot">
+                              <AppButtonGroupItem
+                                onClick={() =>
+                                  copyQuickText(
+                                    `${order.id}-m-email-btn`,
+                                    order.customerEmail,
+                                    'Đã copy email khách gửi bên thứ 3.',
+                                  )
+                                }
+                                className="gap-1.5 px-3"
+                              >
+                                <Copy />
+                                <span>Copy mail</span>
+                              </AppButtonGroupItem>
+                              <AppButtonGroupSeparator />
+                              <AppMenuTrigger
+                                render={
+                                  <AppButtonGroupItem aria-label="Thêm thao tác">
+                                    <MoreHorizontal />
+                                  </AppButtonGroupItem>
+                                }
+                              />
+                            </AppButtonGroup>
+                            <AppMenuContent align="end">
+                              <AppMenuItem onSelect={() => handleCopyServiceDelivery(row)}>
+                                <AppMenuItemIcon>
+                                  <Send />
+                                </AppMenuItemIcon>
+                                <span>Copy tin báo khách</span>
+                              </AppMenuItem>
+                              {unpaid && order.status === 'pending_slot' && (
+                                <AppMenuItem
+                                  onSelect={async () => {
+                                    await onConfirmServicePayment(order.id)
+                                    toast.success(`Đã thu ${formatVND(order.soldPrice)}.`)
+                                  }}
+                                >
+                                  <AppMenuItemIcon>
+                                    <Check />
+                                  </AppMenuItemIcon>
+                                  <span>Xác nhận đã thu ({formatVND(order.soldPrice)})</span>
+                                </AppMenuItem>
+                              )}
+                              <AppMenuSeparator />
+                              {order.paymentStatus === 'paid' && (
+                                <AppMenuItem onSelect={() => openRefundModal(order)}>
+                                  <AppMenuItemIcon>
+                                    <ShieldAlert />
+                                  </AppMenuItemIcon>
+                                  <span>Hoàn tiền (Bên thứ 3 lỗi)</span>
+                                </AppMenuItem>
+                              )}
+                              <AppMenuItem
+                                destructive
+                                onSelect={async () => {
+                                  await onCancelServiceOrder(order.id, true)
+                                  toast.success('Đã hủy đơn Add Slot.')
+                                }}
+                              >
+                                <AppMenuItemIcon>
+                                  <RotateCcw />
+                                </AppMenuItemIcon>
+                                <span>Hủy đơn</span>
+                              </AppMenuItem>
+                            </AppMenuContent>
+                          </AppMenu>
+                        </>
+                      ) : (
+                        <AppButton
+                          size="sm"
+                          onClick={() => handleCopyServiceDelivery(row)}
+                          icon={<Send />}
+                          iconPosition="start"
+                        >
+                          Sao chép tin giao
+                        </AppButton>
+                      )}
+                    </div>
+                  </div>
+                )
+              }
+
+              const { item, category, assignment } = row
+              const expiryState = getExpiryState(assignment.customerExpiry, settings.expiryWarningDays)
+              const unpaid = isAssignmentUnpaid(assignment)
+
+              return (
+                <div
+                  key={assignment.id}
+                  className="flex flex-col gap-2.5 rounded-2xl border border-black/[0.08] bg-white p-3.5 dark:border-white/[0.1] dark:bg-[#141417]"
+                >
+                  {/* Header: Customer + Price */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-neutral-900 dark:text-white">
+                        {assignment.customerName}
+                      </div>
+                      <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                        {assignment.customerContact
+                          ? `${assignment.customerContact} · Xuất ${formatDateVN(getAssignmentSaleDate(assignment))}`
+                          : `Xuất: ${formatDateVN(getAssignmentSaleDate(assignment))}`}
+                      </div>
+                    </div>
+                    <span className={`shrink-0 font-mono text-sm font-semibold text-neutral-900 dark:text-white ${blurClass}`}>
+                      {formatVND(assignment.soldPrice)}
+                    </span>
+                  </div>
+
+                  {/* Product + Primary Label */}
+                  <div className="min-w-0">
+                    <div className={`truncate font-mono text-[13px] font-medium text-neutral-900 dark:text-white ${blurClass}`}>
+                      {getItemPrimaryLabel(item, category)}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5 text-neutral-500 dark:text-neutral-400">
+                        <span>{category?.name ?? 'Sản phẩm'}</span>
+                        {item.status === 'faulty' && (
+                          <span className="inline-flex items-center rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                            Bị lỗi / Hỏng
+                          </span>
+                        )}
+                        {unpaid && (
+                          <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                            Chờ thanh toán
+                          </span>
+                        )}
+                        {assignment.status !== 'active' && (
+                          <span className="font-medium text-neutral-600 dark:text-neutral-300">
+                            ·{' '}
+                            {assignment.status === 'replaced'
+                              ? 'Đã đổi bảo hành'
+                              : assignment.status === 'refunded'
+                                ? 'Đã hoàn tiền'
+                                : assignment.status === 'cancelled'
+                                  ? 'Đã thu hồi (Khách chưa trả)'
+                                  : 'Đã thu hồi'}
+                          </span>
+                        )}
+                      </div>
+
+                      {assignment.customerExpiry && (
+                        <span
+                          className={`text-[11px] ${
+                            expiryState === 'expired'
+                              ? 'font-semibold text-rose-500'
+                              : expiryState === 'soon'
+                                ? 'font-semibold text-amber-600 dark:text-amber-400'
+                                : 'text-neutral-500 dark:text-neutral-400'
+                          }`}
+                        >
+                          {formatExpiryLabel(assignment.customerExpiry)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="flex flex-wrap items-center justify-end gap-2 border-t border-black/[0.06] pt-2.5 dark:border-white/[0.08]">
+                    {assignment.status === 'active' ? (
+                      <>
+                        {unpaid ? (
+                          <AppButton
+                            size="sm"
+                            variant="primary"
+                            onClick={() => handleConfirmPaid(row)}
+                            icon={<Check />}
+                            iconPosition="start"
+                          >
+                            Đã thu tiền
+                          </AppButton>
+                        ) : (
+                          <RenewPopover
+                            customerName={assignment.customerName}
+                            defaultDays={category?.defaultWarrantyDays ?? 30}
+                            defaultPrice={category?.defaultPrice ?? assignment.soldPrice}
+                            onConfirm={(d, p) => handleRenewInventory(row, d, p)}
+                          />
+                        )}
+                        <AppMenu>
+                          <AppButtonGroup aria-label="Thao tác đơn hàng">
+                            <AppButtonGroupItem
+                              onClick={() => handleCopyDelivery(row)}
+                              className="gap-1.5 px-3"
+                            >
+                              <Send />
+                              <span>Giao</span>
+                            </AppButtonGroupItem>
+                            <AppButtonGroupSeparator />
+                            <AppMenuTrigger
+                              render={
+                                <AppButtonGroupItem aria-label="Thêm thao tác">
+                                  <MoreHorizontal />
+                                </AppButtonGroupItem>
+                              }
+                            />
+                          </AppButtonGroup>
+                          <AppMenuContent align="end">
+                            {unpaid && (
+                              <>
+                                <AppMenuItem onSelect={() => reclaimSlot(row)}>
+                                  <AppMenuItemIcon>
+                                    <RotateCcw />
+                                  </AppMenuItemIcon>
+                                  <span>Thu hồi về kho (Khách không lấy)</span>
+                                </AppMenuItem>
+                                <AppMenuSeparator />
+                              </>
+                            )}
+                            <AppMenuItem onSelect={() => onOpenWarranty(item, assignment)}>
+                              <AppMenuItemIcon>
+                                <ShieldAlert />
+                              </AppMenuItemIcon>
+                              <span>{unpaid ? 'Báo lỗi / Đổi tài khoản khác' : 'Đổi bảo hành / Hoàn tiền'}</span>
+                            </AppMenuItem>
+                            {!unpaid && (
+                              <>
+                                <AppMenuSeparator />
+                                <AppMenuItem onSelect={() => reclaimSlot(row)}>
+                                  <AppMenuItemIcon>
+                                    <UserMinus />
+                                  </AppMenuItemIcon>
+                                  <span>Thu hồi / Hết hạn</span>
+                                </AppMenuItem>
+                              </>
+                            )}
+                          </AppMenuContent>
+                        </AppMenu>
+                      </>
+                    ) : (
+                      <AppButton
+                        size="sm"
+                        onClick={() => handleCopyDelivery(row)}
+                        icon={<Send />}
+                        iconPosition="start"
+                      >
+                        Sao chép tin giao
+                      </AppButton>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          {/* Desktop Table (>= md) */}
+          <div className="hidden overflow-x-auto border-y border-black/[0.07] md:block dark:border-white/[0.08]">
           <table className="w-full min-w-[680px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-black/[0.06] text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
-                <th className="py-3 pr-3">Khách hàng</th>
-                <th className="py-3 pr-3">Sản phẩm & Tài khoản</th>
-                <th className="py-3 pr-3">Hạn khách</th>
-                <th className="py-3 pr-3 text-right">Giá bán</th>
-                <th className="py-3 text-right">Thao tác</th>
+                <th className="py-2.5 pr-3">Khách hàng</th>
+                <th className="py-2.5 pr-3">Sản phẩm & Tài khoản</th>
+                <th className="py-2.5 pr-3">Hạn khách</th>
+                <th className="py-2.5 pr-3 text-right">Giá bán</th>
+                <th className="py-2.5 text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
@@ -530,7 +910,7 @@ export function SalesView({
                   return (
                     <tr
                       key={order.id}
-                      className="transition-colors hover:bg-[#eceef2] dark:hover:bg-[#141418]"
+                      className="transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
                     >
                       <td className="min-w-[140px] py-3 pr-3 align-middle">
                         <div className="font-medium text-neutral-900 dark:text-white">
@@ -708,14 +1088,6 @@ export function SalesView({
                                       <span>Xác nhận đã thu ({formatVND(order.soldPrice)})</span>
                                     </AppMenuItem>
                                   )}
-                                  {order.status === 'completed' && !unpaid && (
-                                    <AppMenuItem onSelect={() => handleCopyServiceDelivery(row)}>
-                                      <AppMenuItemIcon>
-                                        <Send />
-                                      </AppMenuItemIcon>
-                                      <span>Gửi lại thông báo hoàn tất</span>
-                                    </AppMenuItem>
-                                  )}
                                   <AppMenuSeparator />
                                   {order.paymentStatus === 'paid' && (
                                     <AppMenuItem onSelect={() => openRefundModal(order)}>
@@ -763,7 +1135,7 @@ export function SalesView({
                 return (
                   <tr
                     key={assignment.id}
-                    className="transition-colors hover:bg-[#eceef2] dark:hover:bg-[#141418]"
+                    className="transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
                   >
                     <td className="min-w-[140px] py-3 pr-3 align-middle">
                       <div className="font-medium text-neutral-900 dark:text-white">
@@ -792,7 +1164,7 @@ export function SalesView({
                         )}
                         {unpaid && (
                           <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
-                            Chờ thanh toán (Khách đang kiểm tra)
+                            Chờ thanh toán
                           </span>
                         )}
                         {assignment.status !== 'active' && (
@@ -926,7 +1298,8 @@ export function SalesView({
               })}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       {/* Refund Dialog for Add Slot Service Order */}
