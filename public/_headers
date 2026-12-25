@@ -19,12 +19,12 @@
 /workbox-*.js
   Cache-Control: public, max-age=31536000, immutable
 
-# Cache icons for 7 days
+# Always revalidate icons/SVGs so favicon and PWA icon updates propagate immediately
 /*.png
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=0, must-revalidate
 
 /*.svg
-  Cache-Control: public, max-age=604800
+  Cache-Control: public, max-age=0, must-revalidate
 
 # Baseline security headers
 /*
