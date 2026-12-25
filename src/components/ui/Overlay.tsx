@@ -227,17 +227,16 @@ export function AppActionMenuTrigger({
   size?: AppButtonSize
   className?: string
 }) {
+  const chevronSizeClass =
+    size === 'sm' ? 'size-3.5' : size === 'responsive' ? 'size-3.5 md:size-4' : 'size-4'
+
   return (
     <MenuTrigger
       render={
-        <AppButton
-          size={size}
-          variant="secondary"
-          className={`group gap-1.5 px-3.5 ${className}`}
-        >
+        <AppButton size={size} variant="secondary" className={`group ${className}`}>
           <span>{label}</span>
           <ChevronDown
-            className={`${size === 'sm' ? 'size-3.5' : 'size-4'} opacity-65 transition-transform duration-150 group-data-[open]:rotate-180`}
+            className={`${chevronSizeClass} opacity-65 transition-transform duration-150 group-data-[open]:rotate-180`}
           />
         </AppButton>
       }

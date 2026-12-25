@@ -455,7 +455,7 @@ export function SalesView({
         </div>
 
         <AppButton
-          size="sm"
+          size="responsive"
           variant="primary"
           onClick={onOpenNewServiceOrder}
           icon={<Plus />}

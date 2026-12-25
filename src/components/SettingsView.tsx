@@ -388,7 +388,7 @@ export function SettingsView({
             </p>
           </div>
           <AppButton
-            size="sm"
+            size="responsive"
             variant="primary"
             onClick={openNewCat}
             icon={<Plus />}
@@ -554,7 +554,7 @@ export function SettingsView({
                 </span>
               ) : pwa.canInstall ? (
                 <AppButton
-                  size="sm"
+                  size="responsive"
                   variant="primary"
                   onClick={async () => {
                     const accepted = await pwa.promptInstall()
@@ -713,9 +713,9 @@ export function SettingsView({
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 md:gap-2.5">
                   <AppButton
-                    size="sm"
+                    size="responsive"
                     variant="primary"
                     disabled={cloudSync.status === 'syncing'}
                     onClick={() => void cloudSync.syncNow()}
@@ -730,7 +730,7 @@ export function SettingsView({
                   </AppButton>
 
                   <AppMenu>
-                    <AppActionMenuTrigger label="Tùy chọn" size="sm" />
+                    <AppActionMenuTrigger label="Tùy chọn" size="responsive" />
                     <AppMenuContent align="end">
                       <AppMenuItem onSelect={() => cloudSync.disconnectSync()}>
                         <AppMenuItemIcon>
@@ -833,9 +833,9 @@ export function SettingsView({
             <div className="text-sm font-medium text-neutral-900 dark:text-white">
               Sao lưu & Xuất báo cáo
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 md:gap-2.5">
               <AppButton
-                size="sm"
+                size="responsive"
                 variant="primary"
                 onClick={handleBackupDownload}
                 icon={<Download />}
@@ -845,7 +845,7 @@ export function SettingsView({
               </AppButton>
 
               <AppMenu>
-                <AppActionMenuTrigger label="Thao tác" size="sm" />
+                <AppActionMenuTrigger label="Thao tác" size="responsive" />
                 <AppMenuContent align="end">
                   <AppMenuGroup>
                     <AppMenuGroupLabel>Khôi phục</AppMenuGroupLabel>

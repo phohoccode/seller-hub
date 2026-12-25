@@ -3,7 +3,7 @@ import { Toolbar, ToolbarButton, ToolbarSeparator } from '@ui-sdk/react/toolbar'
 import type { ComponentProps, HTMLAttributes, ReactNode } from 'react'
 
 export type AppButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
-export type AppButtonSize = 'sm' | 'md'
+export type AppButtonSize = 'sm' | 'md' | 'responsive'
 
 const VARIANTS: Record<AppButtonVariant, string> = {
   primary:
@@ -19,6 +19,8 @@ const VARIANTS: Record<AppButtonVariant, string> = {
 const SIZES: Record<AppButtonSize, string> = {
   sm: 'h-8 px-3.5 text-xs gap-1.5 [&_svg]:size-3.5',
   md: 'h-10 px-4 text-sm gap-2 [&_svg]:size-4',
+  responsive:
+    'h-8 px-3.5 text-xs gap-1.5 [&_svg]:size-3.5 md:h-10 md:px-4 md:text-sm md:gap-2 md:[&_svg]:size-4',
 }
 
 export function AppButton({

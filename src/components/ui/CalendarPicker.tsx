@@ -26,7 +26,7 @@ export function AppDatePicker({
   onChange: (value: string) => void
   label?: string
   surface?: 'page' | 'dialog'
-  size?: 'sm' | 'md'
+  size?: 'sm' | 'md' | 'responsive'
   className?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -47,7 +47,9 @@ export function AppDatePicker({
   const sizeClass =
     size === 'sm'
       ? 'h-8 px-3 text-xs gap-1.5 [&_svg]:size-3.5'
-      : 'h-10 px-4 text-sm gap-2.5 [&_svg]:size-4'
+      : size === 'responsive'
+        ? 'h-8 px-3 text-xs gap-1.5 [&_svg]:size-3.5 md:h-10 md:px-4 md:text-sm md:gap-2.5 md:[&_svg]:size-4'
+        : 'h-10 px-4 text-sm gap-2.5 [&_svg]:size-4'
 
   return (
     <AppPopover

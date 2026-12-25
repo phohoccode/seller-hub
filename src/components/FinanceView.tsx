@@ -174,11 +174,11 @@ export function FinanceView({
           </p>
         </div>
 
-        <div className="flex flex-nowrap items-center gap-2">
+        <div className="flex flex-nowrap items-center gap-2 md:gap-2.5">
           {period !== 'all' && (
             <AppDatePicker
               surface="page"
-              size="sm"
+              size="responsive"
               value={pickedDate}
               onChange={setPickedDate}
               label="Mốc ngày thống kê"
@@ -186,7 +186,7 @@ export function FinanceView({
           )}
 
           <AppButton
-            size="sm"
+            size="responsive"
             variant="primary"
             onClick={() => onOpenManualTx('income', pickedDate)}
             icon={<Plus />}

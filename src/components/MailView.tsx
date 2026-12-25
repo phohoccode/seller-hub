@@ -299,9 +299,9 @@ export function MailView({
           </p>
         </div>
 
-        <div className="flex flex-nowrap items-center gap-2">
+        <div className="flex flex-nowrap items-center gap-2 md:gap-2.5">
           <AppMenu>
-            <AppActionMenuTrigger label="Thao tác" size="sm" />
+            <AppActionMenuTrigger label="Thao tác" size="responsive" />
             <AppMenuContent align="end">
               <AppMenuGroup>
                 <AppMenuGroupLabel>Công cụ</AppMenuGroupLabel>
@@ -332,7 +332,7 @@ export function MailView({
           </AppMenu>
 
           <AppButton
-            size="sm"
+            size="responsive"
             variant="primary"
             onClick={onOpenAdd}
             icon={<Plus />}

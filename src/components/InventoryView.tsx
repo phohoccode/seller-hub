@@ -229,9 +229,9 @@ export function InventoryView({
           </p>
         </div>
 
-        <div className="flex flex-nowrap items-center gap-2">
+        <div className="flex flex-nowrap items-center gap-2 md:gap-2.5">
           <AppButton
-            size="sm"
+            size="responsive"
             onClick={() => onOpenBulk(categoryFilter !== 'all' ? categoryFilter : undefined)}
             icon={<Layers />}
             iconPosition="start"
@@ -240,7 +240,7 @@ export function InventoryView({
           </AppButton>
 
           <AppButton
-            size="sm"
+            size="responsive"
             variant="primary"
             onClick={() => onOpenAdd(categoryFilter !== 'all' ? categoryFilter : undefined)}
             icon={<Plus />}
