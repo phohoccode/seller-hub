@@ -25,6 +25,12 @@ import {
 import { useRef, useState } from 'react'
 import {
   AppActionMenuTrigger,
+  AppAlertDialog,
+  AppAlertDialogClose,
+  AppAlertDialogContent,
+  AppAlertDialogDescription,
+  AppAlertDialogFooter,
+  AppAlertDialogTitle,
   AppButton,
   AppButtonGroup,
   AppButtonGroupItem,
@@ -48,7 +54,9 @@ import {
   AppSelect,
   AppSlider,
   AppSwitch,
+  PendingConfirmAlert,
   toast,
+  type ConfirmPrompt,
 } from '@/components/ui'
 import type { CloudSyncController } from '@/hooks/useCloudSync'
 import type {
@@ -178,6 +186,8 @@ export function SettingsView({
   const [showSyncKey, setShowSyncKey] = useState(false)
   const [copiedSyncKey, setCopiedSyncKey] = useState(false)
   const [confirmDeleteCloudOpen, setConfirmDeleteCloudOpen] = useState(false)
+  const [importPreview, setImportPreview] = useState<BackupPayload | null>(null)
+  const [pendingConfirm, setPendingConfirm] = useState<ConfirmPrompt | null>(null)
 
   const handleCopySyncKey = async () => {
     if (!cloudSync.syncKey) return
@@ -354,12 +364,8 @@ export function SettingsView({
     try {
       const text = await file.text()
       const parsed = validateBackupPayload(JSON.parse(text))
-      await onImportBackup(parsed, importMode)
-      toast.success(
-        importMode === 'replace'
-          ? `Đã khôi phục ${parsed.items.length} mục kho & ${parsed.transactions.length} giao dịch.`
-          : 'Đã gộp dữ liệu từ bản sao lưu.',
-      )
+      setImportMode('replace')
+      setImportPreview(parsed)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'File sao lưu không hợp lệ.')
     } finally {
@@ -732,7 +738,21 @@ export function SettingsView({
                   <AppMenu>
                     <AppActionMenuTrigger label="Tùy chọn" size="responsive" />
                     <AppMenuContent align="end">
-                      <AppMenuItem onSelect={() => cloudSync.disconnectSync()}>
+                      <AppMenuItem
+                        destructive
+                        onSelect={() =>
+                          setPendingConfirm({
+                            title: 'Ngắt đồng bộ trên máy này?',
+                            description:
+                              'Thiết bị này sẽ ngừng đồng bộ với đám mây (dữ liệu hiện tại trên máy vẫn giữ nguyên). Hãy chắc chắn bạn đã lưu lại Mã đồng bộ trước khi ngắt.',
+                            confirmLabel: 'Ngắt đồng bộ',
+                            confirmVariant: 'destructive',
+                            onConfirm: () => {
+                              cloudSync.disconnectSync()
+                            },
+                          })
+                        }
+                      >
                         <AppMenuItemIcon>
                           <Unlink />
                         </AppMenuItemIcon>
@@ -814,24 +834,16 @@ export function SettingsView({
         </div>
 
         <div className="divide-y divide-black/[0.07] border-y border-black/[0.07] dark:divide-white/[0.08] dark:border-white/[0.08]">
-          <div className="flex flex-wrap items-center justify-between gap-2 py-4 text-xs text-neutral-500 dark:text-neutral-400">
-            <span>
-              <b className="text-neutral-900 dark:text-white">{categories.length}</b> danh mục ·{' '}
-              <b className="text-neutral-900 dark:text-white">{items.length}</b> kho ·{' '}
-              <b className="text-neutral-900 dark:text-white">{mails.length}</b> mail ·{' '}
-              <b className="text-neutral-900 dark:text-white">{transactions.length}</b> giao dịch
-            </span>
-            <span>
-              Sao lưu:{' '}
-              <b className="text-neutral-900 dark:text-white">
-                {settings.lastBackupAt ? formatDateTimeVN(settings.lastBackupAt) : 'Chưa có'}
-              </b>
-            </span>
-          </div>
-
           <div className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div className="text-sm font-medium text-neutral-900 dark:text-white">
-              Sao lưu & Xuất báo cáo
+            <div>
+              <div className="text-sm font-medium text-neutral-900 dark:text-white">
+                Sao lưu & Xuất báo cáo
+              </div>
+              {settings.lastBackupAt && (
+                <p className="mt-0.5 text-xs text-neutral-500 dark:text-neutral-400">
+                  Lần cuối: {formatDateTimeVN(settings.lastBackupAt)}
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2 md:gap-2.5">
               <AppButton
@@ -921,20 +933,6 @@ export function SettingsView({
                 accept="application/json,.json"
                 onChange={handleFileImport}
                 className="hidden"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2.5 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-sm font-medium text-neutral-900 dark:text-white">
-              Cách xử lý khi khôi phục
-            </div>
-            <div className="w-full sm:w-64">
-              <AppSelect
-                surface="page"
-                options={IMPORT_MODE_OPTIONS}
-                value={importMode}
-                onValueChange={(v) => v && setImportMode(v as 'replace' | 'merge')}
               />
             </div>
           </div>
@@ -1387,6 +1385,57 @@ export function SettingsView({
           toast.success('Kho đã được làm sạch để bạn nhập hàng thật.')
         }}
       />
+
+      <AppAlertDialog
+        open={Boolean(importPreview)}
+        onOpenChange={(open) => {
+          if (!open) setImportPreview(null)
+        }}
+      >
+        <AppAlertDialogContent>
+          <AppAlertDialogTitle>Khôi phục từ bản sao lưu?</AppAlertDialogTitle>
+          <AppAlertDialogDescription>
+            {importPreview ? (
+              <>
+                File chứa <b>{importPreview.items.length}</b> mục kho,{' '}
+                <b>{importPreview.mails?.length ?? 0}</b> mail và{' '}
+                <b>{importPreview.transactions.length}</b> giao dịch.{' '}
+                {importMode === 'replace'
+                  ? 'Toàn bộ dữ liệu hiện tại trên máy sẽ bị thay thế hoàn toàn.'
+                  : 'Dữ liệu mới trong file sẽ được gộp thêm vào dữ liệu hiện có.'}
+              </>
+            ) : null}
+          </AppAlertDialogDescription>
+          <div className="mt-4">
+            <AppSelect
+              label="Cách xử lý khi khôi phục"
+              options={IMPORT_MODE_OPTIONS}
+              value={importMode}
+              onValueChange={(v) => v && setImportMode(v as 'replace' | 'merge')}
+            />
+          </div>
+          <AppAlertDialogFooter>
+            <AppAlertDialogClose variant="quiet">Hủy</AppAlertDialogClose>
+            <AppAlertDialogClose
+              variant={importMode === 'replace' ? 'destructive' : 'solid'}
+              action={async () => {
+                if (!importPreview) return
+                await onImportBackup(importPreview, importMode)
+                toast.success(
+                  importMode === 'replace'
+                    ? `Đã khôi phục ${importPreview.items.length} mục kho & ${importPreview.transactions.length} giao dịch.`
+                    : 'Đã gộp dữ liệu từ bản sao lưu.',
+                )
+                setImportPreview(null)
+              }}
+            >
+              {importMode === 'replace' ? 'Khôi phục & Ghi đè' : 'Gộp dữ liệu'}
+            </AppAlertDialogClose>
+          </AppAlertDialogFooter>
+        </AppAlertDialogContent>
+      </AppAlertDialog>
+
+      <PendingConfirmAlert prompt={pendingConfirm} onClose={() => setPendingConfirm(null)} />
     </div>
   )
 }

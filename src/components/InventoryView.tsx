@@ -35,9 +35,11 @@ import {
   AppPopoverTitle,
   AppPopoverTrigger,
   AppSelect,
+  PendingConfirmAlert,
   toast,
+  type ConfirmPrompt,
 } from '@/components/ui'
-import type { AppSettings, InventoryItem, ProductCategory } from '@/types/seller'
+import type { AppSettings, InventoryItem, ProductCategory, SlotAssignment } from '@/types/seller'
 import { getItemFieldEntries, getItemTwoFactorSecret } from '@/utils/accountFormats'
 import {
   ITEM_STATUS_META,
@@ -109,6 +111,7 @@ export function InventoryView({
   const [deleteTarget, setDeleteTarget] = useState<
     { type: 'single'; item: InventoryItem } | { type: 'bulk'; items: InventoryItem[] } | null
   >(null)
+  const [pendingConfirm, setPendingConfirm] = useState<ConfirmPrompt | null>(null)
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const blurClass = settings.privacyMode ? 'privacy-blur' : ''
@@ -211,6 +214,75 @@ export function InventoryView({
     [items, selectedIds],
   )
 
+  const requestConfirmPayment = (item: InventoryItem, target: SlotAssignment) => {
+    const label = getItemPrimaryLabel(item, catMap.get(item.categoryId))
+    setPendingConfirm({
+      title: 'Xác nhận đã thu tiền?',
+      description: (
+        <>
+          Xác nhận đã thu{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+            {formatVND(target.soldPrice)}
+          </span>{' '}
+          từ khách <b>{target.customerName}</b> (<span className="font-mono">{label}</span>) và ghi
+          vào Doanh thu hôm nay?
+        </>
+      ),
+      confirmLabel: `Thu ${formatVND(target.soldPrice)}`,
+      confirmVariant: 'solid',
+      onConfirm: async () => {
+        await onConfirmPayment(item.id, target.id)
+        toast.success(`Đã xác nhận thanh toán · +${formatVND(target.soldPrice)}`)
+      },
+    })
+  }
+
+  const requestCancelUnpaid = (item: InventoryItem, target: SlotAssignment) => {
+    const label = getItemPrimaryLabel(item, catMap.get(item.categoryId))
+    setPendingConfirm({
+      title: 'Thu hồi tài khoản về kho?',
+      description: (
+        <>
+          Hủy đơn chờ thanh toán của <b>{target.customerName}</b> cho{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">{label}</span>?{' '}
+          {item.status === 'faulty'
+            ? 'Tài khoản vẫn giữ trạng thái Bị lỗi.'
+            : 'Tài khoản sẽ quay về trạng thái Sẵn sàng.'}
+        </>
+      ),
+      confirmLabel: 'Thu hồi về kho',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        await onCancelUnpaid(item.id, target.id)
+        toast.success(
+          item.status === 'faulty'
+            ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+            : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
+        )
+      },
+    })
+  }
+
+  const requestRestoreFaulty = (item: InventoryItem) => {
+    const label = getItemPrimaryLabel(item, catMap.get(item.categoryId))
+    setPendingConfirm({
+      title: 'Khôi phục sản phẩm về kho?',
+      description: (
+        <>
+          Gỡ đánh dấu Bị lỗi cho{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">{label}</span>{' '}
+          và mở bán trở lại?
+        </>
+      ),
+      confirmLabel: 'Khôi phục',
+      confirmVariant: 'solid',
+      onConfirm: async () => {
+        await onRestoreFaulty(item.id)
+        toast.success('Đã khôi phục sản phẩm về kho.')
+      },
+    })
+  }
+
   return (
     <div className="flex flex-col gap-6">
       {/* Flat Header — unified 40px buttons */}
@@ -292,14 +364,27 @@ export function InventoryView({
           <div className="flex flex-wrap items-center gap-2">
             <AppButton
               size="md"
-              onClick={async () => {
+              onClick={() => {
                 const count = selectedArray.length
-                await onBulkMarkFaulty(
-                  selectedArray.map((i) => i.id),
-                  'Đánh dấu lỗi hàng loạt',
-                )
-                setSelectedIds(new Set())
-                toast.success(`Đã đánh dấu lỗi ${count} mục.`)
+                setPendingConfirm({
+                  title: `Đánh dấu lỗi ${count} mục?`,
+                  description: (
+                    <>
+                      Đánh dấu Bị lỗi cho <b>{count}</b> tài khoản / key đã chọn (và tự động đồng
+                      bộ khóa bán sang Kho Mail nếu có liên kết). Bạn vẫn có thể khôi phục lại sau.
+                    </>
+                  ),
+                  confirmLabel: `Báo lỗi (${count})`,
+                  confirmVariant: 'destructive',
+                  onConfirm: async () => {
+                    await onBulkMarkFaulty(
+                      selectedArray.map((i) => i.id),
+                      'Đánh dấu lỗi hàng loạt',
+                    )
+                    setSelectedIds(new Set())
+                    toast.success(`Đã đánh dấu lỗi ${count} mục.`)
+                  },
+                })
               }}
               icon={<ShieldAlert />}
               iconPosition="start"
@@ -569,10 +654,7 @@ export function InventoryView({
                             </AppButtonGroupItem>
                           ) : (
                             <AppButtonGroupItem
-                              onClick={async () => {
-                                await onRestoreFaulty(item.id)
-                                toast.success('Đã khôi phục sản phẩm về kho.')
-                              }}
+                              onClick={() => requestRestoreFaulty(item)}
                               className="gap-1.5 px-3"
                             >
                               <RotateCcw />
@@ -609,29 +691,13 @@ export function InventoryView({
                       <AppMenuContent align="end">
                         {unpaidAssignments.length > 0 && (
                           <>
-                            <AppMenuItem
-                              onSelect={async () => {
-                                const target = unpaidAssignments[0]
-                                await onConfirmPayment(item.id, target.id)
-                                toast.success(`Đã xác nhận thanh toán · +${formatVND(target.soldPrice)}`)
-                              }}
-                            >
+                            <AppMenuItem onSelect={() => requestConfirmPayment(item, unpaidAssignments[0])}>
                               <AppMenuItemIcon>
                                 <Check />
                               </AppMenuItemIcon>
                               <span>Xác nhận đã thu ({formatVND(unpaidAssignments[0].soldPrice)})</span>
                             </AppMenuItem>
-                            <AppMenuItem
-                              onSelect={async () => {
-                                const target = unpaidAssignments[0]
-                                await onCancelUnpaid(item.id, target.id)
-                                toast.success(
-                                  item.status === 'faulty'
-                                    ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
-                                    : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
-                                )
-                              }}
-                            >
+                            <AppMenuItem onSelect={() => requestCancelUnpaid(item, unpaidAssignments[0])}>
                               <AppMenuItemIcon>
                                 <RotateCcw />
                               </AppMenuItemIcon>
@@ -947,10 +1013,7 @@ export function InventoryView({
                                 </AppButtonGroupItem>
                               ) : (
                                 <AppButtonGroupItem
-                                  onClick={async () => {
-                                    await onRestoreFaulty(item.id)
-                                    toast.success('Đã khôi phục sản phẩm về kho.')
-                                  }}
+                                  onClick={() => requestRestoreFaulty(item)}
                                   className="gap-1 px-2.5 xl:gap-1.5 xl:px-3.5"
                                 >
                                   <RotateCcw />
@@ -987,29 +1050,13 @@ export function InventoryView({
                           <AppMenuContent align="end">
                             {unpaidAssignments.length > 0 && (
                               <>
-                                <AppMenuItem
-                                  onSelect={async () => {
-                                    const target = unpaidAssignments[0]
-                                    await onConfirmPayment(item.id, target.id)
-                                    toast.success(`Đã xác nhận thanh toán · +${formatVND(target.soldPrice)}`)
-                                  }}
-                                >
+                                <AppMenuItem onSelect={() => requestConfirmPayment(item, unpaidAssignments[0])}>
                                   <AppMenuItemIcon>
                                     <Check />
                                   </AppMenuItemIcon>
                                   <span>Xác nhận đã thu ({formatVND(unpaidAssignments[0].soldPrice)})</span>
                                 </AppMenuItem>
-                                <AppMenuItem
-                                  onSelect={async () => {
-                                    const target = unpaidAssignments[0]
-                                    await onCancelUnpaid(item.id, target.id)
-                                    toast.success(
-                                      item.status === 'faulty'
-                                        ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
-                                        : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
-                                    )
-                                  }}
-                                >
+                                <AppMenuItem onSelect={() => requestCancelUnpaid(item, unpaidAssignments[0])}>
                                   <AppMenuItemIcon>
                                     <RotateCcw />
                                   </AppMenuItemIcon>
@@ -1118,6 +1165,7 @@ export function InventoryView({
           setDeleteTarget(null)
         }}
       />
+      <PendingConfirmAlert prompt={pendingConfirm} onClose={() => setPendingConfirm(null)} />
     </div>
   )
 }

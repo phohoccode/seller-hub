@@ -36,8 +36,10 @@ import {
   AppPopoverContent,
   AppPopoverTitle,
   AppPopoverTrigger,
-  AppTabs,
+  AppSelect,
+  PendingConfirmAlert,
   toast,
+  type ConfirmPrompt,
 } from '@/components/ui'
 import type { ManualTxInput } from '@/hooks/useSellerStore'
 import type {
@@ -207,6 +209,7 @@ export function SalesView({
   const [refundAmount, setRefundAmount] = useState('0')
   const [refundReason, setRefundReason] = useState('')
   const [refundBusy, setRefundBusy] = useState(false)
+  const [pendingConfirm, setPendingConfirm] = useState<ConfirmPrompt | null>(null)
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const blurClass = settings.privacyMode ? 'privacy-blur' : ''
@@ -391,27 +394,128 @@ export function SalesView({
     toast.success(`Đã gia hạn đến ${formatDateVN(nextExpiry)}.`)
   }
 
-  const reclaimSlot = async (sale: InventorySaleRow) => {
-    if (isAssignmentUnpaid(sale.assignment)) {
-      await onCancelUnpaid(sale.item.id, sale.assignment.id)
-      toast.success(
-        sale.item.status === 'faulty'
-          ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
-          : 'Đã thu hồi — tài khoản trở về Sẵn sàng trong kho.',
-      )
-      return
-    }
-    await onUpdateAssignment(sale.item.id, sale.assignment.id, { status: 'expired' })
-    toast.success(
-      sale.item.status === 'faulty'
-        ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
-        : 'Đã thu hồi — sản phẩm sẵn sàng bán lại cho khách mới.',
-    )
+  const reclaimSlot = (sale: InventorySaleRow) => {
+    const unpaid = isAssignmentUnpaid(sale.assignment)
+    setPendingConfirm({
+      title: unpaid ? 'Thu hồi về kho?' : 'Thu hồi / Kết thúc đơn này?',
+      description: unpaid ? (
+        <>
+          Hủy đơn chờ thanh toán của <b>{sale.assignment.customerName}</b>?{' '}
+          {sale.item.status === 'faulty'
+            ? 'Tài khoản vẫn giữ nguyên trạng thái Bị lỗi.'
+            : 'Tài khoản sẽ trở về trạng thái Sẵn sàng trong kho.'}
+        </>
+      ) : (
+        <>
+          Đánh dấu đơn của <b>{sale.assignment.customerName}</b> đã kết thúc / hết hạn và thu hồi
+          slot về kho để bán lại cho khách mới?
+        </>
+      ),
+      confirmLabel: unpaid ? 'Thu hồi về kho' : 'Thu hồi đơn',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        if (unpaid) {
+          await onCancelUnpaid(sale.item.id, sale.assignment.id)
+          toast.success(
+            sale.item.status === 'faulty'
+              ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+              : 'Đã thu hồi — tài khoản trở về Sẵn sàng trong kho.',
+          )
+          return
+        }
+        await onUpdateAssignment(sale.item.id, sale.assignment.id, { status: 'expired' })
+        toast.success(
+          sale.item.status === 'faulty'
+            ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+            : 'Đã thu hồi — sản phẩm sẵn sàng bán lại cho khách mới.',
+        )
+      },
+    })
   }
 
-  const handleConfirmPaid = async (sale: InventorySaleRow) => {
-    await onConfirmPayment(sale.item.id, sale.assignment.id)
-    toast.success(`Đã xác nhận thanh toán · +${formatVND(sale.assignment.soldPrice)}`)
+  const handleConfirmPaid = (sale: InventorySaleRow) => {
+    setPendingConfirm({
+      title: 'Xác nhận đã thu tiền?',
+      description: (
+        <>
+          Xác nhận đã thu{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+            {formatVND(sale.assignment.soldPrice)}
+          </span>{' '}
+          từ khách <b>{sale.assignment.customerName}</b> và ghi vào Doanh thu hôm nay?
+        </>
+      ),
+      confirmLabel: `Thu ${formatVND(sale.assignment.soldPrice)}`,
+      confirmVariant: 'solid',
+      onConfirm: async () => {
+        await onConfirmPayment(sale.item.id, sale.assignment.id)
+        toast.success(`Đã xác nhận thanh toán · +${formatVND(sale.assignment.soldPrice)}`)
+      },
+    })
+  }
+
+  const requestCompleteServiceOrder = (order: ServiceOrder) => {
+    setPendingConfirm({
+      title: 'Xác nhận đã lên slot xong?',
+      description: (
+        <>
+          Xác nhận bên thứ 3 đã lên slot thành công cho email{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+            {order.customerEmail}
+          </span>{' '}
+          (khách <b>{order.customerName}</b>)?
+        </>
+      ),
+      confirmLabel: 'Đã lên slot',
+      confirmVariant: 'solid',
+      onConfirm: async () => {
+        await onCompleteServiceOrder(order.id)
+        toast.success('Đã xác nhận lên slot xong.')
+      },
+    })
+  }
+
+  const requestConfirmServicePayment = (order: ServiceOrder) => {
+    setPendingConfirm({
+      title: 'Xác nhận đã thu tiền đơn Add Slot?',
+      description: (
+        <>
+          Xác nhận đã thu{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+            {formatVND(order.soldPrice)}
+          </span>{' '}
+          từ khách <b>{order.customerName}</b> (<span className="font-mono">{order.customerEmail}</span>)
+          và ghi vào Doanh thu hôm nay?
+        </>
+      ),
+      confirmLabel: `Thu ${formatVND(order.soldPrice)}`,
+      confirmVariant: 'solid',
+      onConfirm: async () => {
+        await onConfirmServicePayment(order.id)
+        toast.success(`Đã thu ${formatVND(order.soldPrice)}.`)
+      },
+    })
+  }
+
+  const requestCancelServiceOrder = (order: ServiceOrder) => {
+    setPendingConfirm({
+      title: 'Hủy đơn Add Slot?',
+      description: (
+        <>
+          Hủy đơn Add Slot của <b>{order.customerName}</b> (
+          <span className="font-mono">{order.customerEmail}</span>)
+          {order.thirdPartyCost > 0
+            ? ` và xóa luôn phiếu chi bên thứ 3 (${formatVND(order.thirdPartyCost)}) trong Sổ Thu & Chi?`
+            : '?'}
+        </>
+      ),
+      confirmLabel: 'Hủy đơn',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        await onCancelServiceOrder(order.id, true)
+        toast.success('Đã hủy đơn Add Slot.')
+      },
+    })
   }
 
   const handleCopyDelivery = (sale: InventorySaleRow) => {
@@ -466,7 +570,7 @@ export function SalesView({
       </div>
 
       {/* Flat Filter Strip — uniform 40px height */}
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <AppInput
           surface="page"
           value={search}
@@ -474,22 +578,23 @@ export function SalesView({
           placeholder="Tìm khách hàng, Zalo, email, bên thứ 3..."
           clearLabel="Xóa"
           start={<Search />}
-          className="w-full lg:w-80"
+          className="w-full sm:w-88"
         />
 
-        <AppTabs
-          aria-label="Lọc đơn hàng"
-          value={filter}
-          onValueChange={setFilter}
-          size="md"
-          options={[
-            { value: 'active', label: `Đang dùng (${counts.active})` },
-            { value: 'pending_slot', label: `Chờ lên slot (${counts.pendingSlot})` },
-            { value: 'unpaid', label: `Chờ thanh toán (${counts.unpaid})` },
-            { value: 'expiry_alert', label: `Sắp / Quá hạn (${counts.expiryAlert})` },
-            { value: 'history', label: `Lịch sử (${counts.history})` },
-          ]}
-        />
+        <div className="w-full sm:w-60">
+          <AppSelect
+            surface="page"
+            value={filter}
+            onValueChange={(v) => v && setFilter(v as SalesFilter)}
+            options={[
+              { value: 'active', label: `Đang dùng (${counts.active})` },
+              { value: 'pending_slot', label: `Chờ lên slot (${counts.pendingSlot})` },
+              { value: 'unpaid', label: `Chờ thanh toán (${counts.unpaid})` },
+              { value: 'expiry_alert', label: `Sắp / Quá hạn (${counts.expiryAlert})` },
+              { value: 'history', label: `Lịch sử (${counts.history})` },
+            ]}
+          />
+        </div>
       </div>
 
       {/* Mobile Stacked Cards + Desktop Flat Table */}
@@ -611,10 +716,7 @@ export function SalesView({
                             <AppButton
                               size="sm"
                               variant="primary"
-                              onClick={async () => {
-                                await onCompleteServiceOrder(order.id)
-                                toast.success('Đã xác nhận lên slot xong.')
-                              }}
+                              onClick={() => requestCompleteServiceOrder(order)}
                               icon={<CheckCircle2 />}
                               iconPosition="start"
                             >
@@ -624,10 +726,7 @@ export function SalesView({
                             <AppButton
                               size="sm"
                               variant="primary"
-                              onClick={async () => {
-                                await onConfirmServicePayment(order.id)
-                                toast.success(`Đã thu ${formatVND(order.soldPrice)}.`)
-                              }}
+                              onClick={() => requestConfirmServicePayment(order)}
                               icon={<Check />}
                               iconPosition="start"
                             >
@@ -674,12 +773,7 @@ export function SalesView({
                                 <span>Copy tin báo khách</span>
                               </AppMenuItem>
                               {unpaid && order.status === 'pending_slot' && (
-                                <AppMenuItem
-                                  onSelect={async () => {
-                                    await onConfirmServicePayment(order.id)
-                                    toast.success(`Đã thu ${formatVND(order.soldPrice)}.`)
-                                  }}
-                                >
+                                <AppMenuItem onSelect={() => requestConfirmServicePayment(order)}>
                                   <AppMenuItemIcon>
                                     <Check />
                                   </AppMenuItemIcon>
@@ -697,10 +791,7 @@ export function SalesView({
                               )}
                               <AppMenuItem
                                 destructive
-                                onSelect={async () => {
-                                  await onCancelServiceOrder(order.id, true)
-                                  toast.success('Đã hủy đơn Add Slot.')
-                                }}
+                                onSelect={() => requestCancelServiceOrder(order)}
                               >
                                 <AppMenuItemIcon>
                                   <RotateCcw />
@@ -1013,10 +1104,7 @@ export function SalesView({
                                 <AppButton
                                   size="md"
                                   variant="primary"
-                                  onClick={async () => {
-                                    await onCompleteServiceOrder(order.id)
-                                    toast.success('Đã xác nhận lên slot xong.')
-                                  }}
+                                  onClick={() => requestCompleteServiceOrder(order)}
                                   icon={<CheckCircle2 />}
                                   iconPosition="start"
                                 >
@@ -1026,10 +1114,7 @@ export function SalesView({
                                 <AppButton
                                   size="md"
                                   variant="primary"
-                                  onClick={async () => {
-                                    await onConfirmServicePayment(order.id)
-                                    toast.success(`Đã thu ${formatVND(order.soldPrice)}.`)
-                                  }}
+                                  onClick={() => requestConfirmServicePayment(order)}
                                   icon={<Check />}
                                   iconPosition="start"
                                 >
@@ -1076,12 +1161,7 @@ export function SalesView({
                                     <span>Copy tin báo khách</span>
                                   </AppMenuItem>
                                   {unpaid && order.status === 'pending_slot' && (
-                                    <AppMenuItem
-                                      onSelect={async () => {
-                                        await onConfirmServicePayment(order.id)
-                                        toast.success(`Đã thu ${formatVND(order.soldPrice)}.`)
-                                      }}
-                                    >
+                                    <AppMenuItem onSelect={() => requestConfirmServicePayment(order)}>
                                       <AppMenuItemIcon>
                                         <Check />
                                       </AppMenuItemIcon>
@@ -1099,10 +1179,7 @@ export function SalesView({
                                   )}
                                   <AppMenuItem
                                     destructive
-                                    onSelect={async () => {
-                                      await onCancelServiceOrder(order.id, true)
-                                      toast.success('Đã hủy đơn Add Slot.')
-                                    }}
+                                    onSelect={() => requestCancelServiceOrder(order)}
                                   >
                                     <AppMenuItemIcon>
                                       <RotateCcw />
@@ -1367,6 +1444,7 @@ export function SalesView({
           </form>
         </AppDialogContent>
       </AppDialog>
+      <PendingConfirmAlert prompt={pendingConfirm} onClose={() => setPendingConfirm(null)} />
     </div>
   )
 }

@@ -204,7 +204,7 @@ export function AddEditItemModal({
 
   return (
     <AppDialog open={open} onOpenChange={onOpenChange} snapPoints={[0.72, 0.94]} defaultSnapPoint={0.72}>
-      <AppDialogContent className="md:max-w-xl">
+      <AppDialogContent className="md:max-w-2xl">
         <AppDialogHeader>
           <AppDialogTitle>{isEdit ? 'Chỉnh sửa sản phẩm' : 'Thêm vào kho'}</AppDialogTitle>
         </AppDialogHeader>
@@ -272,7 +272,7 @@ export function AddEditItemModal({
               })}
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex min-w-0 flex-col gap-1.5">
                 <span className="text-xs font-medium opacity-70">Giá nhập (VNĐ)</span>
                 <AppInput

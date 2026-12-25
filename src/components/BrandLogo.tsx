@@ -27,9 +27,9 @@ export function BrandLogo({
           strokeWidth="1.2"
           strokeLinecap="round"
         />
-        {/* Seamless Geometric S Monogram */}
+        {/* Seamless Geometric P Monogram */}
         <path
-          d="M20.25 9.25H13.88C11.67 9.25 9.88 11.04 9.88 13.25C9.88 14.5 10.56 15.38 12.25 15.62L19.75 16.38C21.44 16.62 22.12 17.5 22.12 18.75C22.12 20.96 20.33 22.75 18.12 22.75H11.75"
+          d="M11.75 22.75V9.25H16.5A3.75 3.75 0 0 1 16.5 16.75H11.75"
           stroke="currentColor"
           strokeWidth="2.9"
           strokeLinecap="round"

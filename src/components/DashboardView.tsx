@@ -12,8 +12,10 @@ import {
   AppButton,
   AppCard,
   AppTabs,
+  PendingConfirmAlert,
   RollingCounter,
   toast,
+  type ConfirmPrompt,
 } from '@/components/ui'
 import type {
   AccentColor,
@@ -122,6 +124,7 @@ export function DashboardView({
   onConfirmServicePayment: (orderId: string) => Promise<unknown>
   onCancelServiceOrder: (orderId: string, revertThirdPartyExpense?: boolean) => Promise<void>
 }) {
+  const [pendingConfirm, setPendingConfirm] = useState<ConfirmPrompt | null>(null)
   const today = todayDateStr()
   const yesterday = addDaysToDate(today, -1)
   const start7Days = addDaysToDate(today, -6)
@@ -679,21 +682,66 @@ export function DashboardView({
                         <div className="flex shrink-0 items-center justify-end gap-2">
                           <AppButton
                             size="sm"
-                            onClick={async () => {
-                              if (entry.kind === 'account') {
-                                await onCancelUnpaid(entry.item.id, entry.assignment.id)
-                                toast.success(
-                                  entry.item.status === 'faulty'
-                                    ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
-                                    : 'Đã thu hồi tài khoản về kho Sẵn sàng.',
-                                )
-                              } else if (entry.kind === 'mail') {
-                                await onCancelUnpaidDirectMail(entry.mail.id)
-                                toast.success('Đã thu hồi mail về Chưa sử dụng.')
-                              } else {
-                                await onCancelServiceOrder(entry.order.id, true)
-                                toast.success('Đã hủy đơn Add Slot.')
+                            onClick={() => {
+                              if (entry.kind === 'service') {
+                                setPendingConfirm({
+                                  title: 'Hủy đơn Add Slot?',
+                                  description: (
+                                    <>
+                                      Hủy đơn của <b>{entry.customerName}</b> (
+                                      <span className="font-mono">{entry.primaryLabel}</span>) và
+                                      hoàn tác phiếu chi bên thứ 3 nếu có?
+                                    </>
+                                  ),
+                                  confirmLabel: 'Hủy đơn',
+                                  confirmVariant: 'destructive',
+                                  onConfirm: async () => {
+                                    await onCancelServiceOrder(entry.order.id, true)
+                                    toast.success('Đã hủy đơn Add Slot.')
+                                  },
+                                })
+                                return
                               }
+                              if (entry.kind === 'mail') {
+                                setPendingConfirm({
+                                  title: 'Thu hồi mail về Chưa sử dụng?',
+                                  description: (
+                                    <>
+                                      Thu hồi đơn chờ thanh toán của <b>{entry.customerName}</b>{' '}
+                                      cho mail <span className="font-mono">{entry.primaryLabel}</span>?
+                                    </>
+                                  ),
+                                  confirmLabel: 'Thu hồi',
+                                  confirmVariant: 'destructive',
+                                  onConfirm: async () => {
+                                    await onCancelUnpaidDirectMail(entry.mail.id)
+                                    toast.success('Đã thu hồi mail về Chưa sử dụng.')
+                                  },
+                                })
+                                return
+                              }
+                              setPendingConfirm({
+                                title: 'Thu hồi tài khoản về kho?',
+                                description: (
+                                  <>
+                                    Hủy đơn chờ thanh toán của <b>{entry.customerName}</b> (
+                                    <span className="font-mono">{entry.primaryLabel}</span>)?{' '}
+                                    {entry.item.status === 'faulty'
+                                      ? 'Tài khoản sẽ giữ nguyên trạng thái Bị lỗi.'
+                                      : 'Tài khoản sẽ trở về trạng thái Sẵn sàng trong kho.'}
+                                  </>
+                                ),
+                                confirmLabel: 'Thu hồi',
+                                confirmVariant: 'destructive',
+                                onConfirm: async () => {
+                                  await onCancelUnpaid(entry.item.id, entry.assignment.id)
+                                  toast.success(
+                                    entry.item.status === 'faulty'
+                                      ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+                                      : 'Đã thu hồi tài khoản về kho Sẵn sàng.',
+                                  )
+                                },
+                              })
                             }}
                             icon={<RotateCcw />}
                             iconPosition="start"
@@ -703,16 +751,34 @@ export function DashboardView({
                           <AppButton
                             size="sm"
                             variant="primary"
-                            onClick={async () => {
-                              if (entry.kind === 'account') {
-                                await onConfirmPayment(entry.item.id, entry.assignment.id)
-                              } else if (entry.kind === 'mail') {
-                                await onConfirmDirectMailPayment(entry.mail.id)
-                              } else {
-                                await onConfirmServicePayment(entry.order.id)
-                              }
-                              toast.success(`Đã thu ${formatVND(entry.soldPrice)} vào Doanh thu.`)
-                            }}
+                            onClick={() =>
+                              setPendingConfirm({
+                                title: 'Xác nhận đã thu tiền?',
+                                description: (
+                                  <>
+                                    Xác nhận đã thu{' '}
+                                    <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+                                      {formatVND(entry.soldPrice)}
+                                    </span>{' '}
+                                    từ khách <b>{entry.customerName}</b> (
+                                    <span className="font-mono">{entry.primaryLabel}</span>) và ghi
+                                    vào Doanh thu hôm nay?
+                                  </>
+                                ),
+                                confirmLabel: `Thu ${formatVND(entry.soldPrice)}`,
+                                confirmVariant: 'solid',
+                                onConfirm: async () => {
+                                  if (entry.kind === 'account') {
+                                    await onConfirmPayment(entry.item.id, entry.assignment.id)
+                                  } else if (entry.kind === 'mail') {
+                                    await onConfirmDirectMailPayment(entry.mail.id)
+                                  } else {
+                                    await onConfirmServicePayment(entry.order.id)
+                                  }
+                                  toast.success(`Đã thu ${formatVND(entry.soldPrice)} vào Doanh thu.`)
+                                },
+                              })
+                            }
                             icon={<Check />}
                             iconPosition="start"
                           >
@@ -854,6 +920,8 @@ export function DashboardView({
           </div>
         </div>
       </AppCard>
+
+      <PendingConfirmAlert prompt={pendingConfirm} onClose={() => setPendingConfirm(null)} />
     </div>
   )
 }

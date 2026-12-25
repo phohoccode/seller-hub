@@ -41,8 +41,9 @@ import {
   AppPopoverTitle,
   AppPopoverTrigger,
   AppSelect,
-  AppTabs,
+  PendingConfirmAlert,
   toast,
+  type ConfirmPrompt,
 } from '@/components/ui'
 import type {
   AppSettings,
@@ -122,6 +123,7 @@ export function MailView({
   const [deleteTarget, setDeleteTarget] = useState<
     { type: 'single'; mail: MailEntry } | { type: 'bulk'; mails: MailEntry[] } | null
   >(null)
+  const [pendingConfirm, setPendingConfirm] = useState<ConfirmPrompt | null>(null)
 
   const blurClass = settings.privacyMode ? 'privacy-blur' : ''
 
@@ -261,6 +263,161 @@ export function MailView({
     [selectedEntries],
   )
 
+  const requestConfirmLinkedPayment = (info: ResolvedMailInfo) => {
+    if (!info.linkedItem || !info.activeAssignment) return
+    const itemId = info.linkedItem.id
+    const assignment = info.activeAssignment
+    setPendingConfirm({
+      title: 'Xác nhận đã thu tiền?',
+      description: (
+        <>
+          Xác nhận đã thu{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+            {formatVND(assignment.soldPrice)}
+          </span>{' '}
+          từ khách <b>{assignment.customerName}</b> và ghi vào Doanh thu hôm nay?
+        </>
+      ),
+      confirmLabel: `Thu ${formatVND(assignment.soldPrice)}`,
+      confirmVariant: 'solid',
+      onConfirm: async () => {
+        await onConfirmLinkedPayment(itemId, assignment.id)
+        toast.success(`Đã xác nhận thu tiền · +${formatVND(assignment.soldPrice)}`)
+      },
+    })
+  }
+
+  const requestConfirmDirectPayment = (mail: MailEntry) => {
+    const price = mail.directSoldPrice ?? 0
+    setPendingConfirm({
+      title: 'Xác nhận đã thu tiền mail lẻ?',
+      description: (
+        <>
+          Xác nhận đã thu{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+            {formatVND(price)}
+          </span>{' '}
+          cho mail <span className="font-mono">{mail.email}</span>
+          {mail.directCustomerName ? (
+            <>
+              {' '}
+              (khách <b>{mail.directCustomerName}</b>)
+            </>
+          ) : null}{' '}
+          và ghi vào Doanh thu hôm nay?
+        </>
+      ),
+      confirmLabel: `Thu ${formatVND(price)}`,
+      confirmVariant: 'solid',
+      onConfirm: async () => {
+        await onConfirmDirectPayment(mail.id)
+        toast.success(`Đã thu ${formatVND(price)} vào Doanh thu hôm nay.`)
+      },
+    })
+  }
+
+  const requestCancelUnpaidLinked = (info: ResolvedMailInfo) => {
+    if (!info.linkedItem || !info.activeAssignment) return
+    const linkedItem = info.linkedItem
+    const assignment = info.activeAssignment
+    setPendingConfirm({
+      title: 'Thu hồi tài khoản về kho?',
+      description: (
+        <>
+          Hủy đơn chờ thanh toán của <b>{assignment.customerName}</b>?{' '}
+          {linkedItem.status === 'faulty'
+            ? 'Tài khoản vẫn giữ nguyên trạng thái Bị lỗi.'
+            : 'Tài khoản sẽ trở về trạng thái Sẵn sàng trong kho.'}
+        </>
+      ),
+      confirmLabel: 'Thu hồi về kho',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        await onCancelUnpaidLinked(linkedItem.id, assignment.id)
+        toast.success(
+          linkedItem.status === 'faulty'
+            ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
+            : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
+        )
+      },
+    })
+  }
+
+  const requestCancelUnpaidDirect = (mail: MailEntry) => {
+    setPendingConfirm({
+      title: 'Thu hồi mail về Chưa sử dụng?',
+      description: (
+        <>
+          Hủy đơn bán lẻ chờ thanh toán cho{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+            {mail.email}
+          </span>{' '}
+          và đưa mail về lại Chưa sử dụng?
+        </>
+      ),
+      confirmLabel: 'Thu hồi',
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        await onCancelUnpaidDirect(mail.id)
+        toast.success('Đã thu hồi mail về Chưa sử dụng.')
+      },
+    })
+  }
+
+  const requestRestoreUnused = (mail: MailEntry) => {
+    setPendingConfirm({
+      title: 'Khôi phục mail?',
+      description: (
+        <>
+          Gỡ đánh dấu lỗi cho{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+            {mail.email}
+          </span>{' '}
+          và đồng bộ mở khóa tài khoản liên kết (nếu có)?
+        </>
+      ),
+      confirmLabel: 'Khôi phục',
+      confirmVariant: 'solid',
+      onConfirm: async () => {
+        await onRestoreUnused(mail.id)
+        toast.success('Đã khôi phục mail.')
+      },
+    })
+  }
+
+  const requestMarkFaulty = (targets: MailEntry[], clearSelection = false) => {
+    if (targets.length === 0) return
+    const isSingle = targets.length === 1
+    setPendingConfirm({
+      title: isSingle ? 'Báo lỗi / Khóa mail này?' : `Báo lỗi ${targets.length} mail đã chọn?`,
+      description: isSingle ? (
+        <>
+          Đánh dấu{' '}
+          <span className="font-mono font-semibold text-neutral-900 dark:text-white">
+            {targets[0].email}
+          </span>{' '}
+          là Bị lỗi / Khóa? Tài khoản liên kết bên Kho hàng (nếu có) cũng sẽ tự động khóa không cho
+          bán.
+        </>
+      ) : (
+        <>
+          Đánh dấu lỗi cho <b>{targets.length}</b> mail đã chọn (tự động đồng bộ khóa sang Kho hàng
+          nếu có liên kết)?
+        </>
+      ),
+      confirmLabel: isSingle ? 'Báo lỗi / Khóa' : `Báo lỗi (${targets.length})`,
+      confirmVariant: 'destructive',
+      onConfirm: async () => {
+        await onMarkFaultyBulk(
+          targets.map((m) => m.id),
+          isSingle ? 'Mail lỗi / bị khóa' : 'Đánh dấu lỗi hàng loạt',
+        )
+        if (clearSelection) setSelectedIds(new Set())
+        toast.success(isSingle ? 'Đã đánh dấu mail lỗi.' : `Đã báo lỗi ${targets.length} mail.`)
+      },
+    })
+  }
+
   const copyText = async (key: string, value: string, label: string) => {
     try {
       await navigator.clipboard.writeText(value)
@@ -363,19 +520,19 @@ export function MailView({
       )}
 
       {/* Search & Filters */}
-      <div className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <AppInput
-            surface="page"
-            value={search}
-            onValueChange={setSearch}
-            placeholder="Tìm email, mail khôi phục, khách hàng, nguồn nhập..."
-            clearLabel="Xóa"
-            start={<Search />}
-            className="w-full lg:w-88"
-          />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <AppInput
+          surface="page"
+          value={search}
+          onValueChange={setSearch}
+          placeholder="Tìm email, mail khôi phục, khách hàng, nguồn nhập..."
+          clearLabel="Xóa"
+          start={<Search />}
+          className="w-full lg:w-88"
+        />
 
-          <div className="w-full sm:w-72">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="w-full sm:w-64">
             <AppSelect
               surface="page"
               options={planOptions}
@@ -383,22 +540,20 @@ export function MailView({
               onValueChange={(v) => v && setPlanFilter(v)}
             />
           </div>
-        </div>
-
-        <div className="min-w-0">
-          <AppTabs
-            aria-label="Lọc trạng thái Kho Mail"
-            value={statusFilter}
-            onValueChange={setStatusFilter}
-            size="md"
-            options={[
-              { value: 'all', label: `Tất cả (${counts.all})` },
-              { value: 'unused', label: `Chưa dùng (${counts.unused})` },
-              { value: 'upgraded_ready', label: `Đã lên gói (${counts.upgradedReady})` },
-              { value: 'sold', label: `Đã bán (${counts.sold})` },
-              { value: 'faulty', label: `Lỗi (${counts.faulty})` },
-            ]}
-          />
+          <div className="w-full sm:w-52">
+            <AppSelect
+              surface="page"
+              value={statusFilter}
+              onValueChange={(v) => v && setStatusFilter(v as MailStatusFilter)}
+              options={[
+                { value: 'all', label: `Mọi trạng thái (${counts.all})` },
+                { value: 'unused', label: `Chưa dùng (${counts.unused})` },
+                { value: 'upgraded_ready', label: `Đã lên gói (${counts.upgradedReady})` },
+                { value: 'sold', label: `Đã bán (${counts.sold})` },
+                { value: 'faulty', label: `Lỗi (${counts.faulty})` },
+              ]}
+            />
+          </div>
         </div>
       </div>
 
@@ -429,15 +584,12 @@ export function MailView({
 
             <AppButton
               size="md"
-              onClick={async () => {
-                const count = selectedEntries.length
-                await onMarkFaultyBulk(
-                  selectedEntries.map((s) => s.mail.id),
-                  'Đánh dấu lỗi hàng loạt',
+              onClick={() =>
+                requestMarkFaulty(
+                  selectedEntries.map((s) => s.mail),
+                  true,
                 )
-                setSelectedIds(new Set())
-                toast.success(`Đã báo lỗi ${count} mail.`)
-              }}
+              }
               icon={<ShieldAlert />}
               iconPosition="start"
             >
@@ -670,15 +822,7 @@ export function MailView({
                         )}
                         {info.state === 'unpaid_upgraded' && info.linkedItem && info.activeAssignment && (
                           <AppButtonGroupItem
-                            onClick={async () => {
-                              await onConfirmLinkedPayment(
-                                info.linkedItem!.id,
-                                info.activeAssignment!.id,
-                              )
-                              toast.success(
-                                `Đã xác nhận thu tiền · +${formatVND(info.activeAssignment!.soldPrice)}`,
-                              )
-                            }}
+                            onClick={() => requestConfirmLinkedPayment(info)}
                             className="gap-1.5 px-3 text-emerald-600 dark:text-emerald-400"
                           >
                             <Check />
@@ -687,12 +831,7 @@ export function MailView({
                         )}
                         {info.state === 'unpaid_direct' && (
                           <AppButtonGroupItem
-                            onClick={async () => {
-                              await onConfirmDirectPayment(mail.id)
-                              toast.success(
-                                `Đã thu ${formatVND(mail.directSoldPrice ?? 0)} vào Doanh thu hôm nay.`,
-                              )
-                            }}
+                            onClick={() => requestConfirmDirectPayment(mail)}
                             className="gap-1.5 px-3 text-emerald-600 dark:text-emerald-400"
                           >
                             <Check />
@@ -710,10 +849,7 @@ export function MailView({
                         )}
                         {info.state === 'faulty' && (
                           <AppButtonGroupItem
-                            onClick={async () => {
-                              await onRestoreUnused(mail.id)
-                              toast.success('Đã khôi phục mail.')
-                            }}
+                            onClick={() => requestRestoreUnused(mail)}
                             className="gap-1.5 px-3"
                           >
                             <RotateCcw />
@@ -744,19 +880,7 @@ export function MailView({
                         )}
                         {info.state === 'unpaid_upgraded' && info.linkedItem && info.activeAssignment && (
                           <>
-                            <AppMenuItem
-                              onSelect={async () => {
-                                await onCancelUnpaidLinked(
-                                  info.linkedItem!.id,
-                                  info.activeAssignment!.id,
-                                )
-                                toast.success(
-                                  info.linkedItem?.status === 'faulty'
-                                    ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
-                                    : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
-                                )
-                              }}
-                            >
+                            <AppMenuItem onSelect={() => requestCancelUnpaidLinked(info)}>
                               <AppMenuItemIcon>
                                 <RotateCcw />
                               </AppMenuItemIcon>
@@ -767,12 +891,7 @@ export function MailView({
                         )}
                         {info.state === 'unpaid_direct' && (
                           <>
-                            <AppMenuItem
-                              onSelect={async () => {
-                                await onCancelUnpaidDirect(mail.id)
-                                toast.success('Đã thu hồi mail về Chưa sử dụng.')
-                              }}
-                            >
+                            <AppMenuItem onSelect={() => requestCancelUnpaidDirect(mail)}>
                               <AppMenuItemIcon>
                                 <RotateCcw />
                               </AppMenuItemIcon>
@@ -788,12 +907,7 @@ export function MailView({
                           <span>Chỉnh sửa thông tin</span>
                         </AppMenuItem>
                         {info.state !== 'faulty' && (
-                          <AppMenuItem
-                            onSelect={async () => {
-                              await onMarkFaultyBulk([mail.id], 'Mail lỗi / bị khóa')
-                              toast.success('Đã đánh dấu mail lỗi.')
-                            }}
-                          >
+                          <AppMenuItem onSelect={() => requestMarkFaulty([mail])}>
                             <AppMenuItemIcon>
                               <ShieldAlert />
                             </AppMenuItemIcon>
@@ -1040,15 +1154,7 @@ export function MailView({
                             )}
                             {info.state === 'unpaid_upgraded' && info.linkedItem && info.activeAssignment && (
                               <AppButtonGroupItem
-                                onClick={async () => {
-                                  await onConfirmLinkedPayment(
-                                    info.linkedItem!.id,
-                                    info.activeAssignment!.id,
-                                  )
-                                  toast.success(
-                                    `Đã xác nhận thu tiền · +${formatVND(info.activeAssignment!.soldPrice)}`,
-                                  )
-                                }}
+                                onClick={() => requestConfirmLinkedPayment(info)}
                                 className="gap-1.5 px-3 text-emerald-600 dark:text-emerald-400"
                               >
                                 <Check />
@@ -1057,12 +1163,7 @@ export function MailView({
                             )}
                             {info.state === 'unpaid_direct' && (
                               <AppButtonGroupItem
-                                onClick={async () => {
-                                  await onConfirmDirectPayment(mail.id)
-                                  toast.success(
-                                    `Đã thu ${formatVND(mail.directSoldPrice ?? 0)} vào Doanh thu hôm nay.`,
-                                  )
-                                }}
+                                onClick={() => requestConfirmDirectPayment(mail)}
                                 className="gap-1.5 px-3 text-emerald-600 dark:text-emerald-400"
                               >
                                 <Check />
@@ -1080,10 +1181,7 @@ export function MailView({
                             )}
                             {info.state === 'faulty' && (
                               <AppButtonGroupItem
-                                onClick={async () => {
-                                  await onRestoreUnused(mail.id)
-                                  toast.success('Đã khôi phục mail.')
-                                }}
+                                onClick={() => requestRestoreUnused(mail)}
                                 className="gap-1.5 px-3"
                               >
                                 <RotateCcw />
@@ -1114,19 +1212,7 @@ export function MailView({
                             )}
                             {info.state === 'unpaid_upgraded' && info.linkedItem && info.activeAssignment && (
                               <>
-                                <AppMenuItem
-                                  onSelect={async () => {
-                                    await onCancelUnpaidLinked(
-                                      info.linkedItem!.id,
-                                      info.activeAssignment!.id,
-                                    )
-                                    toast.success(
-                                      info.linkedItem?.status === 'faulty'
-                                        ? 'Đã thu hồi đơn (tài khoản giữ trạng thái Bị lỗi).'
-                                        : 'Đã thu hồi tài khoản về trạng thái Sẵn sàng.',
-                                    )
-                                  }}
-                                >
+                                <AppMenuItem onSelect={() => requestCancelUnpaidLinked(info)}>
                                   <AppMenuItemIcon>
                                     <RotateCcw />
                                   </AppMenuItemIcon>
@@ -1137,12 +1223,7 @@ export function MailView({
                             )}
                             {info.state === 'unpaid_direct' && (
                               <>
-                                <AppMenuItem
-                                  onSelect={async () => {
-                                    await onCancelUnpaidDirect(mail.id)
-                                    toast.success('Đã thu hồi mail về Chưa sử dụng.')
-                                  }}
-                                >
+                                <AppMenuItem onSelect={() => requestCancelUnpaidDirect(mail)}>
                                   <AppMenuItemIcon>
                                     <RotateCcw />
                                   </AppMenuItemIcon>
@@ -1158,12 +1239,7 @@ export function MailView({
                               <span>Chỉnh sửa thông tin</span>
                             </AppMenuItem>
                             {info.state !== 'faulty' && (
-                              <AppMenuItem
-                                onSelect={async () => {
-                                  await onMarkFaultyBulk([mail.id], 'Mail lỗi / bị khóa')
-                                  toast.success('Đã đánh dấu mail lỗi.')
-                                }}
-                              >
+                              <AppMenuItem onSelect={() => requestMarkFaulty([mail])}>
                                 <AppMenuItemIcon>
                                   <ShieldAlert />
                                 </AppMenuItemIcon>
@@ -1246,6 +1322,7 @@ export function MailView({
           setDeleteTarget(null)
         }}
       />
+      <PendingConfirmAlert prompt={pendingConfirm} onClose={() => setPendingConfirm(null)} />
     </div>
   )
 }

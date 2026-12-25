@@ -466,3 +466,39 @@ export function AppConfirmAlert({
     </AppAlertDialog>
   )
 }
+
+export interface ConfirmPrompt {
+  title: ReactNode
+  description: ReactNode
+  confirmLabel: string
+  confirmVariant?: DialogButtonVariant
+  cancelLabel?: string
+  onConfirm: () => void | Promise<void>
+}
+
+export function PendingConfirmAlert({
+  prompt,
+  onClose,
+}: {
+  prompt: ConfirmPrompt | null
+  onClose: () => void
+}) {
+  return (
+    <AppConfirmAlert
+      open={Boolean(prompt)}
+      onOpenChange={(open) => {
+        if (!open) onClose()
+      }}
+      title={prompt?.title ?? ''}
+      description={prompt?.description ?? null}
+      cancelLabel={prompt?.cancelLabel ?? 'Hủy'}
+      confirmLabel={prompt?.confirmLabel ?? 'Xác nhận'}
+      confirmVariant={prompt?.confirmVariant ?? 'destructive'}
+      onConfirm={async () => {
+        if (!prompt) return
+        await prompt.onConfirm()
+        onClose()
+      }}
+    />
+  )
+}

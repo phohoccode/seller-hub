@@ -27,9 +27,9 @@
     stroke-linecap="round"
   />
 
-  <!-- Seamless Apple 'S' Vault Monogram -->
+  <!-- Seamless Apple 'P' Vault Monogram -->
   <path
-    d="M322 148H222C186.65 148 158 176.65 158 212C158 232 169 246 196 250L316 262C343 266 354 280 354 300C354 335.35 325.35 364 290 364H190"
+    d="M188 364V148H264A60 60 0 0 1 264 268H188"
     stroke="url(#sh_s)"
     stroke-width="46"
     stroke-linecap="round"
