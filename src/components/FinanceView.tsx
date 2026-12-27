@@ -21,6 +21,7 @@ import {
   AppMenuItem,
   AppMenuItemIcon,
   AppMenuTrigger,
+  AppSelect,
   AppTabs,
   RollingCounter,
   toast,
@@ -43,6 +44,19 @@ import {
 type PeriodMode = 'day' | 'week' | 'month' | 'all'
 type TypeFilter = 'all' | TransactionType
 type CategoryFilter = 'all' | TransactionCategory
+
+const PERIOD_OPTIONS: Array<{ value: PeriodMode; label: string }> = [
+  { value: 'day', label: 'Theo ngày' },
+  { value: 'week', label: '7 ngày' },
+  { value: 'month', label: 'Trong tháng' },
+  { value: 'all', label: 'Tất cả' },
+]
+
+const TYPE_FILTER_OPTIONS: Array<{ value: TypeFilter; label: string }> = [
+  { value: 'all', label: 'Tất cả' },
+  { value: 'income', label: 'Thu' },
+  { value: 'expense', label: 'Chi' },
+]
 
 export function FinanceView({
   transactions,
@@ -345,21 +359,52 @@ export function FinanceView({
 
       {/* Unified Toolbar + Clean 4-Column Flat Ledger Table */}
       <section className="flex min-w-0 flex-col gap-4">
-        <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        {/* Mobile Compact Filters: Search + 2-column Select (< md) */}
+        <div className="flex min-w-0 flex-col gap-2 md:hidden">
+          <AppInput
+            surface="page"
+            value={search}
+            onValueChange={setSearch}
+            placeholder="Tìm nội dung, khách hàng..."
+            clearLabel="Xóa"
+            start={<Search />}
+            className="w-full"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <div className="min-w-0">
+              <AppSelect
+                surface="page"
+                value={period}
+                onValueChange={(v) => v && setPeriod(v as PeriodMode)}
+                options={PERIOD_OPTIONS}
+              />
+            </div>
+            <div className="min-w-0">
+              <AppSelect
+                surface="page"
+                value={typeFilter}
+                onValueChange={(v) => v && setTypeFilter(v as TypeFilter)}
+                options={[
+                  { value: 'all', label: 'Tất cả Thu/Chi' },
+                  { value: 'income', label: 'Chỉ Thu' },
+                  { value: 'expense', label: 'Chỉ Chi' },
+                ]}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop Unified Toolbar (>= md) */}
+        <div className="hidden min-w-0 gap-3 md:flex md:flex-col xl:flex-row xl:items-center xl:justify-between">
           <AppTabs
             aria-label="Kỳ thống kê"
             value={period}
             onValueChange={setPeriod}
             size="md"
-            options={[
-              { value: 'day', label: 'Theo ngày' },
-              { value: 'week', label: '7 ngày' },
-              { value: 'month', label: 'Trong tháng' },
-              { value: 'all', label: 'Tất cả' },
-            ]}
+            options={PERIOD_OPTIONS}
           />
 
-          <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-center gap-2.5">
             <AppInput
               surface="page"
               value={search}
@@ -367,7 +412,7 @@ export function FinanceView({
               placeholder="Tìm nội dung, khách hàng..."
               clearLabel="Xóa"
               start={<Search />}
-              className="w-full sm:w-64"
+              className="w-64"
             />
 
             <AppTabs
@@ -375,11 +420,7 @@ export function FinanceView({
               value={typeFilter}
               onValueChange={setTypeFilter}
               size="md"
-              options={[
-                { value: 'all', label: 'Tất cả' },
-                { value: 'income', label: 'Thu' },
-                { value: 'expense', label: 'Chi' },
-              ]}
+              options={TYPE_FILTER_OPTIONS}
             />
           </div>
         </div>

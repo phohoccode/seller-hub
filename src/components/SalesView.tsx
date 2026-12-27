@@ -821,7 +821,7 @@ export function SalesView({
               ]}
             />
           </div>
-          <div className="w-full sm:w-44">
+          <div className="min-w-0 w-full sm:w-44">
             <AppSelect
               surface="page"
               value={categoryFilter}
@@ -829,7 +829,7 @@ export function SalesView({
               options={categoryOptions}
             />
           </div>
-          <div className="w-full sm:w-40">
+          <div className="min-w-0 w-full sm:w-40">
             <AppSelect
               surface="page"
               value={sortBy}

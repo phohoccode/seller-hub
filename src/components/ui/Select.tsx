@@ -56,14 +56,14 @@ export function AppSelect({
       disabled={disabled}
       name={name}
     >
-      <div className={`flex w-full flex-col gap-1.5 ${className}`}>
+      <div className={`flex w-full min-w-0 flex-col gap-1.5 ${className}`}>
         {label ? (
           <SelectLabel className="text-xs font-medium text-neutral-900/70 dark:text-white/70">
             {label}
           </SelectLabel>
         ) : null}
         <SelectTrigger
-          className={`flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-full border border-black/[0.1] pr-3.5 pl-4 text-sm font-medium text-neutral-900 outline-none select-none transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.12] dark:text-white [&_span]:min-w-0 [&_span]:truncate ${triggerSurface}`}
+          className={`flex h-10 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-full border border-black/[0.1] pr-3.5 pl-4 text-sm font-medium text-neutral-900 outline-none select-none transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.12] dark:text-white [&_span]:min-w-0 [&_span]:truncate ${triggerSurface}`}
         >
           <SelectValue />
           <ChevronDown aria-hidden className="size-4 shrink-0 opacity-60" />
