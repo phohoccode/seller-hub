@@ -43,6 +43,7 @@ export function QuickSellModal({
   initialMode = 'stock',
   initialServiceCategoryId,
   items,
+  serviceOrders = [],
   categories,
   onSell,
   onCreateServiceOrder,
@@ -53,6 +54,7 @@ export function QuickSellModal({
   initialMode?: SellMode
   initialServiceCategoryId?: string
   items: InventoryItem[]
+  serviceOrders?: ServiceOrder[]
   categories: ProductCategory[]
   onSell: (itemId: string, input: SellSlotInput) => Promise<{ deliveryMessage: string }>
   onCreateServiceOrder: (
@@ -100,6 +102,37 @@ export function QuickSellModal({
 
   const safePreselected =
     preselectedItem && getRemainingSlots(preselectedItem) > 0 ? preselectedItem : null
+
+  const recentCustomers = useMemo(() => {
+    const records: Array<{ name: string; contact?: string; email?: string; soldAt: string }> = []
+    for (const it of items) {
+      for (const a of it.assignments) {
+        if (!a.customerName.trim() || a.customerName.trim().toLowerCase() === 'khách lẻ') continue
+        records.push({ name: a.customerName.trim(), contact: a.customerContact?.trim(), soldAt: a.soldAt })
+      }
+    }
+    for (const ord of serviceOrders) {
+      if (!ord.customerName.trim() || ord.customerName.trim().toLowerCase() === 'khách lẻ') continue
+      records.push({
+        name: ord.customerName.trim(),
+        contact: ord.customerContact?.trim(),
+        email: ord.customerEmail?.trim(),
+        soldAt: ord.soldAt,
+      })
+    }
+    records.sort((a, b) => b.soldAt.localeCompare(a.soldAt))
+    const byKey = new Map<string, { name: string; contact?: string; email?: string }>()
+    for (const r of records) {
+      const k = `${r.name.toLowerCase()}|${(r.contact ?? '').toLowerCase()}`
+      const existing = byKey.get(k)
+      if (!existing) {
+        byKey.set(k, { name: r.name, contact: r.contact, email: r.email })
+      } else if (!existing.email && r.email) {
+        existing.email = r.email
+      }
+    }
+    return Array.from(byKey.values()).slice(0, 20)
+  }, [items, serviceOrders])
 
   const [mode, setMode] = useState<SellMode>('stock')
   const [selectedItemId, setSelectedItemId] = useState('')
@@ -641,6 +674,50 @@ export function QuickSellModal({
                         />
                       </div>
                     </div>
+
+                    {(() => {
+                      const q = `${customerName} ${customerContact}`.trim().toLowerCase()
+                      const suggestions = recentCustomers
+                        .filter((c) => {
+                          if (!q) return true
+                          return `${c.name} ${c.contact ?? ''} ${c.email ?? ''}`
+                            .toLowerCase()
+                            .includes(q)
+                        })
+                        .filter(
+                          (c) =>
+                            !(
+                              c.name.toLowerCase() === customerName.trim().toLowerCase() &&
+                              (c.contact ?? '').toLowerCase() === customerContact.trim().toLowerCase()
+                            ),
+                        )
+                        .slice(0, 4)
+                      if (suggestions.length === 0) return null
+                      return (
+                        <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                          <span className="shrink-0 text-[11px] font-medium opacity-55">
+                            Khách quen:
+                          </span>
+                          {suggestions.map((c) => (
+                            <button
+                              key={`${c.name}-${c.contact ?? ''}`}
+                              type="button"
+                              onClick={() => {
+                                setCustomerName(c.name)
+                                if (c.contact) setCustomerContact(c.contact)
+                                if (mode === 'service' && c.email && !customerEmail.trim()) {
+                                  setCustomerEmail(c.email)
+                                }
+                              }}
+                              className="inline-flex h-6 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-black/[0.08] bg-black/[0.03] px-2.5 text-[11px] font-medium text-neutral-700 transition hover:bg-black/[0.07] dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-neutral-200 dark:hover:bg-white/[0.1]"
+                            >
+                              <span>{c.name}</span>
+                              {c.contact && <span className="opacity-55">· {c.contact}</span>}
+                            </button>
+                          ))}
+                        </div>
+                      )
+                    })()}
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="flex min-w-0 flex-col gap-1.5">

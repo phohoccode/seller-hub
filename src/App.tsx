@@ -338,6 +338,7 @@ export function App() {
         preselectedItem={sellTargetItem}
         initialMode={sellInitialMode}
         items={store.items}
+        serviceOrders={store.serviceOrders}
         categories={store.categories}
         onSell={store.sellItemSlot}
         onCreateServiceOrder={store.createServiceOrder}

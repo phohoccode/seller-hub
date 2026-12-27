@@ -283,6 +283,51 @@ export function renderServiceOrderMessage(
   return output.trim()
 }
 
+export function renderRenewalReminderMessage({
+  customerName,
+  productName,
+  targetLabel,
+  expiry,
+  isExpired,
+}: {
+  customerName?: string
+  productName?: string
+  targetLabel?: string
+  expiry?: string
+  isExpired?: boolean
+}): string {
+  const name = customerName?.trim() || 'bạn'
+  const product = productName?.trim() || 'gói dịch vụ'
+  const target = targetLabel?.trim() ? ` (${targetLabel.trim()})` : ''
+  const dateText = expiry ? ` ngày ${formatDateVN(expiry)}` : ''
+
+  if (isExpired) {
+    return `Chào ${name}, gói ${product}${target} bên mình đã hết hạn${dateText} rồi ạ. Bạn có muốn gia hạn tiếp để dùng lại bình thường không để shop hỗ trợ nhé!`
+  }
+  return `Chào ${name}, gói ${product}${target} bên mình sắp hết hạn${dateText}. Bạn có muốn gia hạn tiếp không để shop giữ slot cho mình nhé!`
+}
+
+export function renderSupplierOrderMessage(
+  order: ServiceOrder,
+  category?: ProductCategory,
+): string {
+  const lines = [`Nâng ${category?.name ?? 'Add Slot'}`, `• Email: ${order.customerEmail}`]
+  if (category && category.kind === 'service' && order.customFields) {
+    for (const f of getCategoryFields(category)) {
+      if (f.key === 'email') continue
+      const val = order.customFields[f.key]?.trim()
+      if (val) lines.push(`• ${f.label}: ${val}`)
+    }
+  }
+  if (order.customerExpiry) {
+    lines.push(`• Hạn yêu cầu: ${formatDateVN(order.customerExpiry)}`)
+  }
+  if (order.note?.trim()) {
+    lines.push(`• Ghi chú: ${order.note.trim()}`)
+  }
+  return lines.join('\n')
+}
+
 export const ACCENT_STYLES: Record<
   AccentColor,
   { badge: string; dot: string; ring: string; bgSoft: string; hex: string }
