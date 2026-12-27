@@ -1,21 +1,4 @@
-const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
-
-function RollingDigit({ digit }: { digit: number }) {
-  return (
-    <span className="relative inline-block h-[1.15em] w-[0.62em] overflow-hidden align-bottom">
-      <span
-        className="flex flex-col transition-transform duration-200 ease-out motion-reduce:transition-none"
-        style={{ transform: `translate3d(0, -${digit * 10}%, 0)` }}
-      >
-        {DIGITS.map((d) => (
-          <span key={d} className="flex h-[1.15em] items-center justify-center leading-none">
-            {d}
-          </span>
-        ))}
-      </span>
-    </span>
-  )
-}
+import { useEffect, useRef, useState } from 'react'
 
 export function RollingCounter({
   value,
@@ -26,21 +9,50 @@ export function RollingCounter({
   locales?: string
   className?: string
 }) {
-  const formatted = new Intl.NumberFormat(locales).format(Math.round(value))
+  const target = Math.round(value)
+  const [displayValue, setDisplayValue] = useState(target)
+  const currentRef = useRef(target)
+
+  useEffect(() => {
+    const startValue = currentRef.current
+    if (startValue === target) return
+
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (reducedMotion) {
+      currentRef.current = target
+      setDisplayValue(target)
+      return
+    }
+
+    let rafId = 0
+    const duration = 220
+    const startTime = performance.now()
+
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - startTime) / duration)
+      const eased = 1 - Math.pow(1 - progress, 3)
+      const next = Math.round(startValue + (target - startValue) * eased)
+      currentRef.current = next
+      setDisplayValue(next)
+
+      if (progress < 1) {
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    rafId = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(rafId)
+  }, [target])
+
+  const formatted = new Intl.NumberFormat(locales).format(displayValue)
 
   return (
-    <span className={`inline-flex items-baseline tabular-nums ${className}`} aria-label={formatted}>
-      {Array.from(formatted).map((ch, idx) => {
-        const num = Number(ch)
-        if (ch >= '0' && ch <= '9') {
-          return <RollingDigit key={`pos-${formatted.length - idx}`} digit={num} />
-        }
-        return (
-          <span key={`sep-${formatted.length - idx}-${ch}`} className="inline-block leading-none">
-            {ch}
-          </span>
-        )
-      })}
+    <span className={`tabular-nums ${className}`} aria-label={new Intl.NumberFormat(locales).format(target)}>
+      {formatted}
     </span>
   )
 }

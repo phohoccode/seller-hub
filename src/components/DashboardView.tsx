@@ -476,7 +476,7 @@ export function DashboardView({
             <div
               className={`whitespace-nowrap text-lg font-semibold tracking-tight text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}
             >
-              {todayStats.grossProfit < 0 ? '−' : ''}
+              {todayStats.grossProfit < 0 && <span className="text-rose-500">−</span>}
               <RollingCounter value={Math.abs(todayStats.grossProfit)} locales="vi-VN" /> ₫
             </div>
             <div

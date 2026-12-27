@@ -38,6 +38,7 @@ import {
   AppMenuItemIcon,
   AppMenuSeparator,
   AppMenuTrigger,
+  AppPagination,
   AppPopover,
   AppPopoverContent,
   AppPopoverTitle,
@@ -45,6 +46,7 @@ import {
   AppSelect,
   PendingConfirmAlert,
   toast,
+  usePagination,
   type ConfirmPrompt,
 } from '@/components/ui'
 import type { ManualTxInput } from '@/hooks/useSellerStore'
@@ -385,6 +387,12 @@ export function SalesView({
 
     return rows
   }, [allSales, categoryFilter, filter, search, sortBy, settings.expiryWarningDays])
+
+  const pagination = usePagination(
+    filtered,
+    `${filter}|${categoryFilter}|${sortBy}|${search}`,
+  )
+  const pagedSales = pagination.pagedItems
 
   const copyQuickText = async (key: string, value: string, msg: string) => {
     try {
@@ -852,7 +860,7 @@ export function SalesView({
         <>
           {/* Mobile Cards (< md) */}
           <div className="flex flex-col gap-2.5 md:hidden">
-            {filtered.map((row) => {
+            {pagedSales.map((row) => {
               if (row.rowKind === 'service') {
                 const { order, category } = row
                 const expiryState = getExpiryState(order.customerExpiry, settings.expiryWarningDays)
@@ -1186,7 +1194,7 @@ export function SalesView({
               </tr>
             </thead>
             <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-              {filtered.map((row) => {
+              {pagedSales.map((row) => {
                 if (row.rowKind === 'service') {
                   const { order, category } = row
                   const expiryState = getExpiryState(order.customerExpiry, settings.expiryWarningDays)
@@ -1519,6 +1527,17 @@ export function SalesView({
             </tbody>
           </table>
           </div>
+
+          <AppPagination
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalItems={pagination.totalItems}
+            totalPages={pagination.totalPages}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
         </>
       )}
 

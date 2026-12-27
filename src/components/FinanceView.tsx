@@ -21,10 +21,12 @@ import {
   AppMenuItem,
   AppMenuItemIcon,
   AppMenuTrigger,
+  AppPagination,
   AppSelect,
   AppTabs,
   RollingCounter,
   toast,
+  usePagination,
 } from '@/components/ui'
 import type {
   AppSettings,
@@ -162,6 +164,12 @@ export function FinanceView({
     })
   }, [periodTxs, typeFilter, categoryFilter, search])
 
+  const pagination = usePagination(
+    visibleTxs,
+    `${period}|${pickedDate}|${typeFilter}|${categoryFilter}|${search}`,
+  )
+  const pagedTxs = pagination.pagedItems
+
   const periodSubtitle = useMemo(() => {
     const countLabel = `${periodTxs.length} giao dịch`
     if (period === 'day') return `${countLabel} · Ngày ${formatDateVN(pickedDate)}`
@@ -269,7 +277,11 @@ export function FinanceView({
             <div
               className={`whitespace-nowrap text-lg font-semibold tracking-tight text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}
             >
-              {summary.net > 0 ? '+' : summary.net < 0 ? '−' : ''}
+              {summary.net > 0 ? (
+                <span className="text-emerald-600 dark:text-emerald-400">+</span>
+              ) : summary.net < 0 ? (
+                <span className="text-rose-500">−</span>
+              ) : null}
               <RollingCounter value={Math.abs(summary.net)} locales="vi-VN" /> ₫
             </div>
             <span className="text-[11px] leading-snug text-neutral-500 sm:text-xs dark:text-neutral-400">
@@ -290,7 +302,7 @@ export function FinanceView({
             <div
               className={`whitespace-nowrap text-lg font-semibold tracking-tight text-neutral-900 sm:text-2xl dark:text-white ${blurClass}`}
             >
-              {summary.grossProfit < 0 ? '−' : ''}
+              {summary.grossProfit < 0 && <span className="text-rose-500">−</span>}
               <RollingCounter value={Math.abs(summary.grossProfit)} locales="vi-VN" /> ₫
             </div>
             <div
@@ -433,7 +445,7 @@ export function FinanceView({
           <>
             {/* Mobile Stacked Cards (< md) */}
             <div className="flex flex-col gap-2.5 md:hidden">
-              {visibleTxs.map((tx) => (
+              {pagedTxs.map((tx) => (
                 <div
                   key={tx.id}
                   className="flex flex-col gap-2 rounded-2xl border border-black/[0.08] bg-white p-3.5 dark:border-white/[0.1] dark:bg-[#141417]"
@@ -528,7 +540,7 @@ export function FinanceView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-                {visibleTxs.map((tx) => (
+                {pagedTxs.map((tx) => (
                   <tr
                     key={tx.id}
                     className="transition-colors hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
@@ -613,6 +625,17 @@ export function FinanceView({
             </tbody>
           </table>
             </div>
+
+            <AppPagination
+              page={pagination.page}
+              pageSize={pagination.pageSize}
+              totalItems={pagination.totalItems}
+              totalPages={pagination.totalPages}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              onPageChange={pagination.setPage}
+              onPageSizeChange={pagination.setPageSize}
+            />
           </>
         )}
       </section>

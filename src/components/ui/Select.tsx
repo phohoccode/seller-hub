@@ -26,6 +26,7 @@ export function AppSelect({
   disabled,
   name,
   surface = 'dialog',
+  size = 'md',
   className = '',
 }: {
   label?: ReactNode
@@ -37,6 +38,7 @@ export function AppSelect({
   disabled?: boolean
   name?: string
   surface?: 'dialog' | 'page'
+  size?: 'sm' | 'md'
   className?: string
 }) {
   const controlled = value !== undefined ? { value } : {}
@@ -46,6 +48,11 @@ export function AppSelect({
     surface === 'page'
       ? 'bg-white hover:bg-zinc-50 dark:bg-zinc-900 dark:hover:bg-zinc-800'
       : 'bg-zinc-100 hover:bg-zinc-200/70 dark:bg-zinc-800 dark:hover:bg-zinc-700/80'
+
+  const triggerSize =
+    size === 'sm'
+      ? 'h-8 pr-2.5 pl-3 text-xs gap-1.5 [&_svg]:size-3.5'
+      : 'h-10 pr-3.5 pl-4 text-sm gap-2 [&_svg]:size-4'
 
   return (
     <Select
@@ -63,10 +70,10 @@ export function AppSelect({
           </SelectLabel>
         ) : null}
         <SelectTrigger
-          className={`flex h-10 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-full border border-black/[0.1] pr-3.5 pl-4 text-sm font-medium text-neutral-900 outline-none select-none transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.12] dark:text-white [&_span]:min-w-0 [&_span]:truncate ${triggerSurface}`}
+          className={`flex w-full min-w-0 cursor-pointer items-center justify-between rounded-full border border-black/[0.1] font-medium text-neutral-900 outline-none select-none transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.12] dark:text-white [&_span]:min-w-0 [&_span]:truncate ${triggerSize} ${triggerSurface}`}
         >
           <SelectValue />
-          <ChevronDown aria-hidden className="size-4 shrink-0 opacity-60" />
+          <ChevronDown aria-hidden className="shrink-0 opacity-60" />
         </SelectTrigger>
       </div>
       <SelectContent

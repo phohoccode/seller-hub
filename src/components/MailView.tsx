@@ -37,6 +37,7 @@ import {
   AppMenuItemIcon,
   AppMenuSeparator,
   AppMenuTrigger,
+  AppPagination,
   AppPopover,
   AppPopoverContent,
   AppPopoverTitle,
@@ -44,6 +45,7 @@ import {
   AppSelect,
   PendingConfirmAlert,
   toast,
+  usePagination,
   type ConfirmPrompt,
 } from '@/components/ui'
 import type {
@@ -236,15 +238,24 @@ export function MailView({
     })
   }, [enriched, statusFilter, planFilter, search])
 
-  const allFilteredSelected =
-    filtered.length > 0 && filtered.every(({ mail }) => selectedIds.has(mail.id))
+  const pagination = usePagination(
+    filtered,
+    `${statusFilter}|${planFilter}|${search}`,
+  )
+  const pagedMails = pagination.pagedItems
+
+  const allPageSelected =
+    pagedMails.length > 0 && pagedMails.every(({ mail }) => selectedIds.has(mail.id))
 
   const toggleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedIds(new Set(filtered.map(({ mail }) => mail.id)))
-    } else {
-      setSelectedIds(new Set())
-    }
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      for (const { mail } of pagedMails) {
+        if (checked) next.add(mail.id)
+        else next.delete(mail.id)
+      }
+      return next
+    })
   }
 
   const toggleRow = (id: string, checked: boolean) => {
@@ -654,13 +665,13 @@ export function MailView({
           <div className="flex flex-col gap-2.5 md:hidden">
             <div className="flex items-center justify-between px-1 py-0.5">
               <AppCheckbox
-                checked={allFilteredSelected}
+                checked={allPageSelected}
                 onChange={toggleSelectAll}
-                label={`Chọn tất cả (${filtered.length})`}
+                label={`Chọn tất cả (${pagedMails.length})`}
               />
             </div>
 
-            {filtered.map(({ mail, info }) => {
+            {pagedMails.map(({ mail, info }) => {
               const isSelected = selectedIds.has(mail.id)
 
               return (
@@ -954,7 +965,7 @@ export function MailView({
             <thead>
               <tr className="border-b border-black/[0.06] text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:border-white/[0.08] dark:text-neutral-400">
                 <th className="w-8 py-2.5 pl-1 pr-1.5">
-                  <AppCheckbox checked={allFilteredSelected} onChange={toggleSelectAll} />
+                  <AppCheckbox checked={allPageSelected} onChange={toggleSelectAll} />
                 </th>
                 <th className="py-2.5 pr-3">Địa chỉ Mail</th>
                 <th className="py-2.5 pr-3">Trạng thái & Gói</th>
@@ -963,7 +974,7 @@ export function MailView({
               </tr>
             </thead>
             <tbody className="divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-              {filtered.map(({ mail, info }) => {
+              {pagedMails.map(({ mail, info }) => {
                 const isSelected = selectedIds.has(mail.id)
 
                 return (
@@ -1282,6 +1293,17 @@ export function MailView({
             </tbody>
           </table>
           </div>
+
+          <AppPagination
+            page={pagination.page}
+            pageSize={pagination.pageSize}
+            totalItems={pagination.totalItems}
+            totalPages={pagination.totalPages}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
         </>
       )}
 
