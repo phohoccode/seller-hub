@@ -847,6 +847,7 @@ export function useSellerStore() {
     async (itemId: string, assignmentId: string, patch: Partial<SlotAssignment>) => {
       const item = await db.items.get(itemId)
       if (!item) return
+      const target = item.assignments.find((a) => a.id === assignmentId)
       const nextAssignments = item.assignments.map((a) =>
         a.id === assignmentId ? { ...a, ...patch } : a,
       )
@@ -856,7 +857,15 @@ export function useSellerStore() {
         updatedAt: new Date().toISOString(),
       }
       nextItem.status = computeItemStatus(nextItem)
-      await db.items.put(nextItem)
+      await db.transaction('rw', db.items, db.transactions, async () => {
+        await db.items.put(nextItem)
+        if (patch.customerName !== undefined && target?.transactionId) {
+          const tx = await db.transactions.get(target.transactionId)
+          if (tx) {
+            await db.transactions.put({ ...tx, customerName: patch.customerName })
+          }
+        }
+      })
       await refresh()
     },
     [refresh],
@@ -1854,10 +1863,24 @@ export function useSellerStore() {
     async (orderId: string, patch: Partial<ServiceOrder>) => {
       const existing = await db.serviceOrders.get(orderId)
       if (!existing) return
-      await db.serviceOrders.put({
+      const updated: ServiceOrder = {
         ...existing,
         ...patch,
         updatedAt: new Date().toISOString(),
+      }
+      await db.transaction('rw', db.serviceOrders, db.transactions, async () => {
+        await db.serviceOrders.put(updated)
+        if (patch.customerName !== undefined) {
+          const txIds = [existing.saleTransactionId, existing.costTransactionId].filter(
+            Boolean,
+          ) as string[]
+          for (const txId of txIds) {
+            const tx = await db.transactions.get(txId)
+            if (tx) {
+              await db.transactions.put({ ...tx, customerName: patch.customerName })
+            }
+          }
+        }
       })
       await refresh()
     },

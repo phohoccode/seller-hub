@@ -3,6 +3,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Edit3,
   MoreHorizontal,
   Plus,
   RotateCcw,
@@ -12,6 +13,7 @@ import {
   UserMinus,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { EditOrderModal, type EditOrderTarget } from '@/components/modals/EditOrderModal'
 import {
   AppButton,
   AppButtonGroup,
@@ -209,6 +211,7 @@ export function SalesView({
   const [refundAmount, setRefundAmount] = useState('0')
   const [refundReason, setRefundReason] = useState('')
   const [refundBusy, setRefundBusy] = useState(false)
+  const [editTarget, setEditTarget] = useState<EditOrderTarget | null>(null)
   const [pendingConfirm, setPendingConfirm] = useState<ConfirmPrompt | null>(null)
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
@@ -540,6 +543,93 @@ export function SalesView({
     setRefundReason('Bên thứ 3 không lên được slot')
   }
 
+  const renderServiceMenuContent = (row: ServiceSaleRow, unpaid: boolean) => {
+    const { order, category } = row
+    return (
+      <AppMenuContent align="end">
+        <AppMenuItem onSelect={() => handleCopyServiceDelivery(row)}>
+          <AppMenuItemIcon>
+            <Send />
+          </AppMenuItemIcon>
+          <span>Copy tin báo khách</span>
+        </AppMenuItem>
+        {unpaid && order.status === 'pending_slot' && (
+          <AppMenuItem onSelect={() => requestConfirmServicePayment(order)}>
+            <AppMenuItemIcon>
+              <Check />
+            </AppMenuItemIcon>
+            <span>Xác nhận đã thu ({formatVND(order.soldPrice)})</span>
+          </AppMenuItem>
+        )}
+        <AppMenuItem onSelect={() => setEditTarget({ rowKind: 'service', order, category })}>
+          <AppMenuItemIcon>
+            <Edit3 />
+          </AppMenuItemIcon>
+          <span>Chỉnh sửa thông tin đơn</span>
+        </AppMenuItem>
+        <AppMenuSeparator />
+        {order.paymentStatus === 'paid' && (
+          <AppMenuItem onSelect={() => openRefundModal(order)}>
+            <AppMenuItemIcon>
+              <ShieldAlert />
+            </AppMenuItemIcon>
+            <span>Hoàn tiền (Bên thứ 3 lỗi)</span>
+          </AppMenuItem>
+        )}
+        <AppMenuItem destructive onSelect={() => requestCancelServiceOrder(order)}>
+          <AppMenuItemIcon>
+            <RotateCcw />
+          </AppMenuItemIcon>
+          <span>Hủy đơn</span>
+        </AppMenuItem>
+      </AppMenuContent>
+    )
+  }
+
+  const renderInventoryMenuContent = (row: InventorySaleRow, unpaid: boolean) => {
+    const { item, category, assignment } = row
+    return (
+      <AppMenuContent align="end">
+        {unpaid && (
+          <>
+            <AppMenuItem onSelect={() => reclaimSlot(row)}>
+              <AppMenuItemIcon>
+                <RotateCcw />
+              </AppMenuItemIcon>
+              <span>Thu hồi về kho (Khách không lấy)</span>
+            </AppMenuItem>
+            <AppMenuSeparator />
+          </>
+        )}
+        <AppMenuItem
+          onSelect={() => setEditTarget({ rowKind: 'inventory', item, category, assignment })}
+        >
+          <AppMenuItemIcon>
+            <Edit3 />
+          </AppMenuItemIcon>
+          <span>Chỉnh sửa thông tin đơn</span>
+        </AppMenuItem>
+        <AppMenuItem onSelect={() => onOpenWarranty(item, assignment)}>
+          <AppMenuItemIcon>
+            <ShieldAlert />
+          </AppMenuItemIcon>
+          <span>{unpaid ? 'Báo lỗi / Đổi tài khoản khác' : 'Đổi bảo hành / Hoàn tiền'}</span>
+        </AppMenuItem>
+        {!unpaid && (
+          <>
+            <AppMenuSeparator />
+            <AppMenuItem onSelect={() => reclaimSlot(row)}>
+              <AppMenuItemIcon>
+                <UserMinus />
+              </AppMenuItemIcon>
+              <span>Thu hồi / Hết hạn</span>
+            </AppMenuItem>
+          </>
+        )}
+      </AppMenuContent>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -765,40 +855,7 @@ export function SalesView({
                                 }
                               />
                             </AppButtonGroup>
-                            <AppMenuContent align="end">
-                              <AppMenuItem onSelect={() => handleCopyServiceDelivery(row)}>
-                                <AppMenuItemIcon>
-                                  <Send />
-                                </AppMenuItemIcon>
-                                <span>Copy tin báo khách</span>
-                              </AppMenuItem>
-                              {unpaid && order.status === 'pending_slot' && (
-                                <AppMenuItem onSelect={() => requestConfirmServicePayment(order)}>
-                                  <AppMenuItemIcon>
-                                    <Check />
-                                  </AppMenuItemIcon>
-                                  <span>Xác nhận đã thu ({formatVND(order.soldPrice)})</span>
-                                </AppMenuItem>
-                              )}
-                              <AppMenuSeparator />
-                              {order.paymentStatus === 'paid' && (
-                                <AppMenuItem onSelect={() => openRefundModal(order)}>
-                                  <AppMenuItemIcon>
-                                    <ShieldAlert />
-                                  </AppMenuItemIcon>
-                                  <span>Hoàn tiền (Bên thứ 3 lỗi)</span>
-                                </AppMenuItem>
-                              )}
-                              <AppMenuItem
-                                destructive
-                                onSelect={() => requestCancelServiceOrder(order)}
-                              >
-                                <AppMenuItemIcon>
-                                  <RotateCcw />
-                                </AppMenuItemIcon>
-                                <span>Hủy đơn</span>
-                              </AppMenuItem>
-                            </AppMenuContent>
+                            {renderServiceMenuContent(row, unpaid)}
                           </AppMenu>
                         </>
                       ) : (
@@ -930,36 +987,7 @@ export function SalesView({
                               }
                             />
                           </AppButtonGroup>
-                          <AppMenuContent align="end">
-                            {unpaid && (
-                              <>
-                                <AppMenuItem onSelect={() => reclaimSlot(row)}>
-                                  <AppMenuItemIcon>
-                                    <RotateCcw />
-                                  </AppMenuItemIcon>
-                                  <span>Thu hồi về kho (Khách không lấy)</span>
-                                </AppMenuItem>
-                                <AppMenuSeparator />
-                              </>
-                            )}
-                            <AppMenuItem onSelect={() => onOpenWarranty(item, assignment)}>
-                              <AppMenuItemIcon>
-                                <ShieldAlert />
-                              </AppMenuItemIcon>
-                              <span>{unpaid ? 'Báo lỗi / Đổi tài khoản khác' : 'Đổi bảo hành / Hoàn tiền'}</span>
-                            </AppMenuItem>
-                            {!unpaid && (
-                              <>
-                                <AppMenuSeparator />
-                                <AppMenuItem onSelect={() => reclaimSlot(row)}>
-                                  <AppMenuItemIcon>
-                                    <UserMinus />
-                                  </AppMenuItemIcon>
-                                  <span>Thu hồi / Hết hạn</span>
-                                </AppMenuItem>
-                              </>
-                            )}
-                          </AppMenuContent>
+                          {renderInventoryMenuContent(row, unpaid)}
                         </AppMenu>
                       </>
                     ) : (
@@ -1153,40 +1181,7 @@ export function SalesView({
                                     }
                                   />
                                 </AppButtonGroup>
-                                <AppMenuContent align="end">
-                                  <AppMenuItem onSelect={() => handleCopyServiceDelivery(row)}>
-                                    <AppMenuItemIcon>
-                                      <Send />
-                                    </AppMenuItemIcon>
-                                    <span>Copy tin báo khách</span>
-                                  </AppMenuItem>
-                                  {unpaid && order.status === 'pending_slot' && (
-                                    <AppMenuItem onSelect={() => requestConfirmServicePayment(order)}>
-                                      <AppMenuItemIcon>
-                                        <Check />
-                                      </AppMenuItemIcon>
-                                      <span>Xác nhận đã thu ({formatVND(order.soldPrice)})</span>
-                                    </AppMenuItem>
-                                  )}
-                                  <AppMenuSeparator />
-                                  {order.paymentStatus === 'paid' && (
-                                    <AppMenuItem onSelect={() => openRefundModal(order)}>
-                                      <AppMenuItemIcon>
-                                        <ShieldAlert />
-                                      </AppMenuItemIcon>
-                                      <span>Hoàn tiền (Bên thứ 3 lỗi)</span>
-                                    </AppMenuItem>
-                                  )}
-                                  <AppMenuItem
-                                    destructive
-                                    onSelect={() => requestCancelServiceOrder(order)}
-                                  >
-                                    <AppMenuItemIcon>
-                                      <RotateCcw />
-                                    </AppMenuItemIcon>
-                                    <span>Hủy đơn</span>
-                                  </AppMenuItem>
-                                </AppMenuContent>
+                                {renderServiceMenuContent(row, unpaid)}
                               </AppMenu>
                             </>
                           ) : (
@@ -1326,36 +1321,7 @@ export function SalesView({
                                   }
                                 />
                               </AppButtonGroup>
-                              <AppMenuContent align="end">
-                                {unpaid && (
-                                  <>
-                                    <AppMenuItem onSelect={() => reclaimSlot(row)}>
-                                      <AppMenuItemIcon>
-                                        <RotateCcw />
-                                      </AppMenuItemIcon>
-                                      <span>Thu hồi về kho (Khách không lấy)</span>
-                                    </AppMenuItem>
-                                    <AppMenuSeparator />
-                                  </>
-                                )}
-                                <AppMenuItem onSelect={() => onOpenWarranty(item, assignment)}>
-                                  <AppMenuItemIcon>
-                                    <ShieldAlert />
-                                  </AppMenuItemIcon>
-                                  <span>{unpaid ? 'Báo lỗi / Đổi tài khoản khác' : 'Đổi bảo hành / Hoàn tiền'}</span>
-                                </AppMenuItem>
-                                {!unpaid && (
-                                  <>
-                                    <AppMenuSeparator />
-                                    <AppMenuItem onSelect={() => reclaimSlot(row)}>
-                                      <AppMenuItemIcon>
-                                        <UserMinus />
-                                      </AppMenuItemIcon>
-                                      <span>Thu hồi / Hết hạn</span>
-                                    </AppMenuItem>
-                                  </>
-                                )}
-                              </AppMenuContent>
+                              {renderInventoryMenuContent(row, unpaid)}
                             </AppMenu>
                           </>
                         ) : (
@@ -1444,6 +1410,15 @@ export function SalesView({
           </form>
         </AppDialogContent>
       </AppDialog>
+      <EditOrderModal
+        target={editTarget}
+        onOpenChange={(open) => {
+          if (!open) setEditTarget(null)
+        }}
+        onSaveInventoryOrder={onUpdateAssignment}
+        onSaveServiceOrder={onUpdateServiceOrder}
+      />
+
       <PendingConfirmAlert prompt={pendingConfirm} onClose={() => setPendingConfirm(null)} />
     </div>
   )

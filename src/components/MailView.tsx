@@ -2,6 +2,7 @@ import {
   ArrowUpRight,
   Check,
   Copy,
+  Dices,
   Edit3,
   Eye,
   KeyRound,
@@ -51,6 +52,7 @@ import type {
   MailEntry,
   ProductCategory,
 } from '@/types/seller'
+import { copyPasswordQuietly, generateStrongPassword } from '@/utils/password'
 import {
   MAIL_PROVIDER_LABELS,
   type ResolvedMailInfo,
@@ -467,6 +469,20 @@ export function MailView({
                     <KeyRound />
                   </AppMenuItemIcon>
                   <span>Lấy mã 2FA (6 số)</span>
+                </AppMenuItem>
+                <AppMenuItem
+                  onSelect={async () => {
+                    const pw = generateStrongPassword(18)
+                    const copied = await copyPasswordQuietly(pw)
+                    toast.success(
+                      copied ? `Đã tạo & copy pass: ${pw}` : `Đã tạo mật khẩu: ${pw}`,
+                    )
+                  }}
+                >
+                  <AppMenuItemIcon>
+                    <Dices />
+                  </AppMenuItemIcon>
+                  <span>Tạo mật khẩu mạnh (18 ký tự)</span>
                 </AppMenuItem>
                 <AppMenuItem onSelect={onOpenCheck}>
                   <AppMenuItemIcon>

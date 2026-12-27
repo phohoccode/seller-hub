@@ -30,9 +30,14 @@ import {
 } from '@ui-sdk/react/drawer'
 import {
   type ComponentProps,
+  type FocusEvent,
   type ReactNode,
   createContext,
+  useCallback,
   useContext,
+  useEffect,
+  useRef,
+  useState,
   useSyncExternalStore,
 } from 'react'
 
@@ -68,12 +73,36 @@ function useIsDesktopDialog() {
 type ResponsiveDialogCtx = {
   isDesktop: boolean
   multiSnap: boolean
+  expandToLargest?: () => void
 }
 
 const ResponsiveDialogContext = createContext<ResponsiveDialogCtx>({
   isDesktop: true,
   multiSnap: false,
 })
+
+function isTextInputElement(target: EventTarget | null): target is HTMLElement {
+  if (!(target instanceof HTMLElement)) return false
+  if (target instanceof HTMLTextAreaElement) return true
+  if (target instanceof HTMLInputElement) {
+    const nonTextTypes = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit'])
+    return !nonTextTypes.has(target.type)
+  }
+  return target.isContentEditable
+}
+
+function centerFieldInDialogBody(field: HTMLElement) {
+  const body = field.closest('[data-dialog-body="true"]')
+  if (!(body instanceof HTMLElement)) return
+  const bodyRect = body.getBoundingClientRect()
+  const fieldRect = field.getBoundingClientRect()
+  const targetOffset = fieldRect.top - bodyRect.top + body.scrollTop - (body.clientHeight - fieldRect.height) / 2
+  const maxScroll = Math.max(0, body.scrollHeight - body.clientHeight)
+  const clamped = Math.max(0, Math.min(maxScroll, targetOffset))
+  if (Math.abs(clamped - body.scrollTop) > 4) {
+    body.scrollTo({ top: clamped, behavior: 'smooth' })
+  }
+}
 
 export function AppDialog({
   open,
@@ -93,6 +122,21 @@ export function AppDialog({
   const isDesktop = useIsDesktopDialog()
   const resolvedSnapPoints = snapPoints && snapPoints.length > 0 ? snapPoints : (['content'] as SnapPoint[])
   const multiSnap = resolvedSnapPoints.length > 1
+  const initialSnap = defaultSnapPoint ?? resolvedSnapPoints[0]
+  const largestSnap = resolvedSnapPoints[resolvedSnapPoints.length - 1]
+  const [snapPoint, setSnapPoint] = useState<SnapPoint | null>(initialSnap)
+
+  useEffect(() => {
+    if (open) {
+      setSnapPoint(initialSnap)
+    }
+  }, [open, initialSnap])
+
+  const expandToLargest = useCallback(() => {
+    if (multiSnap) {
+      setSnapPoint(largestSnap)
+    }
+  }, [multiSnap, largestSnap])
 
   if (isDesktop) {
     return (
@@ -105,13 +149,19 @@ export function AppDialog({
   }
 
   return (
-    <ResponsiveDialogContext.Provider value={{ isDesktop: false, multiSnap }}>
+    <ResponsiveDialogContext.Provider value={{ isDesktop: false, multiSnap, expandToLargest }}>
       <Drawer
         open={open}
-        onOpenChange={onOpenChange}
+        onOpenChange={(nextOpen) => {
+          if (nextOpen) setSnapPoint(initialSnap)
+          onOpenChange?.(nextOpen)
+        }}
         side="bottom"
+        driver="pointer"
         snapPoints={resolvedSnapPoints}
-        defaultSnapPoint={defaultSnapPoint ?? resolvedSnapPoints[0]}
+        snapPoint={snapPoint}
+        onSnapPointChange={setSnapPoint}
+        defaultSnapPoint={initialSnap}
         expandOnScroll
         dismissible={dismissible}
         physics={sheetPhysics.ios}
@@ -132,13 +182,22 @@ export function AppDialogContent({
   children,
   className = '',
   showBackdrop = true,
+  onFocusCapture,
   ...rest
 }: {
   children: ReactNode
   className?: string
   showBackdrop?: boolean
 } & Omit<ComponentProps<typeof DialogContent>, 'children' | 'className'>) {
-  const { isDesktop, multiSnap } = useContext(ResponsiveDialogContext)
+  const { isDesktop, multiSnap, expandToLargest } = useContext(ResponsiveDialogContext)
+  const revealTimersRef = useRef<number[]>([])
+
+  useEffect(() => {
+    return () => {
+      revealTimersRef.current.forEach((id) => window.clearTimeout(id))
+      revealTimersRef.current = []
+    }
+  }, [])
 
   if (isDesktop) {
     const hasMaxW = /\bmax-w-/.test(className)
@@ -148,6 +207,7 @@ export function AppDialogContent({
           <DialogBackdrop className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0" />
         )}
         <DialogContent
+          onFocusCapture={onFocusCapture}
           className={`fixed top-1/2 left-1/2 z-50 flex w-[calc(100vw-2rem)] ${
             hasMaxW ? '' : 'max-w-lg'
           } max-h-[88dvh] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[24px] border border-black/[0.08] bg-white text-neutral-900 shadow-2xl outline-none transition-[opacity,scale] duration-150 ease-out data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 dark:border-white/[0.1] dark:bg-[#141417] dark:text-white ${className}`}
@@ -159,15 +219,31 @@ export function AppDialogContent({
     )
   }
 
+  const handleMobileFocusCapture = (e: FocusEvent<HTMLDivElement>) => {
+    onFocusCapture?.(e)
+    if (!isTextInputElement(e.target)) return
+    const field = e.target
+    expandToLargest?.()
+    revealTimersRef.current.forEach((id) => window.clearTimeout(id))
+    revealTimersRef.current = [80, 280].map((delay) =>
+      window.setTimeout(() => {
+        if (document.activeElement === field) {
+          centerFieldInDialogBody(field)
+        }
+      }, delay),
+    )
+  }
+
   return (
     <>
       {showBackdrop && <DrawerBackdrop className="fixed inset-0 z-50 bg-black/45" />}
       <DrawerContent
         initialFocus="content"
+        onFocusCapture={handleMobileFocusCapture as unknown as ComponentProps<typeof DrawerContent>['onFocusCapture']}
         className={`relative z-50 mx-auto flex w-full max-w-[600px] ${
           multiSnap
-            ? 'h-[94dvh] max-h-[94dvh] [padding-bottom:calc((1-var(--drawer-expand,0))*26dvh)]'
-            : 'max-h-[92dvh]'
+            ? 'h-[min(94dvh,calc(var(--visual-viewport-height,100dvh)-0.5rem))] max-h-[min(94dvh,calc(var(--visual-viewport-height,100dvh)-0.5rem))] [padding-bottom:calc((1-var(--drawer-expand,0))*26dvh)] [[data-keyboard]_&]:pb-0'
+            : 'max-h-[min(92dvh,calc(var(--visual-viewport-height,100dvh)-0.75rem))]'
         } flex-col rounded-t-[24px] border-t border-black/[0.08] bg-white text-neutral-900 shadow-2xl outline-none after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-40 after:bg-inherit dark:border-white/[0.1] dark:bg-[#141417] dark:text-white ${className}`}
         {...(rest as Omit<ComponentProps<typeof DrawerContent>, 'children' | 'className'>)}
       >
@@ -212,7 +288,8 @@ export function AppDialogBody({
 }) {
   return (
     <div
-      className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 py-1 md:px-6 ${className}`}
+      data-dialog-body="true"
+      className={`min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-1 pb-7 md:px-6 md:py-1 [&_input]:scroll-mb-20 [&_textarea]:scroll-mb-20 ${className}`}
     >
       {children}
     </div>

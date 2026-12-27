@@ -18,10 +18,9 @@ export function initZoomPrevention(): () => void {
     const now = Date.now()
     if (now - lastTouchEnd <= 300) {
       const target = e.target as HTMLElement | null
-      const isEditable =
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement ||
-        target?.isContentEditable
+      const isEditable = Boolean(
+        target?.closest?.('input, textarea, [contenteditable], [data-drawer-no-drag]'),
+      )
       if (!isEditable && e.cancelable) {
         e.preventDefault()
       }

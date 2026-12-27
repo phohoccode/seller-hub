@@ -172,6 +172,7 @@ export function AddEditMailModal({
               <div className="flex min-w-0 flex-col gap-1.5">
                 <span className="text-xs font-medium opacity-70">Mật khẩu mail</span>
                 <AppPasswordInput
+                  generatable
                   value={password}
                   onValueChange={setPassword}
                   placeholder="Mật khẩu mail gốc"

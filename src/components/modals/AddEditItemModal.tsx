@@ -242,6 +242,7 @@ export function AddEditItemModal({
                     {field.type === 'secret' ? (
                       <AppPasswordInput
                         required={isReq}
+                        generatable
                         value={value}
                         onValueChange={setVal}
                         placeholder={field.placeholder || `Nhập ${field.label.toLowerCase()}...`}
