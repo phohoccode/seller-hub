@@ -1,0 +1,41 @@
+name: Feature Request
+description: Suggest an improvement or new capability for SellerHub
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement! Please describe the seller workflow you want to improve.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Workflow Pain Point
+      description: What operational challenge does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working in SellerHub.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Related Area
+      options:
+        - Dashboard (Tổng quan)
+        - Inventory (Kho hàng)
+        - Mail Vault / 2FA (Kho Mail)
+        - Orders & Warranty (Đơn hàng)
+        - Finance Cashbook (Thu & Chi)
+        - Cloud Sync / Backup / PWA
+        - Settings & Account Formats
+        - Documentation
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Add mockups, non-sensitive examples, or workarounds you currently use.
